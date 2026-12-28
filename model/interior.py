@@ -11,7 +11,7 @@ def legend(center,text,w,h,mat='White'):
 def armrests(sg,hand):
     inward=-RIGHT*sg
     # Controls move with the inner door skin, away from the fixed pillars.
-    for front,x0,x1 in [(True,1510,2461),(False,2580,3427)]:
+    for front,x0,x1 in [(True,1510,2507),(False,2626,3453)]:
         section(('Front door ' if front else 'Rear door ')+hand)
         mid=(x0+x1)/2
         size=x1-x0
@@ -105,7 +105,7 @@ def chair(row,sg):
         block('Red',(x+135,y-sg*257,769),(36,35,14),4,(0,-.17,0))
     seat_x=x+216
     if not front:
-        section('Rear seatback '+('L' if sg<0 else 'R'),'body',(121,sg*226,351))
+        back=section('Rear seatback '+('L' if sg<0 else 'R'),'body',(121,sg*226,351))
         center=-268 if sg<0 else 401
         width=752 if sg<0 else 546
         block('Carpet',(seat_x+113,center,991),(72,width,609),35,(0,.158,0),4)
@@ -125,14 +125,24 @@ def chair(row,sg):
         pipe('Thread',[V(p)+RIGHT*s*5 for p in pts],1,5)
     for z0 in [886,1033,1167]:
         block('Leather',(seat_x-67+(z0-992)*.174,y,z0),(6,268,4),1,(0,.168,0),1)
-    for v in ([-398,-18] if not front and sg<0 else [y]):
+    if not front:
+        # Shorter second-row squab with a low central restraint. Keep the
+        # split folding hinge and lower edges in the original position.
+        back.vertices=[(px,py,pz-79*ease((pz-801)/460)) for px,py,pz in back.vertices]
+    for v in ([sg*364] if front else ([-370,-9] if sg<0 else [370])):
+        center=abs(v)<30
+        width,height = (194,116) if center else ((220,192) if front else (263,203))
+        top=1287 if center else (1451 if front else 1416)
+        base=top-height
+        join=1290 if front else 1210
         for offset in [-64,64]:
-            cylinder('Chrome',(seat_x+112,v+offset,1235),(seat_x+120,v+offset,1386),7,14)
-            disc('Trim',(seat_x+117,v+offset,1299),UP,15,18,12,4)
-        block('Upholstery',(seat_x+91,v,1362),(134,228 if abs(v)>30 else 191,184),59,(0,.125,0),6)
-        block('Leather',(seat_x+63,v,1308),(112,211 if abs(v)>30 else 179,122),42,(0,.218,0),5)
-        pipe('Thread',[(seat_x+19,v-80,1344),(seat_x+24,v-69,1427),(seat_x+28,v,1441),
-                       (seat_x+24,v+69,1427),(seat_x+19,v+80,1344)],1.5,6)
+            cylinder('Chrome',(seat_x+112,v+offset,join-51),(seat_x+120,v+offset,base+87),7,14)
+            disc('Trim',(seat_x+117,v+offset,join),UP,15,18,12,4)
+        block('Upholstery',(seat_x+91,v,top-height*.5),(134,width,height),min(59,height*.43),(0,.125,0),6)
+        block('Leather',(seat_x+63,v,base+38),(112,width-17,height*.65),min(42,height*.23),(0,.218,0),5)
+        seam=[(19,-.35,106),(24,-.3,23),(28,0,11),(24,.3,23),(19,.35,106)]
+        pipe('Thread',[(seat_x+u,v+d*width,top-w*height/184) for u,d,w in seam],1.5,6)
+
 
 def console():
     section('Center console','body',(0,0,251))
@@ -269,9 +279,9 @@ def dash():
     block('Headliner',(2067,0,1571),(181,246,65),23)
     block('Pearl',(2087,0,1534),(48,146,8),4)
     block('Satin',(1824,0,1519),(39,62,47),12,(0,-.51,0))
-    pipe('Trim',[(1829,0,1518),(1904,0,1476),(1966,0,1472)],11,10)
-    block('Gloss',(1979,0,1473),(42,270,82),20,(0,.112,.063))
-    block('Steel',(2001,1,1473),(7,245,67),3,(0,.112,.063))
+    pipe('Trim',[(1829,0,1518),(1904,0,1444),(1966,0,1436)],11,10)
+    block('Gloss',(1979,0,1437),(42,233,74),20,(0,.112,.063))
+    block('Reflector',(2001,1,1437),(8,206,56),3,(0,.112,.063))
 
 
 def steering():
@@ -345,7 +355,10 @@ def luggage():
             block('Gunmetal',(x,494*s,721),(69,50,14),6)
             ring('Machined',(x,494*s,727),BACK,18,4,17,6)
             bolt((x+23,494*s,731),UP,4)
-        disc('Cast',(4250,602*s,1026),RIGHT,13,46,17)
+        p=V(spec.handed(spec.STAY_BRACKET,s))
+        block('Handle',p+RIGHT*s*21,(63,46,73),12)
+        disc('Cast',p,RIGHT,13,46,17)
+        bolt(p-RIGHT*s*23,-RIGHT*s,7)
         disc('Cast',(3540,421*s,725),RIGHT,15,111,15)
         tube('Liner',[(4411,s*498,713),(4401,s*549,884),(4381,s*558,1107),
                       (4286,s*562,1261),(4109,s*538,1450)],23,13)

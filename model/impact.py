@@ -25,16 +25,23 @@ def reinforcements():
             end=ribs[0 if sg<0 else -1]
             face('Gunmetal',end,sg*RIGHT)
             cylinder('Steel',point(sg*637,124,0),point(sg*659,124,0),20,16,3)
-            # Rail attachment boxes stay bolted to the reinforcement.
-            y=sg*(533 if rear else 453)
-            depth=223 if rear else 206
-            block('Gunmetal',point(y,depth,0),(2*(depth-146),104,100),9)
-            block('Steel',point(y,2*depth-149,0),(12,151,137),5)
-            for dy in [-61,61]:
-                for dz in [-54,54]:
-                    p=point(y,2*depth-158,dz)+RIGHT*dy
-                    disc('Cast',p,out,13,6,20,2)
-                    bolt(p+out*3,out,8)
+            # The two front fasteners sit on different centres. Both
+            # crash boxes end on a flat rail face behind the curved beam.
+            upper,lower=([spec.FRONT_UPPER,spec.FRONT_LOWER] if not rear else
+                         [(spec.REAR_BEAM[0],spec.REAR_BEAM[1],spec.REAR_BEAM[2]+94),spec.REAR_BEAM])
+            hi,lo=(V(spec.handed(p,sg)) for p in (upper,lower))
+            foot=(hi+lo)*.5
+            nose=point(foot.y,155,0)
+            rise=hi.z-lo.z
+            block('Gunmetal',(foot+nose)*.5,(abs(nose.x-foot.x),98,100),10)
+            block('Steel',foot-out*5,(10,138,rise+42),5)
+            for fix in (hi,lo):
+                disc('Cast',fix+out*2,out,14,5,20,2)
+                bolt(fix+out*4,out,8)
+                disc('Steel',fix-out*12,out,11,8,12,2)
+            for dy in [-42,42]:
+                for dz in [-23,23]:
+                    disc('Gunmetal',foot+out+RIGHT*dy+UP*dz,out,6,4,15)
             for y0 in [232,356,582]:
                 disc('Gunmetal',point(sg*y0,80,31),out,10,12,16)
                 bolt(point(sg*y0,74,31),out,6)

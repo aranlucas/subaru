@@ -138,8 +138,8 @@ def block_and_heads():
     for s in [-1,1]:
         for x in [530,592,654,716,778]:
             bolt((x,130*s,284),-UP,7)
-    disc('Copper',(613,-41,231),-UP,16,4,20)
-    bolt((613,-41,228),-UP,13)
+    disc('Copper',(613,-41,234),-UP,16,4,20)
+    bolt((613,-41,232),-UP,13)
     section('Oil filler and level','engine',(-242,-164,301),'oil')
     pipe('Satin',[(506,-302,527),(497,-325,688),(432,-347,785),(418,-339,871)],27,14)
     cap((418,-339,873),32,grip=True)
@@ -484,8 +484,8 @@ def driveline():
     block('Steel',(1276,0,297),(404,328,19),8,segs=2)
     for i in [-1,1]:
         for x in range(1098,1482,55):bolt((x,i*152,286),-UP,7)
-    for y in range(-99,100,41):block('Gunmetal',(1279,y,227),(221,18,16),6,segs=2)
-    bolt((1135,86,224),-UP,13)
+    for y in range(-99,100,41):block('Gunmetal',(1279,y,229),(221,18,16),6,segs=2)
+    bolt((1135,86,231.55),-UP,13)
     for isRear,x in [(False,FRONT),(True,REAR)]:
         code='rearDiff' if isRear else 'frontDiff'
         section(('Rear' if isRear else 'Front')+' differential','drivetrain',
@@ -562,10 +562,10 @@ def driveline():
             pipe('Steel',[(x,s*262,469),(x-43,s*238,369),(x+12,s*131,302),
                  (851,s*82,291),(981,188,288)],24,14)
     exhaust=[(941,159,295),(1082,211,288),(1428,249,284),(2269,231,272),
-             (2768,226,275),(3106,54,272),(3381,24,263),(3596,177,244),
+             (2768,226,275),(3106,54,272),(3381,24,263),(3596,177,249),
              (3681,346,280),(3831,522,309)]
     pipe('Steel',exhaust,27,14)
-    for x,y,z,length,r in [(1211,225,289,242,64),(2081,233,282,420,61)]:
+    for x,y,z,length,r in [(1211,225,289,242,64),(2081,233,284,420,61)]:
         disc('Brushed',(x,y,z),BACK,r,length,24,21)
         for s in [-1,1]:
             disc('Gunmetal',(x+length*.41*s,y,z),BACK,r+2,11,24,4)

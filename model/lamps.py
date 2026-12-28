@@ -60,7 +60,7 @@ def badge(center, normal, width, height, scale=1):
 
 def grille():
     section('Grille','body',(-1025,0,52),'frontBumper')
-    outer = [(-493,920),(-443,993),(0,1000),(443,993),(493,920),(389,672),
+    outer = [(-490,910),(-440,990),(0,997),(440,990),(490,910),(387,674),
              (346,648),(0,638),(-346,648),(-389,672)]
     # Extrude a hollow grille frame. The louvres have a front edge and
     # a shadowed return, so the fins behind them are visible at grazing angles.
@@ -116,7 +116,7 @@ def grille():
         skin('Chrome',[(58,919),(411,934),(428,911),(93,873)],43,sg,r=7)
         strip('Alloy',[(79,900),(425,920)],46,3,sg)
         strip('Gloss',[(0,824),(78,832),(122,863),(422,893)],47,5,sg)
-    badge((17,0,892),-BACK,173,89)
+    badge((28,0,892),-BACK,173,89)
 
 
 def headlamps():
@@ -138,7 +138,7 @@ def headlamps():
         grid('Trim',[outline(t) for t in [1,-6,-58,-87]],True)
         grid('Liner',[[f(w,mix(lamp_edge(w,False),lamp_edge(w,True),v),-84)
                        for w in LAMP_WS] for v in seq(15)],outside=-BACK)
-        tube('Gap',outline(.1),5.5,9,True)
+        tube('Gap',outline(.1),3.7,9,True)
         tube('Gloss',outline(3.6),3,8,True)
         tube('Rubber',outline(-15),7.3,7,True)
         # Rear service cover, aim adjusters, wiring connector and brackets.
@@ -153,6 +153,11 @@ def headlamps():
         block('Liner',ctr+BACK*77,(81,56,49),6)
         for dx in [-12,0,12]:
             cylinder('Brass',ctr+V((108,dx,0)),ctr+V((132,dx,0)),3,8)
+        mount=V(spec.handed(spec.LAMP_TAB,sg))
+        arm=f(565,837,-65)
+        pipe('Trim',[arm,arm+BACK*49,mount+RIGHT*sg*22,mount],11,9)
+        disc('Satin',mount,BACK,24,10,24,3)
+        bolt(mount-BACK*5,-BACK,8)
         for w,z in [(596,934),(946,968),(860,816)]:
             q=f(w,z,-74)
             block('Trim',q,(113,40,22),7)
@@ -195,7 +200,7 @@ def headlamps():
         deep=[(673,863),(681,914),(843,934),(866,919),(845,858),
               (816,818),(711,810),(690,820)]
         rim=[f(x,y,-13.5) for x,y in densify(rounded(deep,21,5),8,True)]
-        c=f(773,886,-38)
+        c=f(775,875,-38)
         normal=V((-1,sg*.109,.012)).normalized()
         for k,mat in [(1,'Smoked chrome'),(.891,'Reflector')]:
             outer=[mix(c,p,k) for p in rim]
@@ -278,18 +283,18 @@ def chin():
     def apron(w,z,depth):
         return fascia(w,z,depth)
     def cap(w):
-        return curve([(0,574),(324,576),(351,586),(474,583),(518,556),(596,417),(641,341),(661,312)],abs(w))
+        return curve([(0,579),(321,579),(365,594),(509,594),(558,572),(634,435),(685,358),(706,317)],abs(w))
     def margin(w):
-        return curve([(0,463),(343,463),(402,460),(425,424),(457,338),(465,315)],abs(w))
+        return curve([(0,474),(362,474),(424,471),(448,443),(481,358),(487,314)],abs(w))
     for sg in [-1,1]:
-        for a,b in [(0,463),(463,661)]:
+        for a,b in [(0,487),(487,706)]:
             cols=seq(48,sg*a,sg*b)
             surface=[[apron(w,mix(margin(w),cap(w),t),11+3*ease(t)) for w in cols] for t in seq(17)]
             grid('Trim',surface,outside=-BACK)
             grid('Satin',[surface[-1],[p+BACK*15 for p in surface[-1]]])
             grid('Liner',[surface[0],[p+BACK*18 for p in surface[0]]])
     section('Lower grille','body',(-1149,0,-92),'frontBumper')
-    outline=[(-468,338),(-419,468),(419,468),(468,338)]
+    outline=[(-492,338),(-440,479),(440,479),(492,338)]
     frame=densify(rounded(outline,13),11,True)
     def lower(scale,d):
         return [fascia(p.x*scale,402+(p.y-402)*(1+(scale-1)*1.59),d) for p in frame]
@@ -307,12 +312,12 @@ def chin():
     skin('Air guide',[(-28,353),(-29,462),(29,462),(28,353)],3,r=5)
     # Neutral US bracket, with recessed top fasteners and no identifying marks.
     section('Front plate bracket','body',(-1115,0,0),'frontBumper')
-    block('Satin',(-14,0,572),(51,330,166),13)
-    block('Blackout',(-39,0,572),(12,306,154),5)
-    block('Liner',(-45,0,572),(3.5,298,141),1.5)
+    block('Satin',(-5,0,575),(52,330,166),13)
+    block('Blackout',(-31,0,575),(12,306,154),5)
+    block('Liner',(-37,0,575),(3.5,298,141),1.5)
     for sg in [-1,1]:
         for h in [512,632]:
-            p=V((-47,sg*91,h))
+            p=V((-39,sg*91,h))
             disc('Gloss',p,-BACK,9,4,16,2)
             bolt(p-BACK*2,-BACK,5.4,'Steel' if h>554 else 'Gunmetal')
     section('Front bumper')
@@ -322,17 +327,17 @@ def chin():
         skin('Trim',pts,11,sg,r=11,lip='Liner')
         strip('Satin',pts[:6],12,3.4,sg)
         section('Front insert '+('L' if sg<0 else 'R'),'body',(-1090,sg*116,-44),'frontBumper')
-        recess=[(619,569),(654,616),(887,655),(926,648),(945,602),
-                (920,413),(895,377),(794,361),(730,387)]
+        recess=[(623,575),(659,611),(868,632),(900,624),(922,592),
+                (901,414),(891,382),(817,371),(747,393)]
         closed=skin('Trim',recess,4,sg,r=31,lip='Rubber')
         tube('Satin',closed,4.8,9,True)
-        inner=[(635,570),(671,601),(893,642),(933,603),(899,431),
-               (871,392),(802,378),(742,398)]
+        inner=[(641,572),(673,597),(869,623),(909,588),(885,433),
+               (871,390),(812,384),(755,400)]
         skin('Liner',inner,7,sg,r=30)
-        hole=[(687,567),(700,582),(891,619),(902,590),(894,471),(851,414),(774,419)]
+        hole=[(687,567),(700,582),(891,610),(902,590),(894,471),(851,414),(774,419)]
         skin('Blackout',hole,9,sg,r=21)
-        strip('Satin',[(657,569),(748,612),(898,634)],8,3.1,sg)
-        p=fascia(sg*847,438,8)
+        strip('Satin',[(655,567),(748,607),(890,620)],8,3.1,sg)
+        p=fascia(sg*806,444,8)
         d=V((-1,sg*.7,0)).normalized()
         disc('Air guide',p,d,46,13,38,4)
         ring('Trim',p+d*6,d,36,2.5,35)

@@ -206,7 +206,7 @@ export default function Vehicle(props:Props){
     <section className={'stage'+(part?' isolated':'')+(pose.exploded?' spread':'')} aria-label="Interactive vehicle model">
       <div className="landscape"/>
       <div className="workbench"/>
-      {status!=='ready'&&<img className="poster" alt="" src="/model/forester.webp"/>}
+      {status!=='ready'&&<img className="poster" alt="" src={'/model/forester.webp?v='+import.meta.env.VITE_FORESTER_ASSET}/>}
       <PhotoMatch photo={photo} close={()=>actions.goto('vehicle')}>
       <canvas ref={canvas} key={attempt} className={status==='ready'?'live':''} tabIndex={0}
         aria-disabled={!!photo}

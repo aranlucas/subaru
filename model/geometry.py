@@ -13,7 +13,8 @@ import bpy
 import motion
 
 V = Vector
-LENGTH, FRONT, REAR, AXLE = 4625, 965, 3635, 351
+from dimensions import LENGTH, FRONT, REAR, AXLE
+import dimensions as spec
 UP = V((0, 0, 1))
 RIGHT = V((0, 1, 0))
 BACK = V((1, 0, 0))

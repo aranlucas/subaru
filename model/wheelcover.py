@@ -37,7 +37,7 @@ def steel(c,n):
             path=[row[j] for row in rows]
             grid('Gunmetal',[path,[p-n*4 for p in path]])
     # Valve stem faces the access hole in the trim.
-    a=-pi/2+n.y*.31
+    a=-pi/2+n.y*.248
     p=c+radial(a,189)
     cylinder('Rubber',p+n*66,p+n*118,5,12)
     disc('Rubber',p+n*115,n,6.1,9,16,1.4)
@@ -57,7 +57,7 @@ def wheel_cover(c,n):
     # The pattern alternates deep triangular pockets and wide polished
     # spokes. Each spoke has its own ridge tapering from the centre.
     for k in range(5):
-        a=k*tau/5-pi/2+n.y*.31
+        a=k*tau/5-pi/2+n.y*.248
         for sign in [-1,1]:
             def f(r,deg,h):
                 return at(a+sign*deg*pi/180,r,h)
@@ -96,7 +96,7 @@ def wheel_cover(c,n):
         for sg in [-1,1]:
             tube('Steel',[at(a+sg*.44,r,100) for r in [184,193,209]],2.5,5)
     # Lower valve recess. The black rubber cap projects through the well.
-    hole=c+radial(-pi/2+n.y*.31,189)
+    hole=c+radial(-pi/2+n.y*.248,189)
     disc('Wheel Black',hole+n*111,n,12.5,3,22)
     ring('Brushed',hole+n*112,n,13.1,1.7,24,6)
     ring(plate,hole+n*113,n,14.9,1.45,24,7)

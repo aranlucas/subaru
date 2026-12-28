@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { overviewOffset } from '../src/vehicle/explosion'
 import { Assembly, detailLayout, motionIds } from '../src/vehicle/mechanics'
+import { makeLinkages } from '../src/vehicle/linkages'
 import { references } from '../src/vehicle/reference'
 
 const buffer = readFileSync(new URL('../public/model/forester.glb', import.meta.url))
@@ -66,6 +67,48 @@ test('all movable panels have working pivots or slides and attached glass and la
   for (const side of ['L', 'R'])
     for (const door of ['Front', 'Rear'])
       assert.equal(get(door + ' window ' + side).data.mount, get(door + ' door ' + side).data.motion)
+})
+
+test('liftgate struts meet the fixed body and moving eye through the full swing', () => {
+  const hatch = get('Liftgate')
+  const hood = get('Bonnet')
+  const { stayEye, stayFoot } = hatch.data
+  assert(stayEye && stayFoot)
+  assert(Math.abs(2 * stayFoot[2] - 1.131) < 1e-6)
+  const hardware = makeLinkages(
+    new Map([
+      ['hatch', hatch],
+      ['hood', hood],
+    ]),
+  )
+  try {
+    for (let frame = 0; frame <= 100; frame++) {
+      hatch.articulation(frame / 100)
+      hatch.position()
+      hardware.update(true)
+      hardware.root.updateMatrixWorld()
+      for (const [index, side] of [-1, 1].entries()) {
+        const piston = hardware.root.children[index * 2]
+        const cylinder = hardware.root.children[index * 2 + 1]
+        const foot = new Vector3(...stayFoot)
+        const eye = new Vector3(...stayEye)
+        foot.z *= side
+        eye.z *= side
+        eye.applyMatrix4(hatch.rotation)
+        const end = (o: Object3D, s: number) => new Vector3(0, s * 0.5, 0).applyMatrix4(o.matrixWorld)
+        assert(eye.distanceTo(end(cylinder, -1)) < 1e-6)
+        assert(foot.distanceTo(end(piston, 1)) < 1e-6)
+        assert(end(cylinder, 1).distanceTo(end(piston, -1)) < 1e-6)
+        assert(Math.abs(cylinder.scale.y + piston.scale.y - eye.distanceTo(foot)) < 1e-6)
+      }
+    }
+    hardware.update(false)
+    assert(!hardware.root.visible)
+  } finally {
+    hardware.dispose()
+    hatch.articulation(0)
+    hatch.position()
+  }
 })
 
 // Measured image coordinates at the original 1024 × 676 gallery resolution.

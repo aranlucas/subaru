@@ -40,8 +40,10 @@ function contactPatch(tire: boolean) {
           float d=rect(p,vec2(1.97,.719),.31);
           float a = .61*exp(-pow(max(0.,d+.02)*2.9,2.))
                  + .33*exp(-pow(max(0.,d+.035)*1.56,2.));
-          float soft=rect(p,vec2(2.04,.693),.49);
-          a=mix(a,.35*exp(-pow(max(0.,soft)*4.1,2.))+.48*exp(-pow(max(0.,soft+.15)*3.1,2.)),studio);
+          float soft=rect(p,vec2(2.16,.803),.56);
+          float core=.58*exp(-pow(max(0.,soft+.012)*8.4,2.));
+          float penumbra=.34*exp(-pow(max(0.,soft+.04)*3.9,2.));
+          a=mix(a,core+penumbra,studio);
         `}
         gl_FragColor=vec4(vec3(.009,.01,.013),a*strength);
       }`,
@@ -92,19 +94,23 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           diffuseColor.a = clamp(a+.18*f+.11*dot(forest,vec3(.333)), .08,.97);
           if(studio>.5){
             float gradient = smoothstep(.01,.91,ray.y);
-            float band=1.-smoothstep(.055,.37,abs(worldPoint.y-1.286+.034*worldPoint.x));
+            float band=1.-smoothstep(.015,.26,abs(worldPoint.y-1.263-.064*worldPoint.x));
             float side=smoothstep(.46,.91,abs(ray.z));
             float softshade=smoothstep(.04,.38,ray.y)*(1.-smoothstep(.48,.86,ray.y));
-            float haze=.013+.029*gradient+.024*skyStrip+.072*band*side+.024*softshade;
-            outgoingLight=vec3(haze,haze*.969,haze)*(.92-.286*rear);
-            diffuseColor.a=clamp(a+.12+.106*f,.47,.747);
+            float corner=smoothstep(.75,1.61,worldPoint.x);
+            float haze=.007+.01*gradient+.01*skyStrip+.009*softshade;
+            float windowCard=band*(.46+.54*side)*(.034+.077*side);
+            float sweep=1.-smoothstep(.06,.74,abs(worldPoint.z+.52));
+            float reflection=(haze+windowCard)*(.84-.48*rear)+.024*sweep*gradient*rear;
+            outgoingLight=vec3(reflection,reflection*.98,reflection*1.022);
+            diffuseColor.a=clamp(a+.074+.132*f+.13*side+.057*corner,.47,.803);
           }
           if(!gl_FrontFacing){
             outgoingLight = .43*glassTint+.12*forest;
             diffuseColor.a = .19 + .15*rear;
             if(studio>.5){
               outgoingLight=vec3(.009,.009,.011);
-              diffuseColor.a=.48;
+              diffuseColor.a=.689;
             }
           }
         ` : kind === 'housing' ? `
@@ -123,12 +129,14 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             float wall=smoothstep(.57,.9,abs(ray.z));
             float flag=smoothstep(-.08,.22,ray.y);
             vec3 pillar=mix(vec3(.84,.818,.77),vec3(.925,.916,.875),flag);
-            outgoingLight=outgoingLight*pillar*(.59+.426*h)+softbox*(.22+wall*.277);
+            outgoingLight=outgoingLight*pillar*(.56+.377*h)+softbox*(.18+wall*.37);
             // Narrow parallel cards pick up the pressed character lines.
             float lobe=1.-smoothstep(.04,.135,abs(ray.y-.378));
             outgoingLight+=vec3(.48,.47,.456)*lobe*(.17+.83*wall);
             float shade=1.-smoothstep(.038,.153,abs(ray.y+.38));
-            outgoingLight*=1.-.14*shade;
+            outgoingLight*=1.-.17*shade;
+            float cowl=smoothstep(.9,1.08,worldPoint.y)*(1.-smoothstep(-1.98,-.86,worldPoint.x));
+            outgoingLight*=1.-cowl*(.195-.115*strip);
 
           }
           outgoingLight *= mix(vec3(.826,.83,.83),vec3(1.018,1.,.972),smoothstep(.18,.80,worldPoint.y));
@@ -142,9 +150,9 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           float cove = 1.-smoothstep(.32,.74,-eye.y);
           outgoingLight *= 1.-assembled*below*center*cove*.93;
         ` : kind==='cladding' ? `
-          outgoingLight *= mix(.84,.5,studio);
+          outgoingLight *= mix(.84,.69,studio);
         ` : kind==='garnet' ? `
-          outgoingLight*=vec3(.77,.364,.337);
+          outgoingLight*=vec3(.66,.29,.26);
           outgoingLight+=vec3(.267,.124,.107)*pow(smoothstep(.41,.86,ray.y),3.)*(.35+f);
         ` : kind==='wheel' ? `
           float polish=smoothstep(.165,.349,ray.y)*(1.-smoothstep(.5,.8,ray.y));
@@ -251,7 +259,7 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
       chassisShadow.material.uniforms.strength.value = intensity*(1-spread*.49)
       for(const [index,shadow] of tireShadows.entries()){
         shadow.material.uniforms.strength.value = intensity
-        shadow.position.z = (index%2===0?1:-1)*((index<2?.78232:.78486)+spread)
+        shadow.position.z = (index%2===0?1:-1)*((index<2?.7825:.785)+spread)
       }
     },
     dispose(){

@@ -28,6 +28,7 @@ type Metadata = {
   component:string, system:System|'body', explode:Triple,
   part?:PartId, motion?:Motion, mount?:Motion,
   hinge?:Triple, axis?:Triple, swing?:number, slide?:Triple,
+  stayFoot?:Triple, stayEye?:Triple,
 }
 export class Assembly {
   readonly data:Metadata

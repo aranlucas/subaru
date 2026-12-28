@@ -575,7 +575,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   async function load(){
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const [car,stage]=await Promise.all([
-      loader.loadAsync('/model/forester.glb'),lightStage(renderer,scene),
+      loader.loadAsync('/model/forester.glb?v='+import.meta.env.VITE_FORESTER_ASSET),lightStage(renderer,scene),
     ])
     if(disposed){release(car.scene);stage.dispose();return}
     model=car.scene

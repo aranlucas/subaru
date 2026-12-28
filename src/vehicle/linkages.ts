@@ -18,14 +18,18 @@ export function makeLinkages(motions:Map<Motion,Assembly>){
   const rodGeometry = new CylinderGeometry(.005,.005,1,12)
   const black = new MeshStandardMaterial({color:0x202024,roughness:.44,metalness:.22})
   const silver = new MeshStandardMaterial({color:0xafb4bb,roughness:.26,metalness:.76})
+  const hatch=motions.get('hatch')!
   const jaws=[-1,1].map(side=>{
-    const foot = new Vector3(1.938,1.026,.602*side)
-    const mount = new Vector3(1.9575,1.364,.582*side)
+    // Both brackets are authored in the Blender rig, in the closed position.
+    const foot = new Vector3().fromArray(hatch.data.stayFoot!)
+    const mount = new Vector3().fromArray(hatch.data.stayEye!)
+    foot.z *= side
+    mount.z *= side
     const piston=new Mesh(rodGeometry,silver)
     const cylinder=new Mesh(sleeveGeometry,black)
     root.add(piston,cylinder)
     const join=new Vector3()
-    return (hatch:Assembly)=>{
+    return ()=>{
       point.copy(mount).applyMatrix4(hatch.transform)
       join.copy(foot).sub(point).setLength(.305).add(point)
       span(cylinder,point,join)
@@ -39,8 +43,7 @@ export function makeLinkages(motions:Map<Motion,Assembly>){
   return {root,update(assembled:boolean){
     root.visible=assembled
     if(!assembled)return
-    const hatch=motions.get('hatch')!
-    for(const jaw of jaws)jaw(hatch)
+    for(const jaw of jaws)jaw()
     const hood=motions.get('hood')!
     prop.visible=hood.angle>.2
     if(prop.visible)span(prop,stayFoot,point.copy(stayEnd).applyMatrix4(hood.transform))

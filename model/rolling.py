@@ -247,7 +247,7 @@ def suspension(c,n,side,sg):
             ring('Machined',p+n*(63+i*3.3),n,5.92,.48,12,4)
     section('Knuckle '+side,'suspension',(0,sg*218,54),'controlArms')
     lathe('Cast',c,n,[(46,-91),(74,-78),(78,-48),(74,-32),(51,-29)],30)
-    lower=c+V((0,-sg*113,-72 if front else -123))
+    lower=c+V((0,-sg*113,-72 if front else -100))
     upper=c+V((0,-sg*129,78))
     for q in [lower,upper]:
         cylinder('Cast',c-n*53,q,29,16,4)
@@ -351,7 +351,7 @@ def suspension(c,n,side,sg):
 def wheels():
     from wheelcover import steel,wheel_cover
     for sg,hand in [(-1,'L'),(1,'R')]:
-        for x,where,y in [(FRONT,'F',782.32),(REAR,'R',784.86)]:
+        for x,where,y in [(FRONT,'F',spec.TRACK[0]/2),(REAR,'R',spec.TRACK[1]/2)]:
             side = where+hand
             c=V((x,sg*y,AXLE))
             n=RIGHT*sg

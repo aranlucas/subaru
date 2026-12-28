@@ -46,9 +46,9 @@ def prepare():
     scene.world = bpy.data.worlds.new('Ambient')
     scene.world.color = (.32,.32,.32)
     camera = bpy.data.cameras.new('Front three-quarter')
-    camera.lens = camera.sensor_width * (1024/676) * .5 / tan(radians(13.382162)*.5)
-    scene.camera = aim(camera, (-9.386766,-5.577097,1.476787), (-.123665,.198344,.690517))
-    scene.camera.rotation_euler.rotate_axis('Z', -.0018292)
+    camera.lens = camera.sensor_width * (1024/676) * .5 / tan(radians(13.26114)*.5)
+    scene.camera = aim(camera, (-9.478357,-5.624731,1.482163), (-.122329,.196607,.69025))
+    scene.camera.rotation_euler.rotate_axis('Z', -.0002013)
     for name, point, width, height, energy in [
             ('Softbox', (-3,-3,5), 5.4, 2.3, 460),
             ('Fill', (-2,3,3), 4, 3, 270),

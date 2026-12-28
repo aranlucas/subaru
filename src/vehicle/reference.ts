@@ -6,14 +6,14 @@ export const references = [
   {
     id: 'front-angle',
     label: 'Front three-quarter',
-    eye: [-9.386766, 1.476787, 5.577097],
-    target: [-0.123665, 0.690517, -0.198344],
-    fov: 13.382162,
+    eye: [-9.478357, 1.482163, 5.624731],
+    target: [-0.122329, 0.69025, -0.196607],
+    fov: 13.26114,
     width: 1024,
     height: 676,
     source:
       'https://platform.cstatic-images.com/xxlarge/in/v2/stock_photos/8ffb91e2-c376-4a5a-bc34-660a9d13d4f2/628b899e-2f13-4594-b76a-d4af18552976.png',
-    roll: -0.0018292,
+    roll: -0.0002013,
   },
   {
     id: 'side',
@@ -30,14 +30,14 @@ export const references = [
   {
     id: 'rear-angle',
     label: 'Rear three-quarter',
-    eye: [7.2565, 1.299667, -4.65434],
-    target: [0.189735, 0.731203, 0.272164],
-    fov: 17.552924,
+    eye: [7.735734, 1.233804, -4.926358],
+    target: [0.172905, 0.750915, 0.252498],
+    fov: 16.415143,
     width: 1024,
     height: 676,
     source:
       'https://platform.cstatic-images.com/xxlarge/in/v2/stock_photos/8ffb91e2-c376-4a5a-bc34-660a9d13d4f2/04e186c9-6fae-40aa-8b81-757a89d5894e.png',
-    roll: 0.0397346,
+    roll: 0.0275426,
   },
   {
     id: 'front',

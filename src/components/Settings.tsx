@@ -56,7 +56,7 @@ export function SettingsDialog({ book, actions, section = 'vehicle' }: Context &
           {tab === 'vehicle' && (
             <>
               <div className="setting-car">
-                <img alt="" src="/model/forester.webp" />
+                <img alt="" src={'/model/forester.webp?v='+import.meta.env.VITE_FORESTER_ASSET} />
                 <div>
                   <h3>2020 Subaru Forester</h3>
                   <p>Base Plus · EyeSight · AWD</p>
