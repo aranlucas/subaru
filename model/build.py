@@ -26,8 +26,10 @@ print(len(sections),'sections')
 bpy.context.view_layer.update()
 bake(out)
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'Forester.blend'),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(out/'forester.glb'), export_format='GLB',
                          export_animations=False,export_extras=True,export_yup=True,
                          export_cameras=False,export_materials='EXPORT',
                          export_vertex_color='NAME',export_vertex_color_name='Shade')
+from studio import prepare
+prepare()
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'Forester.blend'),compress=True)

@@ -247,7 +247,7 @@ def suspension(c,n,side,sg):
             ring('Machined',p+n*(63+i*3.3),n,5.92,.48,12,4)
     section('Knuckle '+side,'suspension',(0,sg*218,54),'controlArms')
     lathe('Cast',c,n,[(46,-91),(74,-78),(78,-48),(74,-32),(51,-29)],30)
-    lower=c+V((0,-sg*113,-72))
+    lower=c+V((0,-sg*113,-72 if front else -123))
     upper=c+V((0,-sg*129,78))
     for q in [lower,upper]:
         cylinder('Cast',c-n*53,q,29,16,4)
@@ -288,7 +288,22 @@ def suspension(c,n,side,sg):
         joint(b)
     else:
         # The rear upright has a second wishbone plus a toe-control link.
-        for end,h,w in [(lower,-68,119),(upper,101,143)]:
+        # Pressed lower wishbone with a downturned outer end and a
+        # reinforced spring saddle visible from the rear of the vehicle.
+        base=c+V((112,-sg*467,-57))
+        arm=lower+BACK*72
+        rows=[]
+        for t in seq(14):
+            center=mix(base,arm,t)+UP*(5*sin(t*pi))
+            rows.append([center+V((dx,0,dz)) for dx,dz in [
+                (-53,16),(-44,22),(-32,-18),(24,-23),(37,-20),(41,17),(52,18)]])
+        grid('Gunmetal',rows)
+        for t in [.11,.23,.38,.62,.74,.87]:
+            jointpos=mix(base,arm,t)+BACK*41
+            disc('Gap',jointpos,BACK,6,3,12)
+        cylinder('Cast',arm-BACK*97,arm+BACK*32,24,18)
+        bolt(arm+BACK*34,BACK,12)
+        for end,h,w in [(lower,-50,119),(upper,101,143)]:
             a=c+V((-w,-sg*448,h))
             b=c+V((w,-sg*457,h))
             joint(a,BACK)
@@ -297,6 +312,18 @@ def suspension(c,n,side,sg):
                 cylinder('Cast',q,end,26 if h<0 else 20,15,3)
                 tube('Steel',[q+UP*18,end+UP*18],5)
         joint(upper,BACK)
+        section('Wheelhouse '+side)
+        # Splash shield behind the tread with its curved lower rubber lip.
+        # The apron tucks into the rear corner, just behind the tire.
+        lip=[]
+        for t in seq(12):
+            lip.append([c+V((411-23*t-9*u*u,109*u,-112+175*t+12*u*u)) for u in seq(18,-1,1)])
+        grid('Liner',lip,outside=BACK)
+        grid('Liner',[[p-BACK*12 for p in row] for row in lip],outside=-BACK)
+        for edge in (lip[0],lip[-1],[r[0] for r in lip],[r[-1] for r in lip]):
+            grid('Liner',[edge,[p-BACK*12 for p in edge]])
+        tube('Liner',lip[0],5.5)
+        section('Control arm '+side)
         cylinder('Cast',bottom,lower,22,16)
         cylinder('Gunmetal',lower,c+V((-365,-sg*221,-63)),21,14)
     joint(lower)

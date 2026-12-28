@@ -37,7 +37,7 @@ def steel(c,n):
             path=[row[j] for row in rows]
             grid('Gunmetal',[path,[p-n*4 for p in path]])
     # Valve stem faces the access hole in the trim.
-    a=-pi/2
+    a=-pi/2+n.y*.31
     p=c+radial(a,189)
     cylinder('Rubber',p+n*66,p+n*118,5,12)
     disc('Rubber',p+n*115,n,6.1,9,16,1.4)
@@ -57,14 +57,14 @@ def wheel_cover(c,n):
     # The pattern alternates deep triangular pockets and wide polished
     # spokes. Each spoke has its own ridge tapering from the centre.
     for k in range(5):
-        a=k*tau/5-pi/2
+        a=k*tau/5-pi/2+n.y*.31
         for sign in [-1,1]:
             def f(r,deg,h):
                 return at(a+sign*deg*pi/180,r,h)
             def line(row):
                 return [f(*p) for p in row]
-            pocket=[(98,0,102),(99,5.5,102),(107,10.4,101),(132,13.8,98),
-                    (149,15.4,94),(158,14.5,92),(163,10.4,92),(161,5,91),(160,0,91)]
+            pocket=[(88,0,103),(91,6.3,102),(103,11.8,101),(131,15.2,98),
+                    (149,16.6,94),(158,15.3,92),(164,11.4,92),(163,5,91),(162,0,91)]
             ridge=[(41,0,120),(48,12,119),(78,16.2,117),(114,19,118),
                    (172,22.4,120),(202,21.6,118),(203,14,117),(168,6.4,113),(168,0,113)]
             reveal=[(32,0,117),(37,14,117),(72,19,114),(108,22.6,114),
@@ -74,7 +74,7 @@ def wheel_cover(c,n):
             lip=line(pocket)
             shadows=[p-n*5 for p in lip]
             grid('Brushed',[lip,shadows])
-            grid(plate,[lip,line(ridge)],smooth=False,outside=n)
+            grid('Alloy',[lip,line(ridge)],smooth=False,outside=n)
             grid(plate,[line(ridge),line(reveal)],smooth=False,outside=n)
             grid('Brushed',[line(reveal),line(margin)],smooth=False,outside=n)
             tube('Machined',line(ridge)[1:7],1.2,6)
@@ -96,7 +96,7 @@ def wheel_cover(c,n):
         for sg in [-1,1]:
             tube('Steel',[at(a+sg*.44,r,100) for r in [184,193,209]],2.5,5)
     # Lower valve recess. The black rubber cap projects through the well.
-    hole=c+radial(-pi/2,189)
+    hole=c+radial(-pi/2+n.y*.31,189)
     disc('Wheel Black',hole+n*111,n,12.5,3,22)
     ring('Brushed',hole+n*112,n,13.1,1.7,24,6)
     ring(plate,hole+n*113,n,14.9,1.45,24,7)

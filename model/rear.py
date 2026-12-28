@@ -118,17 +118,25 @@ def build_rear(skin, strip, badge):
     grid('Trim',[valance[-1],[p-BACK*21-UP*2 for p in valance[-1]]])
     grid('Satin',[valance[0],[p-BACK*93+UP*2 for p in valance[0]]])
     tube('Rubber',valance[-1],2.8,8)
-    lip=[panel(w,0) for w in seq(50,446,626)]
-    tube('Satin',lip,4,9)
-    grid('Steel',[[p-BACK*52+UP*1 for p in lip],[p-BACK*169-UP*39 for p in lip]])
-    path=spline([(-703,337),(-635,438),(-601,457),(-521,458),(-496,448),
-                 (-469,412),(-439,406),(439,406),(469,412),(496,448),
-                 (521,458),(601,457),(635,438),(703,337)],6)
-    # A relieved centre band has a rounded ridge, rather than a dark wire.
-    band=[]
-    for h,d in [(12,16),(8,20),(3,25),(-7,27),(-13,24),(-17,16)]:
-        band.append([fascia(w,z+h,d,True) for w,z in path])
-    grid('Satin',band,outside=BACK)
+    lip=[panel(w,0) for w in seq(68,446,626)]
+    tube('Satin',lip,3.2,9)
+    grid('Brushed',[[p-BACK*39+UP*1 for p in lip],[p-BACK*130-UP*37 for p in lip]])
+    # A continuous embossed surface from the lower edge to the horizontal
+    # reveal. The exhaust scallop is part of the boundary, never bridged by
+    # a trim strip or covered by a rectangular plate.
+    def contour(w):
+        return curve([(0,407),(407,407),(436,412),(456,429),(480,452),
+                      (501,456),(597,456),(629,442),(694,335)],abs(w))
+    stations=seq(190,-694,694)
+    relief=[]
+    for t,d in [(0,14),(.09,17),(.61,19),(.74,21),(.89,24),(.96,21),(1,13)]:
+        relief.append([fascia(w,mix(bumper_base(w,True)-9,contour(w),t),d,True) for w in stations])
+    grid('Satin',relief,outside=BACK)
+    grid('Trim',[relief[0],[p-BACK*43 for p in relief[0]]])
+    # Each reflector sits in a recess, exposing the rim upon removal.
+    for sg in [-1,1]:
+        shape=[(695,452),(729,459),(942,449),(959,429),(940,359),(757,364)]
+        skin('Air guide',shape,21,sg,True,13,'Satin',10)
     for hand in [-1,1]:
         strip_rear('Gap',[(hand*428,401),(hand*425,314)],23,1.2)
     toe=[(-511,519),(-465,519),(-465,478),(-511,478)]
@@ -159,8 +167,8 @@ def build_rear(skin, strip, badge):
     block('Gloss',(4564,-62,1006),(39,34,27),9)
     disc('Optic',(4582,-62,1004),V((1,0,-.34)),10,7,25,1.1)
     ring('Steel',(4586,-62,1003),V((1,0,-.34)),8.6,1.1,23,6)
-    for word,center,z,width,height in [('SUBARU',-642,837,215,22),
-                      ('AWD',-617,807,109,14),('FORESTER',625,830,285,23)]:
+    for word,center,z,width,height in [('SUBARU',-642,837,209,22),
+                      ('AWD',-617,807,107,14),('FORESTER',625,830,268,22)]:
         def legend(x,y,d):
             return fascia(center+width*x+height*.14*y,z+height*y,6+8*d,True)
         lettering('Chrome',word,legend,.016)
@@ -170,5 +178,9 @@ def build_rear(skin, strip, badge):
     lathe('Steel',(4511,522,342),BACK,[(33,-67),(33,27),(34,53),(32,56),(30,54),(29,-57)],48)
     ring('Gunmetal',(4567,522,342),BACK,31.4,2.3,48,9)
     disc('Gap',(4549,522,342),BACK,30,5)
-    cylinder('Steel',(4368,522,313),(4464,522,338),31,24)
-    block('Steel',(4060,522,313),(621,250,134),54)
+    cylinder('Steel',(4368,522,326),(4464,522,338),31,24)
+    block('Gunmetal',(4051,522,355),(607,231,148),73)
+    for x in (3817,4282):
+        disc('Steel',(x,522,354),BACK,77,13,28,5)
+    ring('Liner',(4559,522,342),BACK,25.6,3.5,44)
+    disc('Shadow',(4557,522,342),BACK,23,4,44)

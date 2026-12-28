@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { Object3D, PerspectiveCamera, Vector3 } from 'three'
+import { overviewOffset } from '../src/vehicle/explosion'
+import { Assembly, detailLayout, motionIds } from '../src/vehicle/mechanics'
+import { references } from '../src/vehicle/reference'
+
+const buffer = readFileSync(new URL('../public/model/forester.glb', import.meta.url))
+const { nodes } = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))
+const components = new Map<string, Assembly>()
+for (const node of nodes) {
+  if (!node.extras?.component) continue
+  const object = new Object3D()
+  object.userData = node.extras
+  const assembly = new Assembly(object)
+  assert(!components.has(assembly.data.component))
+  components.set(assembly.data.component, assembly)
+}
+
+function get(name: string) {
+  const group = components.get(name)
+  assert(group, 'Missing assembly ' + name)
+  return group
+}
+
+test('covers move as assembled units, then separate from the beam, foam and inserts', () => {
+  for (const end of ['Front', 'Rear'] as const) {
+    const id = end === 'Front' ? 'frontBumper' : 'rearBumper'
+    const sign = end === 'Front' ? -1 : 1
+    const cover = get(end + ' bumper')
+    const stack = [get(end + ' reinforcement'), get(end + ' absorber'), cover]
+    const offset = (a: Assembly) => sign * overviewOffset(a).x
+    const exploded = (a: Assembly) => sign * detailLayout(id, a)!.x
+    for (const project of [offset, exploded]) {
+      assert(project(stack[0]) < project(stack[1]))
+      assert(project(stack[1]) < project(cover))
+    }
+    const inserts =
+      end === 'Front'
+        ? ['Grille', 'Lower grille', 'Front insert L', 'Front insert R', 'Front plate bracket']
+        : ['Rear reflectors']
+    for (const name of inserts) {
+      const piece = get(name)
+      assert.equal(piece.data.part, id)
+      assert(overviewOffset(piece).equals(overviewOffset(cover)))
+      assert(exploded(piece) > exploded(cover))
+    }
+    for (const a of components.values()) if (a.data.part !== id) assert.equal(detailLayout(id, a), null)
+  }
+})
+
+test('all movable panels have working pivots or slides and attached glass and lamps', () => {
+  const motions = Array.from(components.values()).filter((g) => g.data.motion)
+  assert.deepEqual(motions.map((g) => g.data.motion).sort(), [...motionIds].sort())
+  for (const g of motions) {
+    g.articulation(1)
+    if (g.data.hinge) {
+      assert(g.pivot.distanceTo(g.pivot.clone().applyMatrix4(g.rotation)) < 1e-6)
+      assert(Math.abs(g.data.swing!) > 0.1)
+    } else assert(g.slide.length() > 0.1)
+    g.articulation(0)
+  }
+  for (const piece of ['Rear wiper', 'Gate light L', 'Gate light R'])
+    assert.equal(get(piece).data.mount, 'hatch')
+  for (const side of ['L', 'R'])
+    for (const door of ['Front', 'Rear'])
+      assert.equal(get(door + ' window ' + side).data.mount, get(door + ' door ' + side).data.motion)
+})
+
+// Measured image coordinates at the original 1024 × 676 gallery resolution.
+// These fixed anchors constrain the camera independently of body styling.
+test('registered cameras put hubs and emblems within five pixels of the photographs', () => {
+  const f = [-1.3475, 0.351, 0.885],
+    r = [1.3225, 0.351, 0.888]
+  const front = [-2.306, 0.892, 0],
+    rear = [2.295, 1.061, 0]
+  const opposite = ([x, y, z]: number[]) => [x, y, -z]
+  const points: Record<string, [number[], number, number][]> = {
+    'front-angle': [
+      [f, 595, 478],
+      [r, 931, 409],
+      [front, 196, 319],
+    ],
+    side: [
+      [f, 213, 448],
+      [r, 798, 448],
+    ],
+    'rear-angle': [
+      [opposite(f), 942, 435],
+      [opposite(r), 600, 493],
+      [rear, 196, 258],
+    ],
+    front: [[front, 512, 346]],
+    rear: [[rear, 510, 248]],
+  }
+  for (const view of references) {
+    const { width, height } = view
+    const camera = new PerspectiveCamera(view.fov, width / height)
+    camera.position.fromArray(view.eye)
+    camera.lookAt(new Vector3().fromArray(view.target))
+    camera.rotateZ(view.roll)
+    camera.updateMatrixWorld()
+    for (const [xyz, x, y] of points[view.id]) {
+      const p = new Vector3().fromArray(xyz).project(camera)
+      const error = Math.hypot(((1 + p.x) * width) / 2 - x, ((1 - p.y) * height) / 2 - y)
+      assert(error < 5, view.id + ' at ' + x + ',' + y + ' missed by ' + error.toFixed(1) + ' pixels')
+    }
+  }
+})

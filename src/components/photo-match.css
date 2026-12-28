@@ -36,3 +36,35 @@
   .photo-slider{width:100%;gap:10px}
 }
 @media(max-height:500px) and (orientation:landscape){.compare-bar{min-height:46px;padding-block:3px}.compare-tools{flex-direction:row;padding-block:5px}.compare-mode button{padding-block:6px}}
+@container(max-width:560px) {
+  .stage-footer .cam-controls .photo-launch{position:absolute;bottom:46px;right:0}
+  .stage:has(.reset:not([hidden])) .stage-footer .cam-controls .photo-launch{right:46px}
+}
+@container(max-width:380px){
+  .stage-footer .switch button{padding-inline:12px}
+}
+.match-filters{position:absolute;pointer-events:none}
+.comparison .registered{isolation:isolate;background:white}
+.registered.align canvas.live{filter:url(#match-model);opacity:var(--model-alpha)}
+.registered.align .source-photo{filter:url(#match-photo);mix-blend-mode:multiply}
+.registered.magnified{cursor:grab;touch-action:none}
+.registered.magnified:active{cursor:grabbing}
+.registered.magnified :is(canvas,.source-photo){transform:scale(2);transform-origin:var(--zoom-origin)}
+.photo-slider.color-key button:not(.compare-value){gap:6px}
+.photo-slider.color-key button:not(.compare-value)::before{content:"";background:#38e4ef;width:10px;height:10px;border-radius:50%;flex:none}
+.photo-slider.color-key input+button:not(.compare-value)::before{background:#ff625e}
+.photo-slider.color-key input{accent-color:#f5f5f5}
+@media(max-width:760px){
+  .compare-tools{gap:12px;padding-inline:12px}
+  .compare-mode button{padding-inline:9px;gap:6px}
+  .photo-slider{gap:9px}
+}
+@media(max-width:520px){
+  .compare-bar>div{gap:16px}
+  .compare-bar a{display:none}
+  .compare-bar>button,.compare-bar>div button{min-height:38px}
+}
+@media(max-width:650px) and (max-height:500px) and (orientation:landscape){
+  .compare-mode button svg{display:none}
+  .photo-slider{width:auto;flex:1}
+}

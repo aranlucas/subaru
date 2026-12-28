@@ -80,8 +80,8 @@ def grille():
     # The folded surround meets the shroud above the condenser.
     grid('Air guide',[rim(.917,5),rim(.887,-9),rim(.835,-39)],True,outside=-BACK)
     for j in range(6):
-        z=696+j*34
-        w=335+15*j
+        z=705+j*32
+        w=338+16*j
         def bar(u,h,d):
             return fascia(u,z+h+abs(u/w)**1.5*11,d)
         grid('Slat',[[bar(x,h,d) for x in seq(62,-w,w)] for h,d in [
@@ -221,7 +221,7 @@ def headlamps():
         for j in range(8):
             w=888+8.7*j
             z=851+4.25*j
-            line('Amber' if j%3==0 else 'Smoked chrome',[(w,z),(w+42,z+59)],-3.7,1.2)
+            line('Amber' if j%2==0 else 'Smoked chrome',[(w,z),(w+42,z+59)],-3.7,1.2)
         line('Smoked chrome',[(902,882),(964,902),(993,913)],-2.9,3.3)
         # Signature folded guide, pale top eyebrow, corner prisms and a
         # finely ribbed return. The strip has width and flat facets.
@@ -295,7 +295,13 @@ def chin():
         return [fascia(p.x*scale,402+(p.y-402)*(1+(scale-1)*1.59),d) for p in frame]
     grid('Air guide',[lower(1,8),lower(.994,16),lower(.975,18),lower(.82,12),lower(.814,-31)],True,outside=-BACK)
     for z in [371,419]:
-        strip('Liner',[(-425,z),(-103,z-2),(103,z-2),(425,z)],-2,4.2)
+        strip('Air guide',[(-425,z),(-103,z-2),(103,z-2),(425,z)],2,4.2)
+    # The lower inlet turns up behind its lip. Keep an open passage between
+    # the two flanges and hide the white edge behind the insert.
+    grid('Air guide',[[fascia(w,h,d) for w in seq(58,-388,388)]
+                       for h,d in [(346,14),(361,7),(372,-16),(368,-85)]])
+    grid('Air guide',[[fascia(w,h,d) for w in seq(58,-398,398)]
+                       for h,d in [(459,10),(444,12),(433,-31),(435,-92)]])
     for x in [-300,-207,-102,0,102,207,300]:
         strip('Liner',[(x,349),(x,457)],-18,3.9)
     skin('Air guide',[(-28,353),(-29,462),(29,462),(28,353)],3,r=5)

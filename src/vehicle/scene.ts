@@ -337,6 +337,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       camera.position.fromArray(pose.photo.eye)
       controls.target.fromArray(pose.photo.target)
       camera.lookAt(controls.target)
+      if(pose.photo.roll)camera.rotateZ(pose.photo.roll)
     }
   }
   function resize(){

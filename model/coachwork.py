@@ -29,7 +29,7 @@ def side_y(x,z):
                (602,876),(770,880),(903,877),(1300,868)],z)
     y += 17*bulge
     low = ease((x-1300)/420)*ease((3430-x)/455)
-    zline = 471 + (x-1500)*.042
+    zline = 461 + (x-1500)*.064
     y += low*curve([(-120,0),(-30,5),(-12,6),(0,1),(53,-18),(93,-18),(216,0)],z-zline)
     shoulder = curve([(0,-66),(14,-45),(39,-26),(62,-14),(101,-4),(135,.4),
                       (156,2.4),(182,.8),(218,-2.2),(285,-1),(416,0)],waist)
@@ -146,10 +146,15 @@ def bonnet(u,t):
     x+=(edgeSweep-head_sweep(belt(510))*(1-t))*a**8
     y+=(side_y(edgeX,edgeZ)-side_y(mix(start.x,xe,t),belt(mix(start.x,xe,t))))*a**8
     z += (edgeZ-mix(belt(510),belt(1400),t)-29*sin(t*pi))*a**7
-    line = a-.1*t
+    line = a-.033*t
     z += (curve([(0,0),(.29,0),(.334,1),(.354,6),(.394,8),(.457,-1),
                  (.533,-15),(.56,-14),(.59,-8),(.69,0),(.8,3),(.9,0),(1,0)],line)
           * (1-a**14)*sin(t*pi)**.6)
+    # Two long folded channels catch the edge of the studio close to
+    # the grille and taper into the cowl rather than ending at the seam.
+    channel=a-.168*t
+    z+=curve([(0,0),(.264,-1),(.297,0),(.314,7.4),(.326,9.2),(.353,2.3),
+              (.47,-2),(.509,-9),(.52,-5),(.528,1.4),(.55,.3),(1,0)],channel)*sin(pi*t)**.71*(1-a**7)
     return V((x,(-1 if u<0 else 1)*y,z))
 
 
@@ -469,7 +474,7 @@ def outer_skin(xs,sg,lo=bottom_line,hi=belt,divs=56):
 
 def fuel_aperture(lo,stop):
     # Passenger side filler neck with an inset bay, tether, cap, and latch.
-    cx,cz=3726,1000
+    cx,cz=3815,975
     def dz(x):
         return sqrt(max(.01,93**2-(x-cx)**2))
     left,right = cx-93,cx+93
@@ -483,7 +488,7 @@ def fuel_aperture(lo,stop):
     c = side(cx,cz,1)
     pocket = [V((p.x,807,p.z)) for p in rim]
     grid('Handle',[rim,pocket],True)
-    tube('Gap',rim,1.55,8,True)
+    tube('Gap',rim,1.27,8,True)
     face('Satin',pocket,RIGHT)
     for y,r,mat in [(812,63,'Liner'),(820,48,'Machined'),(833,44,'Rubber'),(846,40,'Trim')]:
         disc(mat,(cx+6,y,cz),RIGHT,r,16,36,3)
@@ -499,7 +504,7 @@ def fuel_aperture(lo,stop):
     grid('Handle',[rim,[p-RIGHT*8 for p in rim]],True)
     grid('Handle',[[p-RIGHT*8 for p in row] for row in rows],outside=-RIGHT)
     block('Satin',c-RIGHT*13,(83,6,45),2)
-    pipe('Steel',[(3640,864,cz),(3651,837,cz),(3673,850,cz),(3673,881,cz)],9)
+    pipe('Steel',[(3729,864,cz),(3740,837,cz),(3762,850,cz),(3762,881,cz)],9)
 
 
 def side_panels(sg,hand):
@@ -541,11 +546,11 @@ def side_panels(sg,hand):
             x = x1-148
             z = belt(x)-126
             pos = side(x,z,sg,-3)
-            oval('Steel',pos,(60,7,38),38,12,rot=(0,-.04,0))
+            oval('Handle',pos,(62,7,35),38,12,rot=(0,-.04,0))
             oval('Handle',pos-UP*4,(57,9,31),36,11)
             path = [(x+dx,sg*(side_y(x+dx,z)+dy),z+dx*.051) for dx,dy in
                     [(-97,-3),(-90,9),(-73,17),(-20,23),(42,21),(74,16),(94,9),(95,-2)]]
-            tube('Crystal White Pearl',spline(path,5),13.1,12)
+            tube('Crystal White Pearl',spline(path,5),16.7,14)
             tube('Handle',spline([V(p)+V((0,sg*9,-6)) for p in path[1:-1]],5),3.7)
             for d in [-1,1]:
                 tube('Gap',[side(x+55,z+dz+3,sg,dz*d*.23+30) for dz in [-7,0,8]],1.1,5)
@@ -750,9 +755,9 @@ def glazing():
     section('Windshield','body',(-342,0,465))
     patch('Windshield',wind,seq(70,-1,1),33,(-1,0,1))
     for sg in [-1,1]:
-        patch('Blackout',lambda u,t:wind(sg*u,t)+V((-1,0,1)),seq(3,.897,.948),30,(-1,0,1))
+        patch('Blackout',lambda u,t:wind(sg*u,t)+V((-1,0,1)),seq(3,.862,.935),30,(-1,0,1))
         section('Pillars '+('L' if sg<0 else 'R'),'body',(0,sg*391,373))
-        patch('Crystal White Pearl',lambda u,t:wind(sg*u,t)+V((-1.3,0,1.6)),seq(6,.946,1),40,(-1,0,1))
+        patch('Crystal White Pearl',lambda u,t:wind(sg*u,t)+V((-1.3,0,1.6)),seq(6,.933,1),40,(-1,0,1))
         section('Windshield')
         tube('Rubber',[wind(sg,t) for t in seq(50)],6)
         tube('Headliner',[wind(sg,t)+V((35,-sg*22,-23)) for t in seq(40)],34,10)

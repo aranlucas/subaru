@@ -10,7 +10,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { finishes, type Finish } from '../data/finish'
 export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
-type FinishType = 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber'
+type FinishType = 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding'
 const vertex = /* glsl */ `
   varying vec2 vXZ;
   void main(){
@@ -62,7 +62,8 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.treeLine = {value:panorama}
     shader.uniforms.studio = panorama.userData.studio
-    shader.fragmentShader = 'uniform sampler2D treeLine; uniform float studio;\n'+shader.fragmentShader.replace(
+    shader.uniforms.assembled = panorama.userData.assembled
+    shader.fragmentShader = 'uniform sampler2D treeLine; uniform float studio; uniform float assembled;\n'+shader.fragmentShader.replace(
       '#include <opaque_fragment>', /* glsl */ `
         vec3 eye = normalize(vViewPosition);
         float facing = clamp(dot(eye, normal), 0., 1.);
@@ -93,9 +94,10 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             float gradient = smoothstep(.01,.91,ray.y);
             float band=1.-smoothstep(.055,.37,abs(worldPoint.y-1.286+.034*worldPoint.x));
             float side=smoothstep(.46,.91,abs(ray.z));
-            float haze=.007+.018*gradient+.008*skyStrip+.034*band*side;
+            float softshade=smoothstep(.04,.38,ray.y)*(1.-smoothstep(.48,.86,ray.y));
+            float haze=.013+.029*gradient+.024*skyStrip+.072*band*side+.024*softshade;
             outgoingLight=vec3(haze,haze*.969,haze)*(.92-.286*rear);
-            diffuseColor.a=clamp(a+.14+.126*f,.51,.86);
+            diffuseColor.a=clamp(a+.12+.106*f,.47,.747);
           }
           if(!gl_FrontFacing){
             outgoingLight = .43*glassTint+.12*forest;
@@ -119,11 +121,34 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           if(studio>.5) {
             float h=smoothstep(.38,1.17,worldPoint.y);
             float wall=smoothstep(.57,.9,abs(ray.z));
-            outgoingLight=outgoingLight*vec3(.956,.935,.86)*(.612+.434*h)+softbox*(.18+wall*.235);
+            float flag=smoothstep(-.08,.22,ray.y);
+            vec3 pillar=mix(vec3(.84,.818,.77),vec3(.925,.916,.875),flag);
+            outgoingLight=outgoingLight*pillar*(.59+.426*h)+softbox*(.22+wall*.277);
+            // Narrow parallel cards pick up the pressed character lines.
+            float lobe=1.-smoothstep(.04,.135,abs(ray.y-.378));
+            outgoingLight+=vec3(.48,.47,.456)*lobe*(.17+.83*wall);
+            float shade=1.-smoothstep(.038,.153,abs(ray.y+.38));
+            outgoingLight*=1.-.14*shade;
+
           }
           outgoingLight *= mix(vec3(.826,.83,.83),vec3(1.018,1.,.972),smoothstep(.18,.80,worldPoint.y));
         ` : kind === 'chrome' ? `
           outgoingLight = outgoingLight*.8 + forest*(.69+.8*f) + vec3(.0025);
+        ` : kind === 'matte' ? `
+          outgoingLight*=.144+f*.39;
+        ` : kind==='undercarriage' ? `
+          float below = 1.-smoothstep(.27,.52,worldPoint.y);
+          float center = 1.-smoothstep(.61,.81,abs(worldPoint.z));
+          float cove = 1.-smoothstep(.32,.74,-eye.y);
+          outgoingLight *= 1.-assembled*below*center*cove*.93;
+        ` : kind==='cladding' ? `
+          outgoingLight *= mix(.84,.5,studio);
+        ` : kind==='garnet' ? `
+          outgoingLight*=vec3(.77,.364,.337);
+          outgoingLight+=vec3(.267,.124,.107)*pow(smoothstep(.41,.86,ray.y),3.)*(.35+f);
+        ` : kind==='wheel' ? `
+          float polish=smoothstep(.165,.349,ray.y)*(1.-smoothstep(.5,.8,ray.y));
+          outgoingLight=outgoingLight*(.6+.14*f)+vec3(.21)*polish;
         ` : `
           outgoingLight *= (.602-.195*studio)*(1.+grain*.077);
         `}
@@ -174,6 +199,7 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
   ])
   const [sky,panorama] = await sources
   panorama.userData.studio={value:0}
+  panorama.userData.assembled={value:1}
   panorama.colorSpace = SRGBColorSpace
   panorama.wrapS = RepeatWrapping
   panorama.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8)
@@ -220,6 +246,7 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
       for(const patch of [chassisShadow,...tireShadows])patch.material.uniforms.studio.value=active?1:0
     },
     shadows(spread:number, intensity:number) {
+      panorama.userData.assembled.value = intensity * Math.max(0,1-spread*2.1)
       ground.visible = intensity > .002
       chassisShadow.material.uniforms.strength.value = intensity*(1-spread*.49)
       for(const [index,shadow] of tireShadows.entries()){
@@ -265,9 +292,11 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     })
     m.name=rim||name==='Wheel cover'?'Wheel alloy':name
     if(['Slat','Air guide','Blackout','Louver edge','Gap','Liner'].includes(name)){
+      surface(m,'matte',panorama)
       m.envMapIntensity=.19
       m.roughness=Math.max(.48,m.roughness)
     }else if(name==='Wheel cover'){
+      surface(m,'wheel',panorama)
       m.envMapIntensity=.74
       m.metalness=.69
       m.roughness=.31
@@ -298,9 +327,11 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
       m.clearcoat = .93
       m.clearcoatRoughness = .12
     }
-    if(m.name==='Gloss')m.clearcoat=.36
+    if(['Cast','Steel','Gunmetal','Brushed'].includes(name))surface(m,'undercarriage',panorama)
+    if(['Trim','Satin','Gloss'].includes(name))surface(m,'cladding',panorama)
+    if(m.name==='Gloss')m.clearcoat=.23
     if(['Trim','Satin','Steel','Gunmetal','Brushed','Cast','Upholstery','Headliner'].includes(m.name))m.envMapIntensity=.65
-    if(m.name==='Ruby'||m.name==='Red lens'){m.clearcoat=.68;m.clearcoatRoughness=.074}
+    if(m.name==='Ruby'||m.name==='Red lens'){m.clearcoat=.68;m.clearcoatRoughness=.074;surface(m,'garnet',panorama)}
     materials.set(key,m)
     object.material=m
   })

@@ -9,7 +9,7 @@ from math import radians
 HINGES = {
     'Bonnet': ('hood', (1222,0,1110), (0,0,-1), 61),
     'Liftgate': ('hatch', (4071,0,1532), (0,0,1), 95),
-    'Fuel door': ('fuel', (3634,873,1000), (0,1,0), 101),
+    'Fuel door': ('fuel', (3723,873,975), (0,1,0), 101),
     'Glove box': ('glovebox', (1709,375,715), (0,0,-1), 36),
     'Console lid': ('console', (2390,0,745), (0,0,-1), 68),
     'Air box lid': ('airbox', (712,548,882), (0,0,-1), 52),
