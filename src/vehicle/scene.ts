@@ -7,7 +7,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { parts,partIds, type PartId } from '../data/catalog'
 import { finishCar, lightStage, type Finish } from './lighting'
-import { Assembly, detailLayout, framing, mainPins, type Motion, type Pose } from './mechanics'
+import { Assembly, cornerFor, detailLayout, framing, mainPins, type Motion, type Pose, type Corner } from './mechanics'
+import { overviewOffset, focusPiece, releaseWheel } from './explosion'
+import { compositor, duration, ease, flight, lane, sequence, travel, visibility, type Cut, type Shot } from './transition'
 import { makeLinkages } from './linkages'
 
 export type Hooks={
@@ -23,6 +25,7 @@ export type Viewer={
   zoom:(scale:number)=>void
   orbit:(turn:number,elevation:number)=>void
   focus:(id:Motion)=>void
+  inspect:(part:PartId)=>void
   dispose:()=>void
 }
 
@@ -50,7 +53,7 @@ const release=(root:Object3D)=>{
   for(const m of materials)m.dispose()
 }
 
-function frameBounds(box:Box3,view:Vector3,groups:Assembly[],fov:number,aspect:number){
+function frameBounds(box:Box3,view:Vector3,groups:Assembly[],fov:number,aspect:number,rest=false){
   const center=box.getCenter(new Vector3())
   const right=view.clone().cross(new Vector3(0,1,0)).normalize()
   const up=right.clone().cross(view)
@@ -61,10 +64,10 @@ function frameBounds(box:Box3,view:Vector3,groups:Assembly[],fov:number,aspect:n
   const point=new Vector3()
   const horizontal=aspect*.912*tangent, vertical=.678*tangent
   for(const g of groups){
-    if(!g.visible)continue
+    if(!g.visible&&!rest)continue
     const {min,max}=g.box
     for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
-      point.set(x,y,z).add(g.target).sub(center)
+      point.set(x,y,z).add(rest?origin:g.target).sub(center)
       const depth=point.dot(view)
       const px=point.dot(right),py=point.dot(up)
       l=Math.max(l,-px+horizontal*depth)
@@ -104,12 +107,24 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   const selectable=new Map<PartId,Assembly[]>()
   const raycaster=new Raycaster()
   const ndc=new Vector2()
-  const viewGoal=new Vector3(),targetGoal=new Vector3()
-  const direction=new Vector3(),tween=new Vector3()
-  let moveCamera=false,goalDistance=defaultDistance
+  const direction=new Vector3()
+  const composite=compositor(renderer)
+  let corner:Corner='FL'
+  let selectedSource:string|undefined
+  let overview:Shot|undefined
+  let homeAngle:Shot|undefined
+  let track:{sample:ReturnType<typeof flight>,start:number,duration:number,end:Shot}|undefined
+  let motion:{kind:Cut,start:number,duration:number,previous:Pose,blend:boolean}|undefined
+  let progress=1
+  let crossfade=1
+  const currentShot=():Shot=>({
+    center:controls.target.clone(), view:camera.position.clone().sub(controls.target).normalize(),
+    distance:camera.position.distanceTo(controls.target),
+  })
   let frame=0,lastFrame=0,movingCanvas=false,idleTimer=0
   let width=1,height=1,scale=1
   let model:Object3D|undefined
+  let tire:Assembly|undefined
   let lights:Stage|undefined
   let links:ReturnType<typeof makeLinkages>|undefined
   let applyStyle:ReturnType<typeof finishCar>|undefined
@@ -122,34 +137,64 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   const request=()=>{
     if(!frame&&!disposed&&model&&width>1&&height>1)frame=requestAnimationFrame(render)
   }
-  function target(center:Vector3,view:Vector3,distance:number,immediate=false){
-    controls.minDistance=pose.part||detailView? .108:1.12
-    targetGoal.copy(center)
-    viewGoal.copy(view).normalize()
-    goalDistance=MathUtils.clamp(distance,controls.minDistance,controls.maxDistance)
-    moveCamera=!immediate&&!reduced.matches
-    if(!moveCamera){
-      controls.target.copy(center)
-      camera.position.copy(viewGoal).multiplyScalar(goalDistance).add(center)
+  function setShot(end:Shot,immediate=false,kind:Cut='focus',via?:Shot,ms=640){
+    controls.minDistance=pose.part||detailView?.length? .08:1.12
+    end.distance=MathUtils.clamp(end.distance,controls.minDistance,controls.maxDistance)
+    end.view.normalize()
+    track=undefined
+    if(immediate||reduced.matches||!started){
+      controls.target.copy(end.center)
+      camera.position.copy(end.view).multiplyScalar(end.distance).add(end.center)
       controls.update()
+    }else{
+      track={start:performance.now(),sample:flight(currentShot(),end,kind,via),duration:ms,end}
     }
     request()
   }
+  function target(center:Vector3,view:Vector3,distance:number,immediate=false,ms=660){
+    setShot({center:center.clone(),view:view.clone(),distance},immediate,'focus',undefined,ms)
+  }
+  function lookAtPart(id:PartId,assembled:boolean){
+    const system=parts[id].system
+    const dir=framing(id)
+    if(assembled){
+      if(system==='wheels'||system==='brakes'||system==='suspension')dir.set(-.389,.195,1)
+      if(id==='headlights')dir.set(-.962,.179,.59)
+    }
+    if(['wheels','brakes','suspension'].includes(system)||id==='headlights'||id==='tailLights'){
+      dir.z*=corner[1]==='R'?-1:1
+    }
+    return dir.normalize()
+  }
+  function frameOverview(view:Vector3){
+    const wide=pose.open.some(id=>['frontL','frontR','rearL','rearR'].includes(id))
+    const tall=pose.open.includes('hatch')||pose.open.includes('hood')
+    const center=controlTarget.clone()
+    if(tall)center.y+=.12
+    if(pose.open.includes('hatch'))center.x+=.28
+    return {center,view,distance:defaultDistance*(wide?1.205:tall?1.12:1)}
+  }
+  function shot(keepAngle=false):Shot{
+    const view=keepAngle?currentShot().view:
+      pose.part?lookAtPart(pose.part,!pose.exploded):framing(null)
+    if(!pose.exploded&&!pose.part||carBounds.isEmpty())return frameOverview(view)
+    if(pose.exploded&&!pose.part&&!keepAngle)view.set(-.71,.535,.842).normalize()
+    const {center,dist}=frameBounds(carBounds,view,assemblies,camera.fov,camera.aspect)
+    return {center,view,distance:dist}
+  }
   function fit(immediate=false,keepAngle=false){
     detailView=undefined
-    const view=keepAngle?camera.position.clone().sub(controls.target).normalize():framing(pose.part)
-    if(pose.exploded&&!pose.part&&!keepAngle)view.set(-.63,.355,.739).normalize()
-    if(!pose.exploded&&!pose.part){
-      const wide=pose.open.some(id=>['frontL','frontR','rearL','rearR'].includes(id))
-      const tall=pose.open.includes('hatch')||pose.open.includes('hood')
-      const center=controlTarget.clone()
-      if(tall)center.y+=.12
-      if(pose.open.includes('hatch'))center.x+=.28
-      target(center,view,defaultDistance*(wide?1.205:tall?1.12:1),immediate)
-    }else if(!carBounds.isEmpty()){
-      const {center,dist}=frameBounds(carBounds,view,assemblies,camera.fov,camera.aspect)
-      target(center,view,dist,immediate)
-    }
+    setShot(shot(keepAngle),immediate)
+  }
+  function inspect(part:PartId){
+    const group=focusPiece(part,assemblies)
+    if(!group)return
+    const center=getPos(new Vector3(),group)
+    const view=currentShot().view
+    const size=group.box.getSize(new Vector3()).length()
+    const maxHeight=2*Math.tan(camera.fov*Math.PI/360)
+    const distance=Math.max(.3,size/Math.min(.72*maxHeight,.83*maxHeight*camera.aspect))
+    target(center,view,Math.min(distance,Math.max(.55,currentShot().distance*.72)))
   }
   function focus(id:Motion){
     if(!model){queuedFocus=id;return}
@@ -173,21 +218,90 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   function updateLayout(){
     carBounds=new Box3()
     for(const group of assemblies){
-      const offset=pose.part?detailLayout(pose.part,group):pose.exploded?new Vector3(...group.data.explode):origin
+      const hiddenRail=group.data.component.startsWith('Roof rail')&&!finish.rails
+      const offset=hiddenRail?null:pose.part?detailLayout(pose.part,group,corner):pose.exploded?overviewOffset(group):origin
       group.visible=!!offset
       if(offset){
-        group.target.copy(offset)
-        carBounds.union(group.box.clone().translate(offset))
-      }
-      group.object.visible=group.visible
+        group.target.copy(offset).multiplyScalar(pose.exploded?pose.amount:0)
+        carBounds.union(group.box.clone().translate(group.target))
+      }else group.target.set(0,0,0)
     }
     if(carBounds.isEmpty()&&pose.part){
       for(const g of selectable.get(pose.part)??[]){
-        g.visible=g.object.visible=true
-        g.target.set(0,0,0)
+        g.visible=true
         carBounds.union(g.box)
       }
     }
+  }
+  function closeup(part:PartId,kind:Cut,from:Shot,goal:Shot,wholeExploded:boolean){
+    const entering=kind==='enter'
+    const members=assemblies.filter(g=>entering?g.visible:g.previouslyVisible)
+    const box=new Box3()
+    for(const g of members)box.union(g.box)
+    if(!members.length||wholeExploded)return
+    const view=lookAtPart(part,true)
+    // Begin with the assembled hardware, then give the camera room to
+    // ease back as the fasteners and surrounding pieces fan out.
+    const {center,dist}=frameBounds(box,view,members,camera.fov,camera.aspect,true)
+    const main=members.find(g=>g.data.part===part)
+    if(main)center.lerp(main.center,.16)
+    const overview=entering?from:goal
+    const detail=entering?goal:from
+    const distance=Math.min(overview.distance*.826,Math.max(.57,dist*.86,detail.distance*.59))
+    return {center,view,distance}
+  }
+  function relocate(previous:Pose,scrub=false){
+    const kind=sequence(previous,pose)
+    const start=currentShot()
+    const prior=motion&&crossfade<.5?motion.previous:previous
+    for(const g of assemblies){
+      g.previouslyVisible=motion&&crossfade<.5?g.previouslyVisible:g.visible
+      g.start.copy(g.offset)
+    }
+    if(!previous.part&&pose.part)overview=start
+    if(!previous.part&&!previous.exploded&&!pose.part&&pose.exploded)homeAngle=start
+    if(pose.part){
+      const side:Corner=start.view.z<0?'FR':'FL'
+      corner=cornerFor(pose.part,previous.part?corner:side,selectedSource??(!previous.part&&pose.part==='tires'?'Tire R'+side[1]:undefined))
+    }
+    selectedSource=undefined
+    detailView=undefined
+    updateLayout()
+    let end=shot(scrub)
+    if(!scrub&&kind==='exit'&&overview)end=overview
+    if(!scrub&&kind==='assemble'&&!pose.part&&homeAngle)end=homeAngle
+    if(!scrub&&kind==='explode'&&!pose.part){
+      end.view.copy(start.view)
+      end.view.y=Math.max(.395,Math.min(.82,end.view.y+.32))
+      end.view.normalize()
+      const bounds=frameBounds(carBounds,end.view,assemblies,camera.fov,camera.aspect)
+      end={view:end.view,center:bounds.center,distance:bounds.dist}
+    }
+    const part=pose.part||previous.part
+    const via=part&&(kind==='enter'||kind==='exit')?
+      closeup(part,kind,start,end,kind==='enter'?previous.exploded:pose.exploded):undefined
+    const immediate=scrub||reduced.matches||!started||!width||!height
+    const ms=duration(kind,!!pose.part)
+    let blend=false
+    for(const g of assemblies){
+      if(g.previouslyVisible!==g.visible)blend=true
+      if(!g.previouslyVisible&&g.visible)g.start.copy(kind==='exit'&&pose.exploded?g.target:origin)
+    }
+    progress=crossfade=immediate?1:0
+    motion=immediate?undefined:{kind,previous:prior,start:performance.now(),duration:ms,blend}
+    if(scrub&&pose.amount<=1&&previous.amount<=1){
+      end.distance=Math.max(end.distance,start.distance)
+    }
+    if(kind==='switch'&&!blend&&pose.part&&pose.exploded){
+      const anchor=focusPiece(pose.part,assemblies)
+      if(anchor){
+        const at=anchor.center.clone().add(anchor.target)
+        end.center.lerp(at,.39)
+        end.distance*=.86
+      }
+    }
+    setShot(end,immediate,kind,via,ms)
+    canvas.dataset.transition=motion?kind:'idle'
   }
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
@@ -215,6 +329,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   function pins(){
     for(const id of pinned)hooks.pin(id)
     pinned.clear()
+    if(motion&&progress<.825)return
     camera.getWorldDirection(direction).negate()
     const side=direction.z<0?-1:1
     const rear=direction.x>.06
@@ -237,10 +352,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     }
     if(pose.part){
       for(const id of [pose.part,...partIds.filter(p=>p!==pose.part)]){
-        const list=selectable.get(id)
-        if(!list||pinned.size>=5)continue
-        const g=list.find(a=>a.visible&&a.data.component.startsWith('Outer pad'))??
-          list.find(a=>a.visible&&!a.data.component.startsWith('Lug '))??list.find(a=>a.visible)
+        if(pinned.size>=6)break
+        const g=focusPiece(id,assemblies)
         if(g)place(id,getPos(pinPosition,g))
       }
       return
@@ -249,8 +362,11 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       let at:Vector3|undefined
       if(pose.exploded){
         const groups=selectable.get(id)??[]
-        const near=groups.find(g=>g.visible&&g.data.component.endsWith(side>0?' L':' R'))??
-          groups.find(g=>g.visible&&g.data.component.endsWith(side>0?'FL':'FR'))??groups[0]
+        const hand=side>0?'L':'R'
+        const target=(id==='tires'?'R':'F')+hand
+        const near=groups.find(g=>g.visible&&g.data.component.endsWith(target)&&g.data.component.startsWith('Outer pad'))??
+          groups.find(g=>g.visible&&g.data.component.endsWith(target))??
+          groups.find(g=>g.visible&&g.data.component.endsWith(' '+hand))??focusPiece(id,groups)
         if(near)at=getPos(pinPosition,near)
       }else{
         switch(id){
@@ -278,38 +394,55 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       again=true
       return MathUtils.lerp(a,b,k)
     }
+    const change=motion
+    if(change){
+      progress=reduced.matches?1:MathUtils.clamp((now-change.start)/change.duration,0,1)
+      crossfade=change.blend?visibility(change.kind,progress):1
+      if(progress<1)again=true
+      else{motion=undefined;canvas.dataset.transition='idle'}
+    }
+    const layer=change?.kind
+    const returning=layer==='exit'
+    const selected=pose.part??change?.previous.part
+    const whole=returning?pose:change?.previous
+    const approach=returning?1-progress:progress
+    const uncover=selected&&(layer==='enter'||returning)&&!whole?.exploded
+    const underHood=uncover&&(['engine','cooling'].includes(parts[selected].system)&&selected!=='fuelFilter'||
+      ['airFilter','fuses','battery','alternator','brakeFluid','washer'].includes(selected))
+    const behindWheel=uncover&&['brakes','suspension'].includes(parts[selected].system)&&selected!=='brakeFluid'
     for(const g of assemblies){
-      if(!g.visible)continue
+      if(!g.visible&&!(g.previouslyVisible&&crossfade<1)){
+        g.object.visible=false
+        if(g.data.motion){g.angle=0;g.rotation.identity()}
+        continue
+      }
       if(g.data.motion){
-        g.angle=slide(g.angle,pose.open.includes(g.data.motion)&&!pose.part&&!pose.exploded?1:0)
+        const id=g.data.motion
+        const open=pose.open.includes(id)&&!pose.part&&!pose.exploded
+        if(id==='hood'&&underHood){
+          const initial=whole?.open.includes('hood')?1:0
+          g.angle=MathUtils.lerp(initial,.92,ease(approach,.012,.538))
+        }else g.angle=slide(g.angle,open?1:0)
         g.articulation(g.angle)
       }
-      if(g.offset.distanceToSquared(g.target)>.00000025&&k<1){
-        g.offset.lerp(g.target,k)
-        again=true
+      if(change){
+        const offset=travel(change.kind,progress,g.order)
+        g.offset.lerpVectors(g.start,g.target,offset)
+        if(behindWheel)releaseWheel(g,corner,ease(approach,.071,.558))
       }else g.offset.copy(g.target)
     }
     for(const g of assemblies){
-      if(g.visible)g.position(g.data.mount?moving.get(g.data.mount):undefined)
+      if(g.visible||g.previouslyVisible&&crossfade<1)g.position(g.data.mount?moving.get(g.data.mount):undefined)
     }
-    spread=slide(spread,pose.exploded&&!pose.part?1:0)
-    ground=slide(ground,pose.part?0:1)
+    spread=pose.part?0:Math.abs(tire?.offset.z??0)
+    ground=change&&change.blend?MathUtils.lerp(change.previous.part?0:1,pose.part?0:1,crossfade):pose.part?0:1
     lights?.shadows(spread,ground)
-    links?.update(!pose.exploded&&!pose.part)
-    if(moveCamera){
-      const dist=camera.position.distanceTo(controls.target)
-      direction.copy(camera.position).sub(controls.target).normalize()
-      // A half-turn has no unique shortest path. Pick a side and avoid
-      // crossing through the cabin on opposing camera transitions.
-      if(direction.dot(viewGoal)<-.92)direction.applyAxisAngle(tween.set(0,1,0),.5*k)
-      direction.lerp(viewGoal,k).normalize()
-      controls.target.lerp(targetGoal,k)
-      camera.position.copy(direction).multiplyScalar(MathUtils.lerp(dist,goalDistance,k)).add(controls.target)
-      if(Math.abs(dist-goalDistance)<.001&&controls.target.distanceToSquared(targetGoal)<1e-6&&direction.distanceToSquared(viewGoal)<1e-6){
-        controls.target.copy(targetGoal)
-        camera.position.copy(viewGoal).multiplyScalar(goalDistance).add(targetGoal)
-        moveCamera=false
-      }else again=true
+    links?.update(!pose.exploded&&!pose.part||!!change&&!change.previous.exploded&&!change.previous.part&&crossfade<.86)
+    if(track){
+      const at=reduced.matches?1:MathUtils.clamp((now-track.start)/track.duration,0,1)
+      track.sample(at,controls.target,camera.position)
+      if(at>=1)track=undefined
+      else again=true
     }
     if(controls.update())again=true
     if(again||inside){
@@ -325,7 +458,20 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
         request()
       },180)
     }
-    renderer.render(scene,camera)
+    // The outgoing and incoming subsets share a moving camera and every
+    // shared part has one world matrix, even at the midpoint of the blend.
+    if(crossfade<1){
+      for(const g of assemblies)g.object.visible=g.previouslyVisible
+      if(links)links.root.visible=!!change&&!change.previous.part&&!change.previous.exploded
+      renderer.render(scene,camera)
+      if(crossfade>0)composite.capture()
+    }
+    if(crossfade>0){
+      for(const g of assemblies)g.object.visible=g.visible
+      if(links)links.root.visible=!pose.part&&!pose.exploded
+      renderer.render(scene,camera)
+      if(crossfade<1)composite.overlay(1-crossfade)
+    }
     pins()
     if(!started){started=true;hooks.ready()}
     if(again)request()
@@ -347,7 +493,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     return best
   }
   let pick:{x:number,y:number,id:number}|undefined
-  const start=()=>{moveCamera=false;inside=true;request()}
+  const start=()=>{track=undefined;inside=true;request()}
   const end=()=>{inside=false;request()}
   const down=(e:PointerEvent)=>{
     if(e.button!==0||!e.isPrimary){pick=undefined;return}
@@ -358,15 +504,22 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   }
   const up=(e:PointerEvent)=>{
     move(e)
-    if(!started||pick?.id!==e.pointerId)return
+    if(!started||pick?.id!==e.pointerId||motion&&progress<.65)return
     pick=undefined
     const g=hit(e)
     if(!g)return
     const part=partFor(g)
-    const motion=g.data.motion
-    if(motion&&!pose.exploded&&!pose.part)hooks.open(motion)
-    else if(part&&part in parts)hooks.select(part)
-    else if(motion)hooks.open(motion)
+    const panel=g.data.motion
+    if(panel&&!pose.exploded&&!pose.part)hooks.open(panel)
+    else if(part&&part in parts){
+      if(pose.part===part){
+        target(getPos(new Vector3(),g),currentShot().view,Math.max(.185,currentShot().distance*.66))
+      }else{
+        selectedSource=g.data.component
+        hooks.select(part)
+      }
+    }
+    else if(panel)hooks.open(panel)
   }
   const lost=(ev:Event)=>{ev.preventDefault();if(!disposed)hooks.failed()}
   const restored=()=>{started=false;request()}
@@ -393,6 +546,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     model.traverse(object=>{
       if(!object.userData.component)return
       const a=new Assembly(object)
+      a.order=lane(a)
+      if(a.data.component==='Tire FL')tire=a
       assemblies.push(a)
       if(a.data.motion)moving.set(a.data.motion,a)
       if(a.data.part){
@@ -403,6 +558,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     })
     links=makeLinkages(moving)
     scene.add(links.root)
+    if(pose.part)corner=cornerFor(pose.part,corner)
+    canvas.dataset.transition='idle'
     updateLayout()
     fit(true)
     if(queuedFocus)focus(queuedFocus)
@@ -411,31 +568,30 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   void load().catch(error=>{if(!disposed){console.error(error);hooks.failed()}})
   return {
     configure(next,settings){
-      const refit=next.exploded!==pose.exploded||next.part!==pose.part
+      const previous=pose
+      const refit=next.exploded!==pose.exploded||next.part!==pose.part||!!settings.rails!==!!finish.rails
+      const scrub=next.exploded&&!refit&&pose.amount!==next.amount
       const reframe=!!next.open.length!==!!pose.open.length
       const closing=detailView&&!next.open.includes(detailView)
       pose=next
       if(settings!==finish)applyStyle?.(settings)
       finish=settings
       if(!model)return
-      if(refit)updateLayout()
-      if(refit||closing)fit()
+      if(refit||scrub)relocate(previous,scrub)
+      else if(closing)fit()
       else if(reframe&&!detailView)fit(false,true)
       request()
     },
     zoom(factor){
-      const distance=moveCamera?goalDistance:camera.position.distanceTo(controls.target)
-      if(!moveCamera){
-        targetGoal.copy(controls.target)
-        viewGoal.copy(camera.position).sub(controls.target).normalize()
-      }
-      target(targetGoal,viewGoal,distance*factor)
+      const shot=track?.end??currentShot()
+      target(shot.center,shot.view,shot.distance*factor,false,280)
     },
+    inspect,
     orbit(turn,elevation){
       const v=camera.position.clone().sub(controls.target)
       v.applyAxisAngle(new Vector3(0,1,0),turn)
       v.applyAxisAngle(new Vector3(0,1,0).cross(v).normalize(),elevation)
-      target(controls.target,v,v.length())
+      target(controls.target,v,v.length(),false,268)
     },
     focus,
     reset:()=>fit(),
@@ -454,6 +610,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       canvas.removeEventListener('webglcontextlost',lost)
       canvas.removeEventListener('webglcontextrestored',restored)
       if(model)release(model)
+      composite.dispose()
       lights?.dispose()
       links?.dispose()
       renderer.dispose()

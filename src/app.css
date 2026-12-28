@@ -207,3 +207,38 @@ span.loading-model svg{animation:spin 1s linear infinite}
 @media(max-width:820px){.system-list{grid-template-rows:repeat(4,88px)}.system-list .system img{height:78px;max-height:78px}}
 @media(max-height:760px) and (min-width:821px){.system-list{grid-template-rows:repeat(8,minmax(58px,1fr))}.system-list .system img{height:97%;max-height:8.8vh}}
 
+/* Keep the landscape continuous during the dolly into the assembly. */
+.landscape{transition:filter .66s ease,scale 1.05s ease}
+.workbench{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 51%,#52606c85 0%,#252e39ab 48%,#0a0e13e8 93%);transition:opacity .72s ease}
+.spread .landscape,.stage.isolated .landscape{filter:brightness(.62) saturate(.52) blur(8px);scale:1.06}
+.spread .workbench{opacity:.71}
+.stage.isolated .workbench{opacity:1}
+.stage.isolated .landscape{filter:brightness(.41) saturate(.33) blur(13px);scale:1.09}
+.stage.isolated .stage-heading,.part-data,.explorer.detail .part-list,.separation{animation:arrive .43s cubic-bezier(.18,.69,.28,1) both}
+@keyframes arrive{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+.separation{display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:auto;width:clamp(105px,16cqw,192px);text-shadow:0 2px 4px #000;font-size:clamp(12px,1.31cqw,16px);color:#e9ecef}
+.separation input{margin:0;width:100%;cursor:ew-resize;accent-color:var(--accent);min-height:21px}
+.separation input:focus-visible{outline-offset:2px}
+@media(max-width:560px){
+  .separation{position:absolute;bottom:46px;left:0;gap:0;width:32cqw}
+  .separation span{font-size:11px}
+}
+
+.tools{gap:clamp(10px,1.08vw,19px)}
+.tools .ask-history{font-size:clamp(14px,1.13vw,19px);gap:7px;font-weight:540;min-height:38px;letter-spacing:-.02em;padding:2px 5px;color:#e1e4e8}
+.ask-history svg{width:1.37em;height:1.37em;stroke-width:1.9}
+.ask-history:hover{color:var(--accent)}
+.access-intro,.record-work button{display:flex;align-items:center;gap:14px}
+.access-intro>svg{color:var(--accent);flex:none;width:31px;height:31px}
+.record-work{display:grid}
+.record-work button{text-align:left;justify-content:space-between;min-height:47px;border-bottom:1px solid var(--lines)}
+.record-work button:hover{color:var(--accent)}
+.record-work button small{margin-left:auto;color:var(--muted)}
+.record-work button svg{width:16px}
+.record-notes{white-space:pre-wrap;overflow-wrap:anywhere;color:#c8cdd3;line-height:1.5;font-size:15px}
+.save-problem{font-size:14px;color:#ffad97;background:#422221;padding:14px 24px;line-height:1.4;position:sticky;top:73px;z-index:2}
+@media(max-width:1300px){.topbar{gap:1.5vw}.topbar nav{gap:1vw;margin-left:0}.topbar nav a{padding-inline:.38em}.tools .ask-history{font-size:15px}}
+@media(max-width:1080px){.tools .ask-history span{display:none}.tools .ask-history{width:30px}.tools .ask-history svg{width:22px;height:22px;flex:none}.tools{gap:8px}}
+@media(max-width:570px){.tools{gap:7px}.tools .ask-history svg{width:20px;height:20px}}
+@media(max-width:365px){.log-button span{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}.tools{gap:9px}.tools .log-button{min-width:38px;min-height:35px}}
+

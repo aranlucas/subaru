@@ -7,26 +7,8 @@ import {
 } from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 
-export const finishes = {
-  'Crystal White Pearl': '#f2f2ed',
-  'Ice Silver Metallic': '#b6bcc4',
-  'Jasper Green Metallic': '#586553',
-  'Horizon Blue Pearl': '#3c678b',
-  'Crimson Red Pearl': '#862a34',
-  'Magnetite Gray Metallic': '#525761',
-  'Crystal Black Silica': '#1a1b1d',
-}
-export type Paint = keyof typeof finishes
-export type Finish = {
-  paint: Paint
-  lamps: boolean
-  tint: number
-  wheels: 'Silver' | 'Graphite' | 'Black'
-}
-
-export const factoryFinish: Finish = {
-  paint: 'Crystal White Pearl', lamps: false, tint: 49, wheels: 'Silver',
-}
+import { finishes, type Finish } from '../data/finish'
+export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
 type FinishType = 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber'
 const vertex = /* glsl */ `
@@ -91,9 +73,9 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
         ${kind === 'glass' ? `
           float a = diffuseColor.a;
-          vec3 glassTint = mix(vec3(.008,.013,.021), vec3(.027,.045,.064), smoothstep(.1,1.,r.y));
-          float rear = smoothstep(.68,.83,a);
-          outgoingLight = .035*outgoingLight + glassTint*.49 + (.42-.18*rear+f*.68)*forest;
+          vec3 glassTint = mix(vec3(.012,.013,.015), vec3(.043,.055,.063), smoothstep(.1,1.,r.y));
+          float rear = smoothstep(.64,.725,a);
+          outgoingLight = .028*outgoingLight + glassTint*.51 + (.34-.205*rear+f*.54)*forest;
           diffuseColor.a = clamp(a+.18*f+.11*dot(forest,vec3(.333)), .08,.97);
           if(!gl_FrontFacing){
             outgoingLight = .43*glassTint+.12*forest;
@@ -103,10 +85,10 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           outgoingLight = outgoingLight*.25+forest*(.79+f*1.32)+vec3(.012,.052,.091)*pow(facing,7.);
           diffuseColor.a = min(.7, .20+.42*f);
         ` : kind === 'pearl' ? `
-          float sheen = mix(.385,.86,f) * (.73+.27*max(0.,r.y));
+          float sheen = mix(.174,.59,f) * (.69+.31*max(0.,r.y));
           float skyWeight = smoothstep(-.15,.42,r.y);
-          outgoingLight = outgoingLight * (.825+.076*skyWeight + grain*.032) + forest * sheen;
-          outgoingLight *= mix(vec3(.83,.855,.9),vec3(1.),smoothstep(.18,.80,worldPoint.y));
+          outgoingLight = outgoingLight * (.902+.07*skyWeight + grain*.019) + forest * sheen;
+          outgoingLight *= mix(vec3(.826,.83,.83),vec3(1.018,1.,.972),smoothstep(.18,.80,worldPoint.y));
         ` : kind === 'chrome' ? `
           outgoingLight = outgoingLight*.8 + forest*(.69+.8*f) + vec3(.0025);
         ` : `
@@ -134,11 +116,15 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
   scene.environment = environment.texture
   scene.environmentIntensity = .63
   scene.environmentRotation.y = .78
-  const key = new DirectionalLight(0xf4f7ff, 1.62)
+  const key = new DirectionalLight(0xfff9ef, 1.68)
   key.position.set(-3,7,2.8)
-  const rim = new DirectionalLight(0xbdd8ff,1.88)
+  const rim = new DirectionalLight(0xe1edff,1.44)
   rim.position.set(4,3.4,-4.7)
-  const hemisphere = new HemisphereLight(0xeaf3ff,0xb0a9a6,.46)
+  const hemisphere = new HemisphereLight(0xf3f6ff,0xcfc5b6,.57)
+  // Large softboxes in the HDR are supplemented by a low neutral return.
+  // This lifts the gate pressings and chrome on the unlit side of the car.
+  const bounce = new DirectionalLight(0xfff6e5,1.035)
+  bounce.position.set(6,1.35,2.91)
   const ground = new Group()
   const chassisShadow = contactPatch(false)
   const tireShadows = ['FL','FR','RL','RR'].map(corner => {
@@ -148,7 +134,7 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
     return p
   })
   ground.add(chassisShadow,...tireShadows)
-  scene.add(ground,key,rim,hemisphere)
+  scene.add(ground,key,rim,hemisphere,bounce)
   return {
     panorama,
     shadows(spread:number, intensity:number) {
@@ -156,7 +142,7 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
       chassisShadow.material.uniforms.strength.value = intensity*(1-spread*.49)
       for(const [index,shadow] of tireShadows.entries()){
         shadow.material.uniforms.strength.value = intensity
-        shadow.position.z = (index%2===0?1:-1)*((index<2?.78232:.78486)+spread*1.349)
+        shadow.position.z = (index%2===0?1:-1)*((index<2?.78232:.78486)+spread)
       }
     },
     dispose(){
@@ -167,7 +153,7 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
         patch.material.dispose()
       }
       scene.environment = null
-      scene.remove(ground,key,rim,hemisphere)
+      scene.remove(ground,key,rim,hemisphere,bounce)
     },
   }
 }
@@ -197,8 +183,8 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     m.name=rim?'Wheel alloy':name
     if(name==='Crystal White Pearl'){
       m.clearcoat = 1
-      m.clearcoatRoughness = .059
-      m.roughness = .251
+      m.clearcoatRoughness = .113
+      m.roughness = .284
       m.metalness = .255
       m.ior = 1.52
       surface(m,'pearl',panorama)
@@ -230,13 +216,13 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
       const color=finishes[prefs.paint]
       if(m.name==='Crystal White Pearl'||m.name==='Handle'){
         m.color.set(color)
-        m.metalness = prefs.paint==='Crystal White Pearl'?.215:.548
+        m.metalness = prefs.paint==='Crystal White Pearl'?.144:.548
         if(m.name==='Handle')m.color.multiplyScalar(.73)
       }
       if(m.name==='Wheel alloy')m.color.set({Silver:0xe0e0dd,Graphite:0x696e73,Black:0x29292b}[prefs.wheels])
       if(m.name==='Windshield')m.opacity=.355+prefs.tint*.0043
       if(m.name==='Side tint')m.opacity=.361+prefs.tint*.0048
-      if(m.name==='Rear tint')m.opacity=.615+prefs.tint*.0037
+      if(m.name==='Rear tint')m.opacity=.534+prefs.tint*.00388
       if(m.name==='Lamp lens'){
         m.color.set(prefs.lamps?0xf8fcff:0x414957)
         m.emissive.set(0xe2f4ff)

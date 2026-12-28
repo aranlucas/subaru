@@ -1,7 +1,7 @@
 import {Fragment,useState} from 'react'
 import {BookOpen,Box,ChevronDown,History,Plus,SearchX,SlidersHorizontal} from 'lucide-react'
 import {booklet,manual,partInfo,parts,systems,systemIds,findParts,type PartId} from '../data/catalog'
-import {forecast,ruleText,shortDate,mileage,workFor,currentMileage,number} from '../data/maintenance'
+import {forecast,ruleText,shortDate,mileage,workLabel,currentMileage,number} from '../data/maintenance'
 import {Badge,External,PageHeading,SearchBox,type Context} from './common'
 
 export default function Guide({book,actions,part}:Context&{part:PartId|null}){
@@ -42,7 +42,7 @@ export default function Guide({book,actions,part}:Context&{part:PartId|null}){
             <button className="guide-row table-row" aria-expanded={selected} onClick={()=>setExpanded(selected?null:id)}>
               <span className="guide-name"><img alt="" src={'/parts/'+item.system+'.webp'}/><strong>{item.name}</strong></span>
               <span>{ruleText(due.rule,!due.lastChange&&!(due.rule?.action==='Inspect'&&due.lastCheck))}{due.severe&&<small>Severe use</small>}</span>
-              <span className="last-record">{last?<>{shortDate(last.date)}<small>{workFor(last,id)?.action}</small></>:'No record'}</span>
+              <span className="last-record">{last?<>{shortDate(last.date)}<small>{workLabel(last,id)}</small></>:'No record'}</span>
               <span className="next-record">{due.label==='Check history'?'Verify service history':due.rule?due.summary:'—'}</span>
               <Badge due={due}/><ChevronDown/>
             </button>

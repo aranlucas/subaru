@@ -10,8 +10,8 @@ export const movingParts = {
 }
 export type Motion = keyof typeof movingParts
 export const motionIds=Object.keys(movingParts) as Motion[]
-export type Pose = {part:PartId|null, exploded:boolean, open: Motion[],pins:boolean}
-export const initialPose:Pose={part:null,exploded:false,open:[],pins:true}
+export type Pose = {part:PartId|null, exploded:boolean, open: Motion[],pins:boolean, amount:number}
+export const initialPose:Pose={part:null,exploded:false,open:[],pins:true,amount:1}
 export const mainPins:PartId[]=['oil','headlights','frontPads','cvt','tires','tailLights']
 export function toggleMotion(open:Motion[],id:Motion):Motion[]{
   if(open.includes(id)){

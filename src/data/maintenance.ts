@@ -1,5 +1,5 @@
 import { partInfo, type Action, type Condition, type PartId, type Rule } from './catalog'
-import { type Finish } from '../vehicle/lighting'
+import { type Finish } from '../data/finish'
 
 export type Work = {part:PartId,action:Action}
 export type Entry = {
@@ -24,7 +24,6 @@ export type Settings = Finish & {
     valueDate?:string
     recallDate?:string
     tradeIn?:number
-    strength?:number
     recalls?:number
     registration?:string
     brakeMonths?:number
@@ -33,7 +32,6 @@ export type Settings = Finish & {
     tireSize:string
     tread?:Array<number|null>
   }
-  historyCount?:number
 }
 export type Report = {
   id:string
@@ -97,13 +95,27 @@ export function ruleText(rule?:Rule,first=true){
   return rule.action+' '+frequency+' '+number(miles)+' mi'+time
 }
 
-export const workFor = (entry:Entry,id:PartId)=>entry.work.find(item=>item.part===id)
+// The owner tracks brake inspections and pad/rotor changes together.
+// Preserve the original work for display, editing and CSV export. Neither
+// axle's work restarts the other axle or the brake fluid reminder.
+export function workFor(entry:Entry,id:PartId){
+  const direct=entry.work.find(item=>item.part===id)
+  if(direct||id!=='brakeCheck')return direct
+  return entry.work.find(item=>['frontPads','rearPads','frontRotors','rearRotors'].includes(item.part)&&
+    ['Replaced','Installed'].includes(item.action))
+}
+export function workLabel(entry:Entry,id:PartId){
+  const work=workFor(entry,id)
+  if(!work)return ''
+  if(work.part===id)return work.action
+  return partInfo(work.part).name.replace('brake ','')+' '+work.action.toLowerCase()
+}
 export function forecast(id:PartId,book:Book,now=today()):Due {
   const spec=partInfo(id).rule
   const severe=Boolean(spec?.severe&&spec.conditions?.some(key=>book.settings.use.includes(key)))
   const rule=severe?spec?.severe:spec
   const records=sortedEntries(book.entries.filter(e=>workFor(e,id)))
-  const lastChange=records.find(e=>['Installed','Replaced'].includes(workFor(e,id)!.action))
+  const lastChange=records.find(e=>workFor(e,id)?.part===id&&['Installed','Replaced'].includes(workFor(e,id)!.action))
   const lastCheck=records.find(e=>workFor(e,id)!.action==='Inspected')
   // Prior inspections never restart a replacement interval. Installation of a
   // full set also starts a fresh rotation period, but is not logged as a rotation.
@@ -125,7 +137,7 @@ export function forecast(id:PartId,book:Book,now=today()):Due {
   const reachedMiles=mileageKnown && odometer>=miles
   const reachedDate=date!=null&&date<=now
   const near=(mileageKnown&&odometer+750>=miles)||(date!=null&&date<=addMonths(now,1))
-  const summary=[date&&shortDate(date),miles!=null&&mileage(miles)].filter(Boolean).join(' or ')
+  const summary=[date&&shortDate(date),miles!=null?mileage(miles):date&&mileage(distance)+' after service'].filter(Boolean).join(' or ')
   if(!basis){
     const initial=book.settings.startDate||odometer!=null
     return {...details, label:'Check history',date,miles,summary:

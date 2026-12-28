@@ -35,20 +35,27 @@ def strip(mat, path, d, rad, sg=1, back=False, closed=False):
 def badge(center, normal, width, height, scale=1):
     c = V(center)
     n = V(normal).normalized()
-    right = UP.cross(n)
+    right = UP.cross(n).normalized()
+    vertical=n.cross(right).normalized()
     def p(u,v,h):
-        return c+right*(width*u)+UP*(height*v)+n*h
+        return c+right*(width*u)+vertical*(height*v)+n*h
     size = width*.029
     oval('Gloss',c,(width*.097,width*.55,height*.585),42,20)
     oval('Blue',c+n*size,(width*.109,width*.492,height*.494),44,20)
-    for a,mat,th in [(0.511,'Chrome',1.15),(.472,'Steel',.36)]:
+    for a,mat,th in [(0.506,'Chrome',1.15),(.467,'Steel',.36)]:
         tube(mat,[p(u,v,size*2.1) for u,v in circle(a,58)],size*th,9,True)
     # Six-star Pleiades pattern with polished points.
     for x,z,r in [(-.19,.109,.222),(.15,.212,.079),(.298,.012,.088),
                   (.045,-.026,.092),(.156,-.226,.094),(-.104,-.212,.085)]:
         pts = [(r,0),(.169*r,.151*r),(0,r*1.04),(-.169*r,.151*r),(-r,0),
                (-.169*r,-.151*r),(0,-r*1.04),(.169*r,-.151*r)]
-        fan('Alloy',[p(x+u,z+v,size*4.9) for u,v in pts],p(x,z,size*5.26),n)
+        # Polished bevels on each star catch the softbox separately.
+        rim=[p(x+u,z+v,size*5.18) for u,v in pts]
+        cap=p(x,z,size*5.49)
+        for j in range(8):
+            face('Brightwork' if j%2 else 'White',[rim[j-1],rim[j],cap],n)
+    for z,left,right_x in [(.111,-.43,.212),(.004,.081,.39),(-.213,-.23,.28)]:
+        tube('Brightwork',[p(left,z,size*5.2),p(right_x,z,size*5.2)],width*.00325,6)
 
 
 def grille():
@@ -272,84 +279,5 @@ def chin():
         skin('Trim',[(x-68,335),(x+68,335),(x+73,287),(x-73,287)],25,r=7)
 
 def tail():
-    section('Rear bumper')
-    for sg in [-1,1]:
-        def skin_r(mat, points, d, r=8):
-            return skin(mat,points,d,sg,True,r,'Satin')
-        def path(mat,pts,d,rad):
-            strip(mat,pts,d,rad,sg,True)
-        hand = 'R' if sg>0 else 'L'
-        # Inner lamp travels with the liftgate. Its cut line follows the
-        # curvature of the jamb, including the rapidly changing lower edge.
-        section('Gate light '+hand,'electrical',(717,sg*252,380),'tailLights')
-        edge=skin_r('Red lens',[(462,1049),(517,1103),(715,1156),(708,1048),
-                    (694,937),(612,938),(548,971)],10,8)
-        tube('Gap',edge,3.2,8,True)
-        skin_r('Ruby',[(474,1053),(527,1095),(705,1143),(696,1026),(560,1019)],14,7)
-        skin_r('Prism',[(555,1008),(697,1009),(685,950),(618,948)],15)
-        skin_r('Crystal White Pearl',[(467,1055),(534,1087),(650,1084),(614,1054),(530,1031)],17)
-        for h in [0,10]:
-            path('Stop',[(514,1082+h),(591,1103+h),(702,1128+h)],18,3.6)
-        path('Stop',[(564,1029),(695,1034)],19,4)
-        for j in range(6):
-            path('Machined',[(619-j*8,951+j*9),(685,948+j*9)],17,1.6)
-        section('Tail light '+hand,'electrical',(529,sg*274,230),'tailLights')
-        lights=[(717,1155),(905,1181),(1099,1185),(1099,1018),
-                (986,951),(898,933),(695,934),(710,1050)]
-        edge=skin_r('Red lens',lights,11,6)
-        tube('Gap',edge,4,7,True)
-        skin_r('Ruby',[(727,1149),(906,1170),(1100,1174),(1100,1031),(1030,1010),(717,1014)],15,7)
-        skin_r('Prism',[(710,1001),(1024,995),(935,944),(703,945)],17,6)
-        for j in range(6):
-            path('Brushed',[(708,952+j*8),(918+j*9,947+j*8)],19,1.55)
-        path('Gloss',[(705,942),(727,1145)],19,3)
-        for j in [0,12]:
-            path('Stop',[(733,1137-j),(904,1152-j),(1074,1156-j),(922,1048-j),(718,1039-j)],18,5)
-        # Wrap the side reflector over the rear shoulder up to the quarter.
-        cap=[(4230,1012),(4230,1186),(4094,1172),(4083,1148),(4165,1053)]
-        cap_edge=[side(x,z,sg,6) for x,z in densify(rounded(cap,10),11,True)]
-        fan('Red lens',cap_edge,side(4168,1121,sg,14),RIGHT*sg)
-        tube('Gap',cap_edge,3.2,7,True)
-        for j in range(3):
-            tube('Ruby',side_path([(4228,1094+j*28),(4175,1103+j*22),(4111,1152)],sg,13),6)
-        section('Quarter '+hand)
-        tube('Gap',side_path([(4184,1036),(4146,948),(4091,921),(3957,851),(3855,790),(3827,758)],sg,1),1.25)
-        section('Rear bumper')
-        lip = [(0,578),(494,578),(623,512),(963,512),(1099,484),
-               (1099,356),(947,338),(786,333),(421,331),(0,331)]
-        skin_r('Trim',lip,13,13)
-        path('Gunmetal',[(47,526),(561,530),(631,477),(953,477),(1098,466)],22,7)
-        skin_r('Red lens',[(686,464),(932,462),(885,383),(679,389)],20)
-        skin_r('Ruby',[(706,452),(914,451),(876,400),(696,402)],25)
-        path('Stop',[(704,439),(888,437)],27,2.7)
-        path('Steel',[(0,409),(470,407),(547,353)],26,14)
-    section('Liftgate')
-    skin('Handle',[(-452,1024),(452,1024),(377,816),(-379,816)],6,back=True,r=25)
-    block('Satin',(4577,0,919),(24,333,177),9)
-    block('Gloss',(4591,0,919),(8,308,151),3)
-    for y in [-118,118]:
-        bolt((4596,y,976),BACK)
-    strip('Chrome',[(-335,1029),(0,1039),(335,1029)],28,6,1,True)
-    badge((4548,0,1118),BACK,147,72)
-    section('Exhaust','body',(224,0,-175))
-    lathe('Chrome',(4534,522,323),BACK,[(43,-104),(43,27),(43,32),(39,35),(36,32),(36,-89)],38)
-    disc('Gap',(4558,522,323),BACK,36,4)
-    block('Steel',(4060,522,313),(621,250,134),54)
-    section('Liftgate')
-    # Small raised chrome rear lettering, made from straight and curved strokes.
-    shapes = {
-        'F':[[(0,0),(0,1),(.78,1)],[(0,.52),(.6,.52)]],
-        'O':[[(.12,0),(.64,0),(.78,.14),(.78,.84),(.64,1),(.12,1),(0,.84),(0,.14),(.12,0)]],
-        'R':[[(0,0),(0,1),(.65,1),(.76,.9),(.76,.64),(.65,.52),(0,.52)],[(.33,.52),(.82,0)]],
-        'E':[[(.78,0),(0,0),(0,1),(.78,1)],[(0,.5),(.63,.5)]],
-        'S':[[(.78,1),(.12,1),(0,.89),(0,.6),(.12,.53),(.65,.53),(.78,.43),(.78,.13),(.65,0),(0,0)]],
-        'T':[[(0,1),(.78,1)],[(.39,1),(.39,0)]],
-        'U':[[(0,1),(0,.13),(.12,0),(.65,0),(.78,.13),(.78,1)]],
-        'B':[[(0,0),(0,1),(.63,1),(.76,.88),(.76,.62),(.64,.5),(0,.5)],
-             [(.64,.5),(.76,.4),(.76,.12),(.63,0),(0,0)]],
-        'A':[[(0,0),(.38,1),(.45,1),(.84,0)],[(.14,.36),(.68,.36)]],
-    }
-    for word,start,h in [('FORESTER',337,23),('SUBARU',-577,22)]:
-        for i,ch in enumerate(word):
-            for path in shapes[ch]:
-                strip('Chrome',[(start+(i*1.35+u)*h,783+v*h) for u,v in path],9,1.95,1,True)
+    from rear import build_rear
+    build_rear(skin,strip,badge)

@@ -94,7 +94,7 @@ export const parts = {
     shop:'Ask which corner has play or noise and how it was isolated from tire noise.',also:'hub'},
 
   brakeCheck: {system:'brakes',name:'Brake inspection',page:465,rule:brakes,
-    note:'A general brake check does not confirm the remaining thickness of each pad or rotor.',
+    note:'An inspection or a pad or rotor replacement restarts this reminder. Each axle and the brake fluid have separate records.',
     shop:'Ask for the measured friction material on the inner and outer pads and the thickness of each disc before agreeing to parts.'},
   frontPads: {system:'brakes',name:'Front brake pads',page:465,rule:wear,
     note:'Friction material on the inner and outer pads wears with use. The interval is for inspection.',
@@ -212,6 +212,7 @@ export const findParts=(search:string) => {
 }
 export const defaultAction = (part:PartId):Action => {
   if(part==='washer')return 'Topped up'
+  if(['frontPads','rearPads','frontRotors','rearRotors'].includes(part))return 'Replaced'
   const type=partInfo(part).rule?.action
   return type==='Inspect'?'Inspected':type==='Rotate'?'Rotated':'Replaced'
 }

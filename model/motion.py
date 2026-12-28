@@ -8,7 +8,7 @@ from math import radians
 # Name, viewer id, hinge point, axis in glTF, signed swing in degrees
 HINGES = {
     'Bonnet': ('hood', (1222,0,1110), (0,0,-1), 61),
-    'Liftgate': ('hatch', (4133,0,1592), (0,0,1), 95),
+    'Liftgate': ('hatch', (4071,0,1532), (0,0,1), 95),
     'Fuel door': ('fuel', (3685,873,1031), (0,1,0), 101),
     'Glove box': ('glovebox', (1709,375,715), (0,0,-1), 36),
     'Console lid': ('console', (2390,0,745), (0,0,-1), 68),

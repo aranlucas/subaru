@@ -1,0 +1,181 @@
+"""US SK liftgate, split combination lamps, step moulding and rear valance."""
+from geometry import *
+from coachwork import bumper_base, fascia
+
+
+def build_rear(skin, strip, badge):
+    # The inboard and outboard units share a common split at the liftgate
+    # opening. Parallel optical flutes cover the clear chambers. The clear
+    # sections have individual prismatic details under a smoked edge seal.
+    for sign,hand in [(-1,'L'),(1,'R')]:
+        def face_on(mat,points,depth,radius=7,lip=None):
+            return skin(mat,points,depth,sign,True,radius,lip,9)
+        def rail(mat,points,depth,radius,loop=False):
+            strip(mat,points,depth,radius,sign,True,loop)
+        def optical_rows(start,end,z0,z1,depth,n,amber=False):
+            rows=[]
+            for u in seq(6):
+                z=mix(z0,z1,u)
+                row=[]
+                for j in range(n*2+1):
+                    w=mix(start(u),end(u),j/(2*n))
+                    row.append(fascia(sign*w,z,depth+(j%2)*2.15,True))
+                rows.append(row)
+            grid('Prism' if not amber else 'Amber',rows,smooth=False,outside=BACK)
+            for v in [.086,.275,.49,.711,.908]:
+                z=mix(z0,z1,v)
+                rail('Reflector',[(start(v),z),(end(v),z)],depth+1.84,.74)
+        section('Gate light '+hand,'electrical',(717,sign*252,380),'tailLights')
+        # Inboard C-shaped light guide surrounds the painted garnish.
+        housing=[(598,1105),(614,1125),(638,1136),(795,1164),(851,1165),
+                 (859,1020),(847,911),(725,916),(622,931),(583,942),(505,1021),
+                 (738,1063),(746,1104)]
+        surround=face_on('Gloss',housing,7,9,'Trim')
+        tube('Gap',surround,3,9,True)
+        clear=[(519,1018),(841,1012),(839,919),(743,921),(621,937),(586,953)]
+        edge=face_on('Prism',clear,11,11)
+        tube('Machined',edge,2.4,7,True)
+        optical_rows(lambda t:624-74*t,lambda t:733,946,1009,13,19)
+        for k in range(7):
+            rail('Reflector',[(724,933+k*10),(836,927+k*11)],14,1.6)
+            rail('Brushed',[(735,937+k*10),(836,931+k*11)],13,1.2)
+        for j in range(5):
+            rail('Chrome',[(608+j*5,947),(558+j*6,1004)],15,1.2)
+        red=[(599,1107),(619,1133),(793,1160),(849,1159),(854,1017),
+             (613,1004),(566,1002),(511,1018),(721,1060),(729,1099)]
+        edge=face_on('Red lens',red,15,10,'Red lens')
+        tube('Gloss',edge,2.1,8,True)
+        face_on('Ruby',[(628,1122),(823,1152),(840,1149),(841,1028),
+                        (621,1011),(546,1017),(751,1051),(761,1114)],17,8)
+        outline=[(609,1110),(647,1123),(838,1149),(840,1021),(565,1013),
+                 (552,1019),(744,1050),(761,1061),(766,1095),(758,1107),(611,1108)]
+        rail('Stop',outline,20,3.25)
+        # Deep red internal baffle and clear secondary surface of the light guide.
+        face_on('Red lens',[(754,1105),(795,1110),(792,1055),(755,1045)],20.8,9)
+        rail('Ruby',[(774,1116),(796,1106),(795,1062),(780,1046)],22,2.2)
+        rail('Ruby',[(676,1135),(782,1151),(846,1156)],21,3.2)
+        for j in range(11):
+            w=793+j*4.9
+            rail('Red lens',[(w,1029),(w+5,1140)],17.9,.8)
+        for j in range(11):
+            w=600+j*14
+            rail('Ruby',[(w,1016),(w,1020+j*2.1)],19.4,1.95)
+        rail('Gloss',[(848,914),(859,1022),(852,1163)],20,2.5)
+        # The on-body lens goes around the entire corner with no seam
+        # between the rear view and the side reflector.
+        section('Tail light '+hand,'electrical',(529,sign*274,230),'tailLights')
+        outline=[(868,1173),(939,1186),(1120,1180),(1199,1167),(1211,1141),
+                 (1180,1054),(1080,957),(1017,921),(931,910),(857,911),(868,1021)]
+        border=face_on('Gloss',outline,11,14,'Trim')
+        tube('Gap',border,3.2,8,True)
+        shell=[(871,1167),(930,1178),(1115,1173),(1198,1156),(1201,1136),
+               (1160,1051),(1120,1012),(872,1014)]
+        edge=face_on('Red lens',shell,14,13,'Red lens')
+        tube('Red lens',edge,3.2,8,True)
+        face_on('Ruby',[(875,1163),(938,1173),(1110,1167),(1194,1149),(1180,1132),
+                        (1093,1137),(1020,1026),(879,1021)],16,10)
+        rail('Stop',[(878,1156),(920,1165),(1051,1163),(1152,1152),(1181,1146)],19,3.4)
+        for w in [886,901,916,929,946,961]:
+            rail('Red lens',[(w,1033),(w+7,1154)],17.8,3.5)
+            rail('Ruby',[(w+4,1035),(w+10,1153)],17.6,1.8)
+        rail('Stop',[(883,1023),(1017,1024),(1086,1127),(1180,1121)],19.7,3.8)
+        reflector=[(1056,1029),(1104,1115),(1181,1112),(1151,1054),(1118,1029)]
+        face_on('Red lens',reflector,18)
+        for j in range(7):
+            z=1039+j*10
+            rail('Ruby',[(1065+j*6,z),(1116+j*6,z)],19.3,1.7)
+        turn=[(870,1002),(1115,1002),(1012,933),(934,919),(862,918)]
+        edge=face_on('Prism',turn,15,9)
+        tube('Brushed',edge,2.35,7,True)
+        optical_rows(lambda t:875,lambda t:974+44*t,934,996,17,19)
+        optical_rows(lambda t:877,lambda t:969,927,994,18.7,14,True)
+        rail('Chrome',[(871,1005),(1112,1005)],18,3.0)
+        rail('Gloss',[(861,917),(871,1020),(866,1165)],18,2.55)
+        section('Quarter '+hand)
+        # One cut line, continuous over the rear-to-side tangent. For s
+        # beyond 1100 the wrap coordinate follows the quarter panel.
+        joint=spline([(1015,932),(1052,886),(1097,842),(1128,822),(1173,812),
+                      (1306,798),(1407,783),(1459,757)],7)
+        seam=[fascia(sign*w,z,1.05,True) for w,z in joint]
+        tube('Gap',seam,1.45,8)
+        section('Rear bumper','body',(536,0,48))
+        edge=[(686,451),(718,458),(948,445),(962,425),(942,354),(752,361)]
+        face_on('Gap',edge,26,15,'Trim')
+        optic=[(711,441),(934,433),(923,362),(762,367)]
+        red=face_on('Red lens',optic,29,11)
+        tube('Red lens',red,2.8,8,True)
+        face_on('Ruby',[(714,437),(925,431),(917,365),(764,370)],31,7)
+        for k in range(17):
+            rail('Ruby',[(766+k*8,372),(725+k*11,430)],31.6,.86)
+    section('Rear bumper')
+    def strip_rear(mat,coords,depth,radius,closed=False):
+        strip(mat,coords,depth,radius,1,True,closed)
+    # A single moulding spans both halves. A physical top return creates
+    # the shadowing under the tailgate, even with the gate swung up.
+    # Keep a real opening around the exhaust. Each row terminates on
+    # the same rim and the lower face folds inward under the vehicle.
+    def panel(w,t):
+        cap=curve([(0,579),(574,577),(641,571),(674,557),(744,489),(796,479),(1010,463),(1212,450)],abs(w))
+        z=mix(bumper_base(w,True)-10,cap,t)
+        depth=11-6*ease((.115-t)/.115)+6*ease((.94-t)/.15)
+        return fascia(w,z,depth,True)
+    wlist=seq(333,-1212,1212)
+    valance=[[panel(w,t) for w in wlist] for t in seq(26)]
+    grid('Trim',valance,outside=BACK)
+    grid('Trim',[valance[-1],[p-BACK*21-UP*2 for p in valance[-1]]])
+    grid('Satin',[valance[0],[p-BACK*93+UP*2 for p in valance[0]]])
+    tube('Rubber',valance[-1],2.8,8)
+    lip=[panel(w,0) for w in seq(50,446,626)]
+    tube('Satin',lip,4,9)
+    grid('Steel',[[p-BACK*52+UP*1 for p in lip],[p-BACK*169-UP*39 for p in lip]])
+    path=spline([(-703,322),(-635,438),(-601,457),(-521,458),(-496,448),
+                 (-469,412),(-439,406),(439,406),(469,412),(496,448),
+                 (521,458),(601,457),(635,438),(703,322)],6)
+    # A relieved centre band has a rounded ridge, rather than a dark wire.
+    band=[]
+    for h,d in [(12,16),(8,20),(3,25),(-7,27),(-13,24),(-17,16)]:
+        band.append([fascia(w,z+h,d,True) for w,z in path])
+    grid('Satin',band,outside=BACK)
+    for hand in [-1,1]:
+        strip_rear('Gap',[(hand*428,401),(hand*425,314)],23,1.2)
+    toe=[(-511,519),(-465,519),(-465,478),(-511,478)]
+    tube('Gap',skin('Trim',toe,18.5,back=True,r=6),1.2,6,True)
+    sill=[(-613,632),(613,632),(622,586),(-622,586)]
+    skin('Satin',sill,8,back=True,r=7,lip='Trim',step=9)
+    for j in range(-4,5):
+        x=j*135
+        strip_rear('Trim',[(x-57,619),(x-36,616),(x+31,612),(x+57,601)],10.05,2.55)
+        strip_rear('Satin',[(x-34,616),(x+37,609)],11.9,1.49)
+    section('Liftgate')
+    # Broad painted brow between the two light units.
+    brow=[(-743,1095),(-589,1103),(0,1106),(589,1103),(743,1095),(736,1054),
+          (506,1018),(0,1014),(-506,1018),(-736,1054)]
+    skin('Crystal White Pearl',brow,9,back=True,r=11,lip='Handle',step=8)
+    strip_rear('Gap',[(-495,1020),(-330,1019),(0,1017),(330,1019),(495,1020)],9.5,1.65)
+    badge((4598,0,1061),V((1,0,.226)),143,68)
+    # Blank mounting frame, slotted fastener holes and plate lamps.
+    block('Trim',(4532,0,891),(13,332,168),7)
+    block('Satin',(4539,0,891),(3,304,148),1.3)
+    for sg in (-1,1):
+        for z in [830,955]:
+            disc('Gap',(4543,sg*95,z),BACK,6.3,5,14,1)
+            bolt((4545,sg*95,z),BACK,4.3,'Brushed')
+        block('Trim',(4560,sg*243,1013),(62,102,16),7)
+        block('Prism',(4564,sg*243,1006),(51,78,8),3)
+    block('Trim',(4568,0,1014),(50,174,19),8)
+    block('Gloss',(4564,-62,1006),(39,34,27),9)
+    disc('Optic',(4582,-62,1004),V((1,0,-.34)),10,7,25,1.1)
+    ring('Steel',(4586,-62,1003),V((1,0,-.34)),8.6,1.1,23,6)
+    for word,center,z,width,height in [('SUBARU',-642,837,215,22),
+                      ('AWD',-617,807,109,14),('FORESTER',625,830,285,23)]:
+        def legend(x,y,d):
+            return fascia(center+width*x+height*.14*y,z+height*y,6+8*d,True)
+        lettering('Chrome',word,legend,.016)
+    strip_rear('Chrome',[(-710,806),(-656,806)],7,2.1)
+    section('Exhaust','body',(224,0,-175))
+    # Slip joint, dark rolled tip and a deeply recessed pipe bore.
+    lathe('Steel',(4511,522,342),BACK,[(33,-67),(33,27),(34,53),(32,56),(30,54),(29,-57)],48)
+    ring('Gunmetal',(4567,522,342),BACK,31.4,2.3,48,9)
+    disc('Gap',(4549,522,342),BACK,30,5)
+    cylinder('Steel',(4368,522,313),(4464,522,338),31,24)
+    block('Steel',(4060,522,313),(621,250,134),54)

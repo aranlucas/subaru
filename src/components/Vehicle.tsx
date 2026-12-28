@@ -4,7 +4,7 @@ import {
   Eye,EyeOff,Focus,Gauge,History,Layers3,Lightbulb,LoaderCircle,Maximize2,Minimize2,Minus,Mouse,Pencil,Plus,RefreshCw,RotateCcw,SearchX,X,
 } from 'lucide-react'
 import { partInfo,partsOf,systems,systemIds,findParts,parts,partIds,type PartId } from '../data/catalog'
-import { forecast,currentMileage,shortDate,mileage,ruleText,workFor,type Entry } from '../data/maintenance'
+import { forecast,currentMileage,shortDate,mileage,ruleText,workFor,workLabel,type Entry } from '../data/maintenance'
 import { initialPose,motionIds,movingParts,toggleMotion,type Motion,type Pose } from '../vehicle/mechanics'
 import type { Viewer } from '../vehicle/scene'
 import { SearchBox,type Context } from './common'
@@ -74,7 +74,8 @@ function Explorer({part,book,actions}:Props){
   }
   const entry=(record:Entry)=>actions.dialog({name:'entry',entry:record})
   if(part&&selected&&due){
-    const on=due.lastChange
+    const inspection=part==='brakeCheck'
+    const on=inspection?due.last:due.lastChange
     const last=due.last
     return <aside className="explorer detail" ref={rail} aria-label="Parts explorer">
       <button className="back" onClick={()=>actions.goto('vehicle')}><ArrowLeft/>Parts explorer</button>
@@ -86,13 +87,13 @@ function Explorer({part,book,actions}:Props){
             {event&&<small>{shortDate(event.date)}</small>}<ChevronRight/></button>
         })}
       </div>
-      <section className="part-data">
+      <section className="part-data" key={part}>
         <h3>{selected.name}</h3>
-        <div className="key-value"><span>Last changed</span>{on?<button onClick={()=>entry(on)}>{shortDate(on.date)} <Pencil/></button>:<button onClick={()=>actions.dialog({name:'entry',part,action:'Replaced'})}>Add date <Plus/></button>}</div>
-        {on&&<p className="small right">{[on.mileage!==null?mileage(on.mileage):'',on.shop].filter(Boolean).join(' · ')}</p>}
+        <div className="key-value"><span>{inspection?'Last brake service':'Last changed'}</span>{on?<button onClick={()=>entry(on)}>{shortDate(on.date)} <Pencil/></button>:<button onClick={()=>actions.dialog({name:'entry',part,action:inspection?'Inspected':'Replaced'})}>Add date <Plus/></button>}</div>
+        {on&&<p className="small right">{[inspection?workLabel(on,part):'',on.mileage!==null?mileage(on.mileage):'Mileage unknown',on.shop].filter(Boolean).join(' · ')}</p>}
         {last&&last!==on&&<div className="key-value"><span>Last {workFor(last,part)?.action.toLowerCase()}</span><button onClick={()=>entry(last)}>{shortDate(last.date)} <Pencil/></button></div>}
         <div className="rule">{ruleText(due.rule,!on&&!last)}</div>
-        {due.rule&&<p className="next"><i className={due.label==='Due'?'orange':''}/>{due.label==='Check history'?due.summary:'Next · '+due.summary}</p>}
+        {due.rule&&<p className="next"><i className={due.label==='Due'?'orange':''}/>{['Check history','Recorded'].includes(due.label)?due.summary:(due.label==='Due'?'Review · ':'Next · ')+due.summary}</p>}
         <p className="small">{selected.shop}</p>
         <div className="detail-actions"><button className="primary" onClick={()=>actions.dialog({name:'entry',part})}><Plus/>Log service</button>
           <button className="secondary" aria-label="View part service history" title="Part history" onClick={()=>actions.goto('log',part)}><History/></button></div>
@@ -126,6 +127,7 @@ export default function Vehicle(props:Props){
   const [attempt,setAttempt]=useState(0)
   const [light,setLight]=useState<boolean>()
   const pins=useRef(new Map<PartId,HTMLButtonElement>())
+  const returnPose=useRef<Pose>(initialPose)
   const openFocus=useRef<Motion|undefined>(undefined)
   const ui=useRef({actions,pose,settings:book.settings})
   const miles=currentMileage(book)
@@ -138,7 +140,9 @@ export default function Vehicle(props:Props){
   useLayoutEffect(()=>{
     ui.current={actions,pose,settings:book.settings}
     if(part!==pose.part){
-      setPose(p=>({...p,part,exploded:!!part,open:[]}))
+      if(!pose.part&&part)returnPose.current=pose
+      setPose(p=>part?{...p,part,exploded:true,amount:1,open:[]}:
+        {...returnPose.current,pins:p.pins})
     }
   },[pose,part,book.settings,actions])
   useEffect(()=>{
@@ -181,15 +185,14 @@ export default function Vehicle(props:Props){
     return ()=>window.removeEventListener('keydown',escape)
   },[active,full,part])
   const mode=(exploded:boolean)=>{
-    if(part)actions.goto('vehicle')
-    setPose(p=>({...p,part:null,exploded,open:[]}))
-    if(!part&&exploded===pose.exploded)reset()
+    setPose(p=>({...p,exploded,amount:1,open:[]}))
+    if(exploded===pose.exploded)reset()
   }
   const hint=pose.open.length===1?movingParts[pose.open[0]]+' open':pose.open.length+' panels open'
   return <main className={'vehicle'+(full?' expanded':'')} hidden={!active}>
-    <section className={'stage'+(part?' isolated':'')} aria-label="Interactive vehicle model">
+    <section className={'stage'+(part?' isolated':'')+(pose.exploded?' spread':'')} aria-label="Interactive vehicle model">
       <div className="landscape"/>
-      {part&&status==='ready'&&<img className="poster ghost" src="/model/forester.webp" alt=""/>}
+      <div className="workbench"/>
       {status!=='ready'&&<img className="poster" alt="" src="/model/forester.webp"/>}
       <canvas ref={canvas} key={attempt} className={status==='ready'?'live':''} tabIndex={0}
         aria-label="3D Forester. Drag or use arrow keys to rotate, scroll or press plus and minus to zoom. Select a panel to open it."
@@ -201,7 +204,7 @@ export default function Vehicle(props:Props){
           else return
           e.preventDefault()
         }}/>
-      <div className="stage-heading">
+      <div className="stage-heading" key={part??'car'}>
         {focus?<><button className="back" onClick={()=>actions.goto('vehicle')}><ArrowLeft/>2020 Subaru Forester</button>
         <h1>{focus.name}</h1></>:<>
           <h1>2020 Subaru Forester</h1>
@@ -215,11 +218,18 @@ export default function Vehicle(props:Props){
         focus={id=>{if(pose.open.includes(id))scene.current?.focus(id);else openFocus.current=id}}
         reset={reset} lights={light??book.settings.lamps} toggleLights={()=>setLight(!(light??book.settings.lamps))}/>}
       {partIds.map(id=><button className={'pin'+(part===id?' selected':'')} key={id} hidden ref={el=>{if(el)pins.current.set(id,el);else pins.current.delete(id)}}
-        aria-label={'Explore '+(part?parts[id].name:(pinNames[id]??parts[id].name))} data-name={part?parts[id].name:(pinNames[id]??parts[id].name)} onClick={()=>{if(part===id){scene.current?.zoom(.73);return}setFull(false);actions.goto('vehicle',id)}}><Plus/></button>)}
+        aria-label={'Explore '+(part?parts[id].name:(pinNames[id]??parts[id].name))} data-name={part?parts[id].name:(pinNames[id]??parts[id].name)} onClick={()=>{if(part===id){scene.current?.inspect(id);return}setFull(false);actions.goto('vehicle',id)}}><Plus/></button>)}
       {status==='loading'&&<span className="loading-model" role="status"><LoaderCircle/>Preparing 3D</span>}
       {status==='error'&&<button className="loading-model" onClick={()=>{setStatus('loading');setAttempt(a=>a+1)}}><RefreshCw/>Retry 3D · WebGL required</button>}
       <div className="stage-footer">
-        <div className="rotate">{pose.open.length?<button onClick={()=>mode(false)} title={hint}><X/>Close all</button>:<><Mouse/><span>Drag to rotate</span></>}</div>
+        {pose.exploded?<label className="separation">
+          <span>Separation</span>
+          <input type="range" aria-label="Part separation" min="0" max="140" step="1" value={Math.round(100*pose.amount)}
+            aria-valuetext={Math.round(100*pose.amount)+' percent'} onChange={e=>{
+              const amount=e.currentTarget.valueAsNumber/100
+              setPose(p=>({...p,amount}))
+            }}/>
+        </label>:<div className="rotate">{pose.open.length?<button onClick={()=>mode(false)} title={hint}><X/>Close all</button>:<><Mouse/><span>Drag to rotate</span></>}</div>}
         <div className="switch glass" aria-label="Model display">
           <button aria-pressed={!pose.exploded} onClick={()=>mode(false)}><CarFront/>Assembled</button>
           <button aria-pressed={pose.exploded} onClick={()=>mode(true)}><Layers3/>Exploded</button>
@@ -230,7 +240,7 @@ export default function Vehicle(props:Props){
           <button className="glass" aria-label={full?'Exit expanded view':'Expand viewer'} onClick={()=>setFull(s=>!s)}>{full?<Minimize2/>:<Maximize2/>}</button>
         </div>
       </div>
-      {(pose.exploded||pose.open.length>0)&&<button className="reset glass" aria-label="Reset camera" title="Reset camera" onClick={reset}><RotateCcw/></button>}
+      {(part||pose.exploded||pose.open.length>0)&&<button className="reset glass" aria-label="Reset camera" title="Reset camera" onClick={reset}><RotateCcw/></button>}
     </section>
     <Explorer {...props}/>
   </main>

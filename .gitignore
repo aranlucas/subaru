@@ -8,3 +8,11 @@ model/build/
 .vite/
 playwright-report/
 test-results/
+
+.cloudflare/
+.dev.vars*
+.env*
+!.env.example
+!.dev.vars.example
+*.sqlite*
+*.local.json
