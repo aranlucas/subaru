@@ -3,12 +3,12 @@ from geometry import *
 
 
 def belt(x):
-    return curve([(510,1036),(790,1080),(1210,1115),(1400,1135),(1590,1131),
-                  (2280,1150),(3090,1185),(3500,1200),(3950,1232),(4230,1213)],x)
+    return curve([(510,1063),(790,1083),(1210,1118),(1400,1104),(1590,1100),
+                  (2280,1132),(2650,1159),(3090,1192),(3500,1214),(3950,1242),(4230,1213)],x)
 
 
 def sill(x):
-    return curve([(510,317),(1000,268),(1430,263),(3050,278),(3600,304),(4230,362)],x)
+    return curve([(510,324),(1000,292),(1430,283),(3050,299),(3600,313),(4230,388)],x)
 
 
 def arch_distance(x):
@@ -29,11 +29,15 @@ def side_y(x,z):
                (602,876),(770,880),(903,877),(1300,868)],z)
     y += 17*bulge
     low = ease((x-1300)/420)*ease((3430-x)/455)
-    zline = 454 + (x-1500)*.024
-    y += low*curve([(-120,0),(-30,4),(-12,4),(0,1),(48,-14),(82,-13),(216,0)],z-zline)
+    zline = 471 + (x-1500)*.042
+    y += low*curve([(-120,0),(-30,5),(-12,6),(0,1),(53,-18),(93,-18),(216,0)],z-zline)
     shoulder = curve([(0,-66),(14,-45),(39,-26),(62,-14),(101,-4),(135,.4),
                       (156,2.4),(182,.8),(218,-2.2),(285,-1),(416,0)],waist)
     y += shoulder
+    # The rising crease cuts a bright highlight across the door handles.
+    swage=980+86*ease((x-1450)/1710)
+    y+=6.2*ease((x-1400)/510)*ease((3660-x)/228)*curve(
+        [(-78,0),(-24,-.6),(-4,-.38),(0,.34),(12,.58),(43,0)],z-swage)
     # Fade the crease into the rolled fender.
     y -= 2*ease((waist-117)/33)*ease((202-waist)/48)*bulge
     y += 6*exp(-((sqrt(arch_distance(x)**2+max(0,z-AXLE)**2)-502)/83)**2)
@@ -42,8 +46,15 @@ def side_y(x,z):
     return y
 
 
+def head_sweep(z):
+    # Taper the upper lamp tip back over the wheel arch. This surface is
+    # shared with the hood shut line and the front fender.
+    return 181*ease((z-795)/249)
+
+
 def side(x,z,sg,d=0):
-    return V((x,sg*(side_y(x,z)+d),z))
+    sweep=head_sweep(z)*ease((1020-x)/510)
+    return V((x+sweep,sg*(side_y(x,z)+d),z))
 
 
 def side_path(points,sg,d=0,step=16):
@@ -94,6 +105,10 @@ def fascia(s,z,d=0,back=False):
     if w>918:
         x = LENGTH-dx if back else dx
         y = mix(y,side_y(x,z),ease((w-918)/182))
+    if not back:
+        dx+=head_sweep(z)*ease((w-791)/309)
+        y+=ease((w-465)/373)*ease((1100-w)/144)*curve(
+            [(289,26),(475,28),(606,34),(729,24),(839,18),(1024,1)],z)
     dx -= d*cos(angle)
     y += d*sin(angle)
     y += (1-end)*min(1,w/700)*(curve([(291,-28),(385,-8),(620,1),(830,0),(1080,-10)],z))
@@ -101,7 +116,7 @@ def fascia(s,z,d=0,back=False):
 
 
 def nose_top(w):
-    return curve([(0,1004),(291,1005),(422,997),(517,978),(643,987),(825,1005),(974,1020),(1100,belt(510))],abs(w))
+    return curve([(0,1021),(291,1022),(422,1019),(517,1007),(643,1013),(825,1027),(974,1044),(1100,belt(510))],abs(w))
 
 
 def tail_top(w):
@@ -118,13 +133,19 @@ def bonnet(u,t):
     # distance to keep the shoulder line straight in the top view.
     w = curve([(0,0),(.39,330),(.58,509),(.78,708),(.9,847),(.97,986),(1,1100)],a)
     start = fascia(w,nose_top(w))
-    xe = 1110+290*a**2.25
+    xe = 1256+144*a**2.45
     x = mix(start.x,xe,t)
     y = mix(start.y,side_y(1400,belt(1400))*a,t)
     y += (side_y(x,belt(x))-mix(side_y(510,belt(510)),side_y(1400,belt(1400)),t))*a**7
-    ze = 1163-28*a**2
-    z = mix(start.z,ze,t) + 37*sin(t*pi)
-    z += (belt(x)-mix(belt(510),belt(1400),t)-37*sin(t*pi))*a**7
+    ze = 1163-59*a**2.9
+    z = mix(start.z,ze,t) + 29*sin(t*pi)
+    # Side shutline follows the swept fender at constant design stations.
+    edgeX=mix(510,1400,t)
+    edgeZ=belt(edgeX)
+    edgeSweep=head_sweep(edgeZ)*ease((1020-edgeX)/510)
+    x+=(edgeSweep-head_sweep(belt(510))*(1-t))*a**8
+    y+=(side_y(edgeX,edgeZ)-side_y(mix(start.x,xe,t),belt(mix(start.x,xe,t))))*a**8
+    z += (edgeZ-mix(belt(510),belt(1400),t)-29*sin(t*pi))*a**7
     line = a-.1*t
     z += (curve([(0,0),(.29,0),(.334,1),(.354,6),(.394,8),(.457,-1),
                  (.533,-15),(.56,-14),(.59,-8),(.69,0),(.8,3),(.9,0),(1,0)],line)
@@ -153,7 +174,6 @@ def hood_shell():
     patch('Crystal White Pearl',hood,seq(138,-1,1),48,UP)
     for sg in [-1,1]:
         tube('Gap',[hood(sg,t) for t in seq(68)],1.8)
-        tube('Gap',[hood(sg*a,0) for a in seq(79,.486,1)],1.75)
         border = [hood(sg,t) for t in seq(55)]
         grid('Crystal White Pearl',[border,[p-UP*14-RIGHT*sg*5 for p in border]])
     tube('Gap',[hood(a,1) for a in seq(76,-1,1)],2.5)
@@ -212,7 +232,7 @@ def bumper_base(w,back):
         return curve([(0,303),(610,293),(920,297),(1100,317)],abs(w))
     # The tailpipe passes through a scallop in the right-hand corner.
     # The heat shield, cover and moulded valance share its edge.
-    base=curve([(0,319),(493,314),(700,318),(932,331),(1100,362)],abs(w))
+    base=curve([(0,329),(493,325),(700,337),(932,366),(1100,388)],abs(w))
     gap=abs(w-536)
     return base + curve([(0,102),(41,90),(65,64),(77,21),(88,0)],gap)
 
@@ -222,13 +242,165 @@ def bumper_base(w,back):
 def lamp_edge(w,upper):
     if upper:
         return curve([(500,903),(505,912),(532,921),(567,943),(617,952),
-                      (798,978),(933,998),(1062,1017),(1081,1018),(1090,1013)],w)
+                      (798,990),(933,1011),(1062,1032),(1081,1036),(1090,1032)],w)
     return curve([(500,903),(515,901),(530,893),(542,851),(554,807),
                   (569,802),(671,805),(696,792),(733,789),(856,799),
-                  (923,822),(981,865),(1058,952),(1083,994),(1090,1013)],w)
+                  (923,826),(981,866),(1058,961),(1083,1013),(1090,1032)],w)
 
 
 LAMP_WS = [500,502,505,509,515,521,529,534,540,545,550,554,557,565]+seq(68,570,1060)+[1068,1074,1081,1086,1088,1090]
+
+
+# Coordinates on the developed (unwrapped) fascia. The same cut is used by
+# the painted edge, the return, and the adjacent steel fender. Beyond station
+# 1100 the wrap is tangent to the side at x=510 or x=4230 respectively.
+def front_joint(w):
+    return curve([(979,864),(1059,806),(1100,776),(1160,711),(1214,645),(1260,586)],w)
+
+
+def rear_joint(w):
+    return curve([(840,910),(914,908),(972,912),(1015,925),(1052,886),(1097,842),
+                  (1128,822),(1173,812),(1306,798),(1407,783),(1459,757),(1500,717)],w)
+
+
+def grille_lip(w):
+    return curve([(0,645),(318,653),(348,657),(371,665),(383,676),
+                  (400,710),(439,803),(477,896),(500,903)],abs(w))
+
+
+def grille_hood(w):
+    return curve([(0,996),(384,990),(419,988),(437,982),(453,967),
+                  (466,945),(477,920),(478,897),(500,903)],abs(w))
+
+
+def front_face(band,hem):
+    section('Front bumper','body',(-785,0,0),'frontBumper')
+    bottom=lambda w:bumper_base(w,False)
+    # The intake really is open. Its black inset, vanes and centre bridge
+    # are removable and reveal the cooling package behind them.
+    def aperture(stations,low,high,edge_bottom,edge_top):
+        lower=band(stations,low,edge_bottom,10)
+        upper=band(stations,edge_top,high,33)
+        for edge in [lower[-1],upper[0]]:
+            hem(edge,BACK*51,'Liner')
+        for end in (0,-1):
+            hem([lower[-1][end],upper[0][end]],BACK*51,'Liner')
+        return lower[0],upper[-1]
+    w_core=seq(116,-390,390)
+    foot,rim=aperture(w_core,bottom,grille_lip,lambda w:359,lambda w:447)
+    hem(foot,BACK*100,'Liner')
+    hem(rim,BACK*40-UP*8,'Satin')
+    for sg,hand in [(-1,'L'),(1,'R')]:
+        section('Front bumper')
+        shoulder=band(seq(34,390*sg,500*sg),bottom,grille_lip,66)
+        hem(shoulder[0],BACK*100,'Liner')
+        hem(shoulder[-1],BACK*39-RIGHT*sg*13,'Satin')
+        def edge(w):
+            return lamp_edge(w,False) if w<=979 else front_joint(w)
+        def stations(start,end):
+            return [sg*w for w in [start]+[s for s in LAMP_WS if start<s<end]+[end]]
+        for start,end in [(500,728),(728,876),(876,1100)]:
+            ws=stations(start,end)
+            if start==728:
+                foot,rim=aperture(ws,bottom,edge,lambda w:471,lambda w:562)
+            else:
+                low=band(ws,bottom,edge,64)
+                foot,rim=low[0],low[-1]
+            hem(foot,BACK*82-RIGHT*sg*42,'Liner')
+            hem(rim,BACK*26-RIGHT*sg*22,'Handle')
+        # Retainer slots and clips sit in the ledge below the lamp.
+        for w in [562,660,755,865,966]:
+            p=fascia(w*sg,edge(w),-9)+BACK*10-UP*3
+            block('Satin',p,(22,26,6),2)
+            disc('Liner',p+UP*3,UP,4.8,4,12)
+        for w in [83,209,328]:
+            p=fascia(w*sg,grille_lip(w),-22)-UP*6
+            block('Trim',p,(25,36,5),2)
+            block('Gap',p+UP*2.6,(9,22,2),.9)
+        tube('Gap',[fascia(w*sg,front_joint(w),1) for w in seq(32,979,1100)],1.72,7)
+        tube('Gap',[fascia(w*sg,grille_lip(w),1) for w in seq(8,477,500)],2,7)
+        # The leading edge above each headlight opens with the hood. The
+        # pointed corner extending behind each lamp stays on the fender.
+        section('Bonnet')
+        brow=band(stations(500,1090),lambda w:lamp_edge(w,True),nose_top,7)
+        hem(brow[0],BACK*22-RIGHT*sg*13,'Handle')
+        tube('Gap',brow[0],1.6,7)
+        section('Fender '+hand,'body',(0,sg*326,155))
+        tip=band(stations(979,1090),front_joint,lambda w:max(front_joint(w),lamp_edge(w,False)),25)
+        end=band(seq(4,1090*sg,1100*sg),front_joint,nose_top,25)
+        hem(tip[-1],BACK*14-RIGHT*sg*33,'Trim')
+        hem(end[-1],-RIGHT*sg*44,'Handle')
+    section('Bonnet')
+    caps=[0,71,143,222,294,351,384,403,419,432,440,448,456,462,467,471,474,476,477,478,480,485,490,495,500]
+    brow=band([-w for w in caps[:0:-1]]+caps,grille_hood,nose_top,10)
+    hem(brow[0],BACK*33+UP*2,'Handle')
+    tube('Gap',brow[0],1.65,7)
+
+
+def rear_corners(sg,hand,upper,strip_patch,hem):
+    # Above the step plate the cover continues up beside the entire hatch
+    # opening. Evaluate the common edge in (station, height) coordinates.
+    # This avoids a straight horizontal cut through both painted corners.
+    def seam(u):
+        z=902
+        for i in range(5):
+            z=rear_joint(mix(gate_half(z),1100,u))
+        return z
+    us=seq(61)
+    heights=[seam(u) for u in us]
+    def panel(levels):
+        return strip_patch([[upper(u,mix(a,b,t),False)
+                    for u,(a,b) in zip(us,levels)] for t in seq(49)],True)
+    section('Rear bumper')
+    lower=panel([(631,z) for z in heights])
+    inner=[row[0] for row in lower]
+    hem(inner,-BACK*85,'Handle')
+    def return_rim(depth):
+        return [fascia(w,z,-depth,True) for w,z in [upper(u,z,False) for u,z in zip(us,heights)]]
+    grid('Handle',[lower[-1],return_rim(28)])
+    tube('Gap',return_rim(-1),1.55,7)
+    for p in return_rim(19)[5::15]:
+        block('Satin',p-UP*3,(18,18,6),1.7)
+        disc('Trim',p,UP,4,6,12)
+    section('Quarter '+hand,'body',(220,sg*325,165))
+    high=panel([(z,1199) for z in heights])
+    inner += [row[0] for row in high[1:]]
+    hem([row[0] for row in high],-BACK*112,'Handle')
+    tube('Rubber',[q-BACK*76+RIGHT*sg*8 for q in inner],10)
+
+
+def cover_side(sg,back):
+    # Find the exact intersection of the separation line and the wheel
+    # opening instead of extending a seam underneath an unrelated panel.
+    edge=4230 if back else 510
+    direction=-1 if back else 1
+    joint=rear_joint if back else front_joint
+    distance=lambda x:1100+direction*(x-edge)
+    cut=lambda x:joint(distance(x))
+    a,b=0,410 if back else 152
+    for i in range(23):
+        d=(a+b)*.5
+        x=edge+direction*d
+        if cut(x)>bottom_line(x):a=d
+        else:b=d
+    stop=edge+direction*a
+    xs=seq(40 if back else 16,edge,stop)
+    for off in [-.02,0,.25,.7,2,5,10,25,55]:
+        x=(REAR+443-off) if back else FRONT-443+off
+        if min(edge,stop)<x<max(edge,stop):xs.append(x)
+    xs=sorted(xs)
+    section('Rear bumper' if back else 'Front bumper')
+    rows=outer_skin(xs,sg,hi=cut,divs=41)
+    for row in [rows[0],rows[-1]]:
+        grid('Handle',[row,[v-RIGHT*sg*32 for v in row]])
+    tube('Gap',[p+RIGHT*sg for p in rows[-1]],1.55,7)
+    for p in rows[-1][3::8]:
+        block('Satin',p-RIGHT*sg*20-UP*3,(21,23,5),1.3)
+        disc('Rubber',p-RIGHT*sg*20,UP,4.6,3,14)
+    def lower(x):
+        return max(cut(x),bottom_line(x)) if direction*(x-stop)<0 else bottom_line(x)
+    return lower,stop
+
 
 
 def fascia_panels():
@@ -239,26 +411,11 @@ def fascia_panels():
         return rows
     def hem(line,movement,mat='Trim'):
         grid(mat,[line,[p+movement for p in line]])
-    section('Front bumper','cooling',(-601,0,22))
     def band(ws,low,high,count):
         rows=strip_patch([[(w,mix(low(abs(w)),high(abs(w)),v)) for w in ws] for v in seq(count)])
         return rows
-    bottom=lambda w:bumper_base(w,False)
-    middle=band(seq(104,-500,500),bottom,nose_top,80)
-    hem(middle[0],BACK*153,'Liner')
-    hem(middle[-1],BACK*54-UP*11,'Trim')
-    for sg in [-1,1]:
-        ws=[w*sg for w in LAMP_WS]
-        low=band(ws,bottom,lambda w:lamp_edge(w,False),75)
-        high=band(ws,lambda w:lamp_edge(w,True),nose_top,6)
-        end=band(seq(3,1090*sg,1100*sg),bottom,nose_top,72)
-        for row in [low[0],end[0]]:
-            hem(row,BACK*153,'Liner')
-        for row in [high[-1],end[-1]]:
-            hem(row,BACK*37-UP*12,'Satin')
-        for edge in [low[-1],high[0]]:
-            grid('Trim',[edge,[p+V((36,-sg*23,0)) for p in edge]])
-    section('Rear bumper','body',(536,0,48))
+    front_face(band,hem)
+    section('Rear bumper','body',(785,0,0),'rearBumper')
     rows = strip_patch([[(w,mix(bumper_base(w,True),631,t)) for w in seq(252,-1100,1100)]
                        for t in seq(22)],True)
     hem(rows[0],-BACK*177,'Liner')
@@ -271,11 +428,7 @@ def fascia_panels():
             w = sg*(u*edge if move else mix(edge,1100,u))
             return w,z+ease((z-1030)/169)*(tail_top(w)-1199)
         levels = [631,633,636,641,647]+seq(26,653,768)[:-1]+seq(61,768,1076)[:-1]+seq(15,1076,1199)
-        section('Quarter '+hand,'body',(220,sg*325,165))
-        rows = strip_patch([[upper(u,z,False) for u in seq(39)] for z in levels],True)
-        inner = [v[0] for v in rows]
-        hem(inner,-BACK*112,'Handle')
-        tube('Rubber', [q-BACK*68+RIGHT*sg*8 for q in inner],12)
+        rear_corners(sg,hand,upper,strip_patch,hem)
         section('Liftgate','body',(636,0,409))
         rows = strip_patch([[upper(u,z,True) for u in seq(86)] for z in levels],True)
         edge = [row[-1] for row in rows]
@@ -287,15 +440,16 @@ def fascia_panels():
         block('Trim',(4448,sg*300,901),(45,558,412),22,rot=(0,-.08,0))
         block('Gloss',(4481,sg*410,695),(36,144,45),14)
         cylinder('Aluminum',(4501,sg*9,627),(4467,sg*9,627),5,8)
-    section('Rear bumper')
-    block('Liner',(4360,0,551),(324,1320,192),56)
+    # The liftgate striker and cargo threshold remain on the body.
+    section('Underbody')
+    block('Liner',(4310,0,529),(229,1320,188),43)
     block('Satin',(4420,0,670),(155,1220,66),15)
     block('Steel',(4420,0,705),(67,119,8),3)
     tube('Machined',[(4420,-24,705),(4420,-24,728),(4420,24,728),(4420,24,705)],5,8)
 
 def bottom_line(x):
     dx = arch_distance(x)
-    return max(sill(x),arch_height(dx,443)) if dx<=443 else sill(x)
+    return max(sill(x),arch_height(dx,443)+(25 if x<2300 else 53)*ease((443-dx)/254)) if dx<=443 else sill(x)
 
 
 def outer_skin(xs,sg,lo=bottom_line,hi=belt,divs=56):
@@ -313,23 +467,23 @@ def outer_skin(xs,sg,lo=bottom_line,hi=belt,divs=56):
     return rows
 
 
-def fuel_aperture():
+def fuel_aperture(lo,stop):
     # Passenger side filler neck with an inset bay, tether, cap, and latch.
-    cx,cz=3777,1031
+    cx,cz=3726,1000
     def dz(x):
         return sqrt(max(.01,93**2-(x-cx)**2))
     left,right = cx-93,cx+93
     xs=sorted(set(seq(32,left,right)+[left+k for k in [.3,1,3,6,9]]+[right-k for k in [.3,1,3,6,9]]))
     outer_skin(seq(18,3512,left),1)
-    outer_skin(seq(31,right,4230),1)
-    outer_skin(xs,1,hi=lambda x:cz-dz(x),divs=19)
+    outer_skin(sorted(seq(39,right,4230)+([stop] if stop>right else [])),1,lo=lo)
+    outer_skin(sorted(xs+([stop] if stop<right else [])),1,lo=lo,hi=lambda x:cz-dz(x),divs=19)
     outer_skin(xs,1,lo=lambda x:cz+dz(x),divs=19)
     pairs = [(x,cz-dz(x)) for x in xs]+[(x,cz+dz(x)) for x in xs[::-1]]
     rim = [side(x,z,1) for x,z in pairs]
     c = side(cx,cz,1)
     pocket = [V((p.x,807,p.z)) for p in rim]
     grid('Handle',[rim,pocket],True)
-    tube('Gap',rim,3.3,8,True)
+    tube('Gap',rim,1.55,8,True)
     face('Satin',pocket,RIGHT)
     for y,r,mat in [(812,63,'Liner'),(820,48,'Machined'),(833,44,'Rubber'),(846,40,'Trim')]:
         disc(mat,(cx+6,y,cz),RIGHT,r,16,36,3)
@@ -345,7 +499,7 @@ def fuel_aperture():
     grid('Handle',[rim,[p-RIGHT*8 for p in rim]],True)
     grid('Handle',[[p-RIGHT*8 for p in row] for row in rows],outside=-RIGHT)
     block('Satin',c-RIGHT*13,(83,6,45),2)
-    pipe('Steel',[(3691,864,cz),(3702,837,cz),(3724,850,cz),(3724,881,cz)],9)
+    pipe('Steel',[(3640,864,cz),(3651,837,cz),(3673,850,cz),(3673,881,cz)],9)
 
 
 def side_panels(sg,hand):
@@ -362,12 +516,17 @@ def side_panels(sg,hand):
             for k in [-1,1]:
                 xs.extend(axle+k*(443-d) for d in [-.02,0,.25,.7,2,5,10,25,55] if x0<axle+k*(443-d)<x1)
         xs = sorted(set(xs))
-        if name=='Quarter' and sg>0:
-            fuel_aperture()
+        lo,stop=bottom_line,None
+        if not door:
+            lo,stop=cover_side(sg,name=='Quarter')
+            xs=sorted(set(xs+[stop]))
             section(label)
-            rows = [[side(x,mix(bottom_line(x),belt(x),t),sg) for x in xs] for t in seq(50)]
+        if name=='Quarter' and sg>0:
+            fuel_aperture(lo,stop)
+            section(label)
+            rows = [[side(x,mix(lo(x),belt(x),t),sg) for x in xs] for t in seq(50)]
         else:
-            rows = outer_skin(xs,sg)
+            rows = outer_skin(xs,sg,lo=lo)
         # Folded seams, inner skins and outer weatherstrip. The trailing
         # edge of the rear door follows the arch instead of cutting through it.
         if door:
@@ -412,12 +571,10 @@ def side_panels(sg,hand):
             grid('Handle',[edge,[p-V((0,sg*109,0)) for p in edge]])
         if name!='Fender':
             tube('Gap',[row[0] for row in rows],2.25,8)
-        else:
-            tube('Gap',side_path([(510,776),(570,711),(624,645)],sg,1.5),2.1)
     section('Skirt '+hand,'body',(0,sg*325,-135))
     def rocker(x,t):
         z0 = sill(x)
-        z1 = 374 + (x-1400)*.015 + 25*ease((x-1540)/101) - 25*ease((x-3000)/115)
+        z1 = 391 + (x-1400)*.032 + 32*ease((x-1540)/101) - 28*ease((x-2910)/156)
         dy = curve([(0,-55),(.09,6),(.2,25),(.55,28),(.72,17),(.8,9),(.98,9),(1,0)],t)
         return side(x,mix(z0-7,z1,t),sg,dy)
     for a,b in [(1384,2518),(2518,3216)]:
@@ -434,6 +591,7 @@ def side_panels(sg,hand):
             for a in seq({-1:31,1:43,0:74}[portion],start,stop):
                 x = ax + r*pow(abs(cos(a)),2/2.32)*(1 if cos(a)>0 else -1)
                 z = AXLE + r*pow(max(0,sin(a)),2/2.32)
+                z+=(25 if ax==FRONT else 53)*ease((r-abs(x-ax))/254)
                 arr.append(side(x,z,sg,d))
             if portion!=1:
                 x = arr[0].x
@@ -490,16 +648,16 @@ def glass_y(x,z):
     y = side_y(x,belt(x))
     # A smooth shoulder line avoids copying the fender bulges onto the glass.
     belt_radius=mix(y,810-14*ease((x-3465)/775),ease(t/.47))
-    return mix(belt_radius,631,t) + 19*sin(t*pi) - 25*t**4 - 22*t*ease((x-3420)/720)
+    return mix(belt_radius,617,t) + 14*sin(t*pi) - 18*t**4 - 19*t*ease((x-3420)/720)
 
 
 def wind(u,t):
     a = abs(u)
     bottom = bonnet(u,1)
-    z = mix(bottom.z,1623-29*a*a-19*a**6,t) + 22*sin(t*pi)+296*t**7*(1-t)
-    x = mix(bottom.x,1813+201*a**2.35,t) - 16*sin(t*pi)
-    edgez = mix(1135,1575,t) + 22*sin(t*pi)+296*t**7*(1-t)
-    edgex = mix(1400,2014,t) - 16*sin(t*pi)
+    z = mix(bottom.z,1632-21*a*a-17*a**6,t) + 19*sin(t*pi)+262*t**7*(1-t)
+    x = mix(bottom.x,1942+126*a**2.35,t) - 14*sin(t*pi)
+    edgez = mix(1104,1594,t) + 19*sin(t*pi)+262*t**7*(1-t)
+    edgex = mix(1400,2068,t) - 14*sin(t*pi)
     y = glass_y(edgex,edgez)*u
     return V((x,y,z))
 
@@ -533,9 +691,9 @@ def roof(u,t):
     p = mix(wind(u,1),rear_window(u,1),t)
     # Convex cross-bow, rounded cant rails and a slightly falling rear.
     arch=pow(max(0,sin(t*pi)),.82)
-    p.z+=(43+20*u*u-8*abs(u)**7)*arch
+    p.z+=(54+17*u*u-8*abs(u)**7)*arch
     edge=mix(wind(1,1),rear_window(1,1),t)
-    edge.z+=55*arch
+    edge.z+=63*arch
     p.y+=(glass_y(edge.x,edge.z)-edge.y)*u
     return p
 
@@ -558,7 +716,7 @@ def glazing():
     # Roof-mounted antenna. The shell flares out to a gasket at its
     # base and has a rounded spine when viewed directly from behind.
     def fin(x,w,z,h):
-        return [V((x+w*u,h*v,z)) for u,v in circle(1,40)]
+        return [V((x+107+w*1.21*u,h*v,z)) for u,v in circle(1,40)]
     antenna=[fin(*s) for s in [(3718,92,1624,35),(3718,97,1635,36),(3719,93,1641,35),
                                (3730,76,1653,29),(3741,61,1668,23),(3754,44,1688,15),
                                (3767,26,1710,10),(3774,14,1718,8),(3776,6,1721,5)]]
@@ -592,11 +750,14 @@ def glazing():
     section('Windshield','body',(-342,0,465))
     patch('Windshield',wind,seq(70,-1,1),33,(-1,0,1))
     for sg in [-1,1]:
-        patch('Gloss',lambda u,t:wind(sg*u,t)+V((-1,0,1)),seq(3,.957,1),30,(-1,0,1))
+        patch('Blackout',lambda u,t:wind(sg*u,t)+V((-1,0,1)),seq(3,.897,.948),30,(-1,0,1))
+        section('Pillars '+('L' if sg<0 else 'R'),'body',(0,sg*391,373))
+        patch('Crystal White Pearl',lambda u,t:wind(sg*u,t)+V((-1.3,0,1.6)),seq(6,.946,1),40,(-1,0,1))
+        section('Windshield')
         tube('Rubber',[wind(sg,t) for t in seq(50)],6)
         tube('Headliner',[wind(sg,t)+V((35,-sg*22,-23)) for t in seq(40)],34,10)
-    for t0,t1 in [(0,.072),(.944,1)]:
-        patch('Gloss',lambda u,t:wind(u,t)+V((-1,0,1)),seq(45,-1,1),seq(3,t0,t1),(-1,0,1))
+    for t0,t1 in [(0,.059),(.923,1)]:
+        patch('Blackout',lambda u,t:wind(u,t)+V((-1,0,1)),seq(45,-1,1),seq(3,t0,t1),(-1,0,1))
     tube('Rubber',[wind(u,1) for u in seq(60,-1,1)],4.5,8)
     # EyeSight camera frit, rearview mirror mount.
     patch('Gloss',lambda u,t:wind(u,t)+V((1,0,-1)),seq(22,-.132,.132),seq(7,.821,1),(-1,0,1))
@@ -608,7 +769,7 @@ def glazing():
     for sg in [-1,1]:
         def margin(t):
             return .767-.105*(1-ease(t/.182))-.093*ease((t-.698)/.121)
-        patch('Gloss',lambda u,t:rear_window(sg*mix(margin(t),.85,u),t)+BACK*1.9,9,seq(52,0,.871),BACK)
+        patch('Blackout',lambda u,t:rear_window(sg*mix(margin(t),.85,u),t)+BACK*1.9,9,seq(52,0,.871),BACK)
         lip=[rear_window(sg*.85,t) for t in seq(52,0,.866)]
         tube('Rubber',lip,4.5,9)
         tube('Gap',[p+BACK*3 for p in lip],2.4,7)
@@ -624,7 +785,7 @@ def glazing():
             return rear_window(u,clamp((mix(1143,1614,t)-a)/(b-a)))+inset*.58
         tube('Copper',[conductor(u) for u in seq(53,-.783,.783)],.54,5)
     for t0,t1 in [(0,.052),(.795,.873)]:
-        patch('Gloss',lambda u,t:rear_window(u,t)+BACK*1.4,seq(84,-.85,.85),seq(7,t0,t1),BACK)
+        patch('Blackout',lambda u,t:rear_window(u,t)+BACK*1.4,seq(84,-.85,.85),seq(7,t0,t1),BACK)
     tube('Rubber',[rear_window(u,0) for u in seq(96,-.85,.85)],3.3,8)
     tube('Trim',[rear_window(u,.950)-BACK*60-UP*18 for u in seq(48,-.84,.84)],26,10)
     for sg,hand in [(-1,'L'),(1,'R')]:
@@ -691,12 +852,12 @@ def mirror(sg,hand):
     mount = [(1577,1116),(1587,1058),(1671,1080),(1701,1126),(1647,1133)]
     shape = rounded(mount,16)
     slab('Satin',[side(x,z,sg,-6) for x,z in shape],RIGHT*sg*35)
-    root = V((1626,sg*859,1099))
-    a = [(x,sg*y,z) for x,y,z in [(1615,844,1094),(1622,878,1095),(1631,904,1113),(1640,927,1146)]]
+    root = V((1674,sg*850,1064))
+    a = [(x,sg*y,z) for x,y,z in [(1665,839,1059),(1672,871,1061),(1681,893,1075),(1690,908,1114)]]
     tube('Satin',spline(a,5),28,12)
-    block('Trim',(1648,sg*916,1144),(98,72,42),20,(0,0,sg*.25))
-    disc('Gloss',(1647,sg*921,1152),UP,37,9,24,3)
-    c=V((1657,sg*915,1217))
+    block('Trim',(1698,sg*904,1110),(98,72,42),20,(0,0,sg*.25))
+    disc('Gloss',(1697,sg*906,1119),UP,37,9,24,3)
+    c=V((1708,sg*903,1184))
     def local(x,y,z):
         return c+V((x+.23*y,sg*(y-.1*x),z-.069*y))
     # Molded cap, lower shell, split line, convex mirror and retaining lip.
@@ -727,20 +888,20 @@ def windows(sg,hand):
     def topline(x):
         return curve(top_keys,x)
     def shift(x):
-        return curve([(1400,0),(1655,19),(2190,59),(2518,124),(3512,39),(3810,0)],x)
+        return curve([(1400,0),(1655,34),(2190,64),(2518,132),(3512,-102),(3810,-26),(4036,0)],x)
     def sel(x,t):
         return x+shift(x)*t
     def surface(x,v,d=0):
         k=sel(x,v)
         return side_glass(k,mix(belt(k),topline(k),v),sg,d)
     def upper(x):
-        z = curve([(1486,1147),(1510,1171),(1739,1342),(1944,1483),(2066,1535),
-                   (2270,1567),(2577,1581),(2929,1583),(3469,1573),(3710,1553),(3826,1525),
-                   (3917,1450),(4007,1366),(4029,1338),(4034,1326),(4036,1316)],x)
-        return min(topline(x)-32,z)
+        z = curve([(1486,1117),(1510,1158),(1739,1342),(1944,1471),(2066,1527),
+                   (2270,1573),(2577,1596),(2929,1605),(3469,1590),(3710,1573),(3826,1545),
+                   (3917,1474),(4007,1403),(4029,1379),(4034,1365),(4036,1352)],x)
+        return min(topline(x)-27,z)
     def lower(x):
         return belt(x)+9+curve([(1486,2),(1550,0),(3370,0),(3510,2),(3710,18),
-                                (3954,47),(4012,57),(4033,68),(4036,79)],x)
+                                (3954,73),(4012,86),(4033,99),(4036,104)],x)
     def zfrac(x,fn):
         t=.5
         for _ in range(3):
@@ -792,7 +953,7 @@ def windows(sg,hand):
             if x==4036:
                 continue
             end=x+({2518:53,3512:34}.get(x,10)*w)
-            patch('Gloss',lambda a,v:sash(a,v,6),seq(5,x,end),21,RIGHT*sg)
+            patch('Blackout',lambda a,v:sash(a,v,6),seq(5,x,end),21,RIGHT*sg)
             patch('Satin',lambda a,v:sash(a,v,-29),seq(3,x,end),14,-RIGHT*sg)
             tube('Rubber',[sash(end,t,2) for t in seq(21)],5.4)
             start=[sash(x,t,9) for t in seq(21)]
@@ -843,9 +1004,9 @@ def cabin():
     from interior import interior
     interior()
     section('Front wipers','filters',(-115,0,330),'wipers')
-    for u,v,t in [(-.92,-.055,.102),(-.05,.866,.087)]:
+    for u,v,t in [(-.92,-.055,.009),(-.05,.866,.011)]:
         def blade(a):
-            return wind(mix(u,v,a),t-.022*sin(a*pi)+.021*a)+V((-8,0,7))
+            return wind(mix(u,v,a),t-.012*sin(a*pi)+.011*a)+V((-5,0,3))
         tube('Rubber',[blade(a) for a in seq(24)],8.3)
         tube('Satin',[blade(a)+UP*7 for a in seq(24)],4.8)
         pipe('Satin',[wind(v-.064,.01),wind(v-.18,.051)-BACK*10,blade(.5)+UP*9],6.4)

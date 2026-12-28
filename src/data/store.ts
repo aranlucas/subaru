@@ -243,6 +243,7 @@ export async function restoreBackup(file: Blob): Promise<Book> {
     (settings.dashboard !== undefined && !isDashboard(settings.dashboard)) ||
     (settings.seedRevision !== undefined && !validMiles(settings.seedRevision)) ||
     (settings.rails !== undefined && typeof settings.rails !== 'boolean') ||
+    (settings.wheelDesign !== undefined && !['Covers','Alloy'].includes(settings.wheelDesign)) ||
     !Object.hasOwn(finishes, settings.paint) ||
     typeof settings.lamps !== 'boolean' ||
     !Number.isFinite(settings.tint) ||

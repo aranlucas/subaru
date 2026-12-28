@@ -6,8 +6,8 @@ export type RemoteState = PublicBook & { version: number; owner: boolean }
 // Values in every outgoing mutation are enumerated explicitly. A document's
 // bytes, file name, local attachment id and source URL never enter the API.
 export function publicBook(book: Book): PublicBook {
-  const { mileage, startDate, use, paint, rails, lamps, tint, wheels, dashboard } = book.settings
-  const settings: Settings = { mileage, startDate, use, paint, rails, lamps, tint, wheels }
+  const { mileage, startDate, use, paint, rails, wheelDesign, lamps, tint, wheels, dashboard } = book.settings
+  const settings: Settings = { mileage, startDate, use, paint, rails, wheelDesign, lamps, tint, wheels }
   if (dashboard) {
     const {
       asOf,

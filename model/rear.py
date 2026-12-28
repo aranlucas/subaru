@@ -91,14 +91,7 @@ def build_rear(skin, strip, badge):
         optical_rows(lambda t:877,lambda t:969,927,994,18.7,14,True)
         rail('Chrome',[(871,1005),(1112,1005)],18,3.0)
         rail('Gloss',[(861,917),(871,1020),(866,1165)],18,2.55)
-        section('Quarter '+hand)
-        # One cut line, continuous over the rear-to-side tangent. For s
-        # beyond 1100 the wrap coordinate follows the quarter panel.
-        joint=spline([(1015,932),(1052,886),(1097,842),(1128,822),(1173,812),
-                      (1306,798),(1407,783),(1459,757)],7)
-        seam=[fascia(sign*w,z,1.05,True) for w,z in joint]
-        tube('Gap',seam,1.45,8)
-        section('Rear bumper','body',(536,0,48))
+        section('Rear reflectors','body',(1100,0,0),'rearBumper')
         edge=[(686,451),(718,458),(948,445),(962,425),(942,354),(752,361)]
         face_on('Gap',edge,26,15,'Trim')
         optic=[(711,441),(934,433),(923,362),(762,367)]
@@ -115,11 +108,11 @@ def build_rear(skin, strip, badge):
     # Keep a real opening around the exhaust. Each row terminates on
     # the same rim and the lower face folds inward under the vehicle.
     def panel(w,t):
-        cap=curve([(0,579),(574,577),(641,571),(674,557),(744,489),(796,479),(1010,463),(1212,450)],abs(w))
+        cap=curve([(0,579),(574,577),(641,571),(674,557),(744,489),(796,479),(1010,473),(1212,482),(1270,476)],abs(w))
         z=mix(bumper_base(w,True)-10,cap,t)
         depth=11-6*ease((.115-t)/.115)+6*ease((.94-t)/.15)
         return fascia(w,z,depth,True)
-    wlist=seq(333,-1212,1212)
+    wlist=seq(355,-1255,1255)
     valance=[[panel(w,t) for w in wlist] for t in seq(26)]
     grid('Trim',valance,outside=BACK)
     grid('Trim',[valance[-1],[p-BACK*21-UP*2 for p in valance[-1]]])
@@ -128,9 +121,9 @@ def build_rear(skin, strip, badge):
     lip=[panel(w,0) for w in seq(50,446,626)]
     tube('Satin',lip,4,9)
     grid('Steel',[[p-BACK*52+UP*1 for p in lip],[p-BACK*169-UP*39 for p in lip]])
-    path=spline([(-703,322),(-635,438),(-601,457),(-521,458),(-496,448),
+    path=spline([(-703,337),(-635,438),(-601,457),(-521,458),(-496,448),
                  (-469,412),(-439,406),(439,406),(469,412),(496,448),
-                 (521,458),(601,457),(635,438),(703,322)],6)
+                 (521,458),(601,457),(635,438),(703,337)],6)
     # A relieved centre band has a rounded ridge, rather than a dark wire.
     band=[]
     for h,d in [(12,16),(8,20),(3,25),(-7,27),(-13,24),(-17,16)]:
@@ -154,8 +147,8 @@ def build_rear(skin, strip, badge):
     strip_rear('Gap',[(-495,1020),(-330,1019),(0,1017),(330,1019),(495,1020)],9.5,1.65)
     badge((4598,0,1061),V((1,0,.226)),143,68)
     # Blank mounting frame, slotted fastener holes and plate lamps.
-    block('Trim',(4532,0,891),(13,332,168),7)
-    block('Satin',(4539,0,891),(3,304,148),1.3)
+    block('Blackout',(4532,0,891),(13,332,168),7)
+    block('Liner',(4539,0,891),(3,304,148),1.3)
     for sg in (-1,1):
         for z in [830,955]:
             disc('Gap',(4543,sg*95,z),BACK,6.3,5,14,1)

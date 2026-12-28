@@ -1,4 +1,5 @@
 import { Box3, Matrix4, Object3D, Vector3 } from 'three'
+import type {Reference} from './reference'
 import { parts, type PartId, type System } from '../data/catalog'
 
 export const movingParts = {
@@ -10,7 +11,7 @@ export const movingParts = {
 }
 export type Motion = keyof typeof movingParts
 export const motionIds=Object.keys(movingParts) as Motion[]
-export type Pose = {part:PartId|null, exploded:boolean, open: Motion[],pins:boolean, amount:number}
+export type Pose = {photo?:Reference,part:PartId|null, exploded:boolean, open: Motion[],pins:boolean, amount:number}
 export const initialPose:Pose={part:null,exploded:false,open:[],pins:true,amount:1}
 export const mainPins:PartId[]=['oil','headlights','frontPads','cvt','tires','tailLights']
 export function toggleMotion(open:Motion[],id:Motion):Motion[]{
@@ -90,11 +91,25 @@ export function detailLayout(part:PartId,group:Assembly,corner:Corner='FL'): Vec
   const dir=new Vector3(...explode)
   const hand=corner[1]
   const reflected=hand==='R'&&['wheels','brakes','suspension','electrical'].includes(chosen)
-  const at=(x:number,y:number,z:number)=>new Vector3(x,y,z*(reflected?-1:1))
+  const at=(x:number,y:number,z=0)=>new Vector3(x,y,z*(reflected?-1:1))
+  if(chosen==='body'){
+    if(id!==part)return null
+    const front=part==='frontBumper'
+    const d=front?-1:1
+    if(name.endsWith('reinforcement'))return at(-d*.59,0)
+    if(name.endsWith('absorber'))return at(-d*.29,0)
+    if(name==='Grille')return at(-.556,.168)
+    if(name==='Front plate bracket')return at(-.697,0)
+    if(name==='Lower grille')return at(-.445,-.031)
+    if(name.startsWith('Front insert'))return at(-.563,-.164,name.endsWith('L')?.267:-.267)
+    if(name==='Rear reflectors')return at(.396,0)
+    return at(d*.165,0)
+  }
   if(chosen==='wheels'){
     if(!name.endsWith(' '+corner))return null
     if(name.startsWith('Tire'))return at(0,0,.48)
-    if(name.startsWith('Rim'))return at(0,0,-.12)
+    if(name.startsWith('Rim')||name.startsWith('Steel wheel'))return at(0,0,-.16)
+    if(name.startsWith('Wheel cover'))return at(0,0,.244)
     if(name.startsWith('Hub'))return at(0,0,-.526)
     if(name.startsWith('Lug'))return at(0,0,.066)
     return null
@@ -131,7 +146,7 @@ export function detailLayout(part:PartId,group:Assembly,corner:Corner='FL'): Vec
     if(system==='engine'||id==='alternator')return dir.multiplyScalar(.63)
   }
   if(chosen==='cooling'){
-    if(system!=='cooling'||['Grille','Front bumper'].includes(name))return null
+    if(system!=='cooling')return null
     return dir.multiplyScalar(.59)
   }
   if(chosen==='drivetrain'&&system===chosen){
@@ -170,6 +185,7 @@ export function framing(part:PartId|null){
     case 'suspension':return new Vector3(-1,.24,.52).normalize()
     case 'drivetrain':return new Vector3(-.55,.66,1).normalize()
     case 'engine':return new Vector3(-1,.725,.52).normalize()
+    case 'body':return new Vector3(part==='frontBumper'?-.773:.773,.51,.985).normalize()
     case 'cooling':return new Vector3(-1,.48,.65).normalize()
     case 'electrical':return part==='headlights'?new Vector3(-.46,.315,.996).normalize():new Vector3(part==='tailLights'?1:-1,.427,.69).normalize()
     default:return new Vector3(-.72,.8,.75).normalize()

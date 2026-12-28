@@ -39,6 +39,8 @@ export const questions = [
   'When is my next tire rotation?',
 ]
 const synonyms: [PartId, RegExp][] = [
+  ['rearBumper', /(rear|back).{0,9}(bumper|fascia)|reflectors?/],
+  ['frontBumper', /front.{0,9}(bumper|fascia)|grille?/],
   ['brakeFluid', /brake fluid/],
   ['rearPads', /(rear|back).{0,17}(brake|pad)|pads?.{0,12}(rear|back)/],
   ['frontPads', /front.{0,12}(pad|brake)|pads?.{0,9}front/],
@@ -48,7 +50,7 @@ const synonyms: [PartId, RegExp][] = [
   ['calipers', /caliper/],
   ['brakeCheck', /brak|pads?\b|rotors?/],
   ['bearing', /hub|bearings?/],
-  ['wheels', /align|rim|alloy/],
+  ['wheels', /align|\brims?\b|alloy/],
   ['tires', /michelin|crossclimate|t[yıi]re|rotation|rotat(ed|e|ing)|tread/],
   ['cabinFilter', /cabin|pollen|hvac/],
   ['airFilter', /air (cleaner|filter)|intake filter/],

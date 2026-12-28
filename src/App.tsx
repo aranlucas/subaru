@@ -12,6 +12,7 @@ import {
   LockKeyhole,
 } from 'lucide-react'
 import Vehicle from './components/Vehicle'
+import {referenceById,references} from './vehicle/reference'
 import { SaveProblem, failure, type Actions, type ModalState, type Page } from './components/common'
 import { initialBook, readBook, saveBook, authenticate, type LogState } from './data/store'
 import { partIds, type PartId } from './data/catalog'
@@ -30,13 +31,14 @@ const links = [
 ] as const
 
 function route() {
-  const [tab, selected] = location.hash.slice(1).split('/')
+  const [tab, selected,view] = location.hash.slice(1).split('/')
   const page = links.find(([id]) => tab === id)?.[0] ?? 'vehicle'
   const part = partIds.find((id) => id === selected) ?? null
-  return { page, part }
+  const photo = page==='vehicle'&&selected==='compare'?(referenceById(view)??references[0]):undefined
+  return { page, part, photo }
 }
 export default function App() {
-  const [{ page, part }, setRoute] = useState(route)
+  const [{ page, part, photo }, setRoute] = useState(route)
   const [modal, setModal] = useState<ModalState | null>(null)
   const [data, setData] = useState<LogState>(() => ({
     book: initialBook(),
@@ -178,7 +180,7 @@ export default function App() {
         </div>
       </header>
       {viewed && (
-        <Vehicle {...services} active={page === 'vehicle'} part={page === 'vehicle' ? part : null} />
+        <Vehicle {...services} photo={photo} active={page === 'vehicle'} part={page === 'vehicle' ? part : null} />
       )}
       {page === 'dashboard' && <Dashboard {...services} />}
       {page === 'log' && <ServiceLog key={part} {...services} part={part} />}

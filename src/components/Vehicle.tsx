@@ -1,15 +1,19 @@
 import {useEffect,useLayoutEffect,useRef,useState,type Dispatch,type SetStateAction} from 'react'
 import {
   ArrowLeft,BookOpen,CarFront,Check,ChevronDown,ChevronRight,DoorOpen,
-  Eye,EyeOff,Focus,Gauge,History,Layers3,Lightbulb,LoaderCircle,Maximize2,Minimize2,Minus,Mouse,Pencil,Plus,RefreshCw,RotateCcw,SearchX,X,
+  Images,Eye,EyeOff,Focus,Gauge,History,Layers3,Lightbulb,LoaderCircle,Maximize2,Minimize2,Minus,Mouse,Pencil,Plus,RefreshCw,RotateCcw,SearchX,X,
 } from 'lucide-react'
 import { partInfo,partsOf,systems,systemIds,findParts,parts,partIds,type PartId } from '../data/catalog'
 import { forecast,currentMileage,shortDate,mileage,ruleText,workFor,workLabel,type Entry } from '../data/maintenance'
 import { initialPose,motionIds,movingParts,toggleMotion,type Motion,type Pose } from '../vehicle/mechanics'
+import { fasciaPieces } from '../vehicle/callouts'
+import { PhotoMatch } from './PhotoMatch'
+import type { Reference } from '../vehicle/reference'
+import { factoryFinish } from '../data/finish'
 import type { Viewer } from '../vehicle/scene'
 import { SearchBox,type Context } from './common'
 
-type Props=Context & {part:PartId|null, active:boolean}
+type Props=Context & {photo?:Reference,part:PartId|null, active:boolean}
 type Change=Dispatch<SetStateAction<Pose>>
 
 const pinNames:Partial<Record<PartId,string>>={
@@ -61,7 +65,7 @@ function PanelControls({pose,update,focus,reset,lights,toggleLights}:{pose:Pose,
   </div>
 }
 
-function Explorer({part,book,actions}:Props){
+function Explorer({part,book,actions,piece,inspect}:Props & {piece?:string,inspect:(name?:string)=>void}){
   const [query,setQuery]=useState('')
   const rail=useRef<HTMLElement>(null)
   const selected=part&&partInfo(part)
@@ -89,6 +93,9 @@ function Explorer({part,book,actions}:Props){
       </div>
       <section className="part-data" key={part}>
         <h3>{selected.name}</h3>
+        {fasciaPieces[part]&&<div className="piece-list" aria-label="Bumper components">
+          {fasciaPieces[part].map(([id,label])=><button key={id} aria-pressed={piece===id} onClick={()=>inspect(piece===id?undefined:id)}>{label}</button>)}
+        </div>}
         <div className="key-value"><span>{inspection?'Last brake service':'Last changed'}</span>{on?<button onClick={()=>entry(on)}>{shortDate(on.date)} <Pencil/></button>:<button onClick={()=>actions.dialog({name:'entry',part,action:inspection?'Inspected':'Replaced'})}>Add date <Plus/></button>}</div>
         {on&&<p className="small right">{[inspection?workLabel(on,part):'',on.mileage!==null?mileage(on.mileage):'Mileage unknown',on.shop].filter(Boolean).join(' · ')}</p>}
         {last&&last!==on&&<div className="key-value"><span>Last {workFor(last,part)?.action.toLowerCase()}</span><button onClick={()=>entry(last)}>{shortDate(last.date)} <Pencil/></button></div>}
@@ -118,9 +125,11 @@ function Explorer({part,book,actions}:Props){
 }
 
 export default function Vehicle(props:Props){
-  const {book,actions,part,active}=props
+  const {book,actions,part,active,photo}=props
   const canvas=useRef<HTMLCanvasElement>(null)
   const scene=useRef<Viewer|null>(null)
+  const callouts=useRef<HTMLDivElement>(null)
+  const [piece,setPiece]=useState<string>()
   const [pose,setPose]=useState<Pose>(()=>({...initialPose,part,exploded:!!part}))
   const [full,setFull]=useState(false)
   const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading')
@@ -138,13 +147,13 @@ export default function Vehicle(props:Props){
     setPose(p=>({...p,part:null,exploded:false,open:toggleMotion(p.open,id)}))
   }
   useLayoutEffect(()=>{
-    ui.current={actions,pose,settings:book.settings}
+    ui.current={actions,pose:photo?{...initialPose,pins:false,photo}:pose,settings:photo?{...book.settings,...factoryFinish}:book.settings}
     if(part!==pose.part){
       if(!pose.part&&part)returnPose.current=pose
       setPose(p=>part?{...p,part,exploded:true,amount:1,open:[]}:
         {...returnPose.current,pins:p.pins})
     }
-  },[pose,part,book.settings,actions])
+  },[pose,part,book.settings,actions,photo])
   useEffect(()=>{
     let stopped=false
     async function load(){
@@ -152,6 +161,8 @@ export default function Vehicle(props:Props){
         const {createViewer}=await import('../vehicle/scene')
         if(stopped||!canvas.current)return
         scene.current=createViewer(canvas.current,ui.current.pose,ui.current.settings,{
+          callouts:callouts.current!,
+          inspect:setPiece,
           ready:()=>setStatus('ready'),
           failed:()=>setStatus('error'),
           select:id=>{setFull(false);ui.current.actions.goto('vehicle',id)},
@@ -169,34 +180,39 @@ export default function Vehicle(props:Props){
     return ()=>{stopped=true;scene.current?.dispose();scene.current=null}
   },[attempt])
   useEffect(()=>{
-    scene.current?.configure(pose,light===undefined?book.settings:{...book.settings,lamps:light})
+    scene.current?.configure(ui.current.pose,photo||light===undefined?ui.current.settings:{...book.settings,lamps:light})
     if(openFocus.current){scene.current?.focus(openFocus.current);openFocus.current=undefined}
-  },[pose,book.settings,light,status])
+  },[pose,book.settings,light,status,photo])
   useEffect(()=>{setLight(undefined)},[book.settings.lamps])
   useEffect(()=>{
     if(!active){setFull(false);return}
     const escape=(e:KeyboardEvent)=>{
       if(e.key!=='Escape'||document.querySelector('dialog[open]'))return
-      if(full)setFull(false)
+      if(photo)ui.current.actions.goto('vehicle')
+      else if(piece)scene.current?.piece()
+      else if(full)setFull(false)
       else if(part)ui.current.actions.goto('vehicle')
       else{setPose(p=>({...initialPose,pins:p.pins}));reset()}
     }
     window.addEventListener('keydown',escape)
     return ()=>window.removeEventListener('keydown',escape)
-  },[active,full,part])
+  },[active,full,part,piece,photo])
   const mode=(exploded:boolean)=>{
     setPose(p=>({...p,exploded,amount:1,open:[]}))
     if(exploded===pose.exploded)reset()
   }
   const hint=pose.open.length===1?movingParts[pose.open[0]]+' open':pose.open.length+' panels open'
-  return <main className={'vehicle'+(full?' expanded':'')} hidden={!active}>
+  return <main className={'vehicle'+(full?' expanded':'')+(photo?' comparing':'')} hidden={!active}>
     <section className={'stage'+(part?' isolated':'')+(pose.exploded?' spread':'')} aria-label="Interactive vehicle model">
       <div className="landscape"/>
       <div className="workbench"/>
       {status!=='ready'&&<img className="poster" alt="" src="/model/forester.webp"/>}
+      <PhotoMatch photo={photo} close={()=>actions.goto('vehicle')}>
       <canvas ref={canvas} key={attempt} className={status==='ready'?'live':''} tabIndex={0}
+        aria-disabled={!!photo}
         aria-label="3D Forester. Drag or use arrow keys to rotate, scroll or press plus and minus to zoom. Select a panel to open it."
         onKeyDown={e=>{
+          if(photo)return
           if(e.key==='+'||e.key==='=')scene.current?.zoom(.83)
           else if(e.key==='-')scene.current?.zoom(1.2)
           else if(e.key==='Home')reset()
@@ -204,9 +220,11 @@ export default function Vehicle(props:Props){
           else return
           e.preventDefault()
         }}/>
+      </PhotoMatch>
+      <div className="callouts" ref={callouts} hidden/>
       <div className="stage-heading" key={part??'car'}>
-        {focus?<><button className="back" onClick={()=>actions.goto('vehicle')}><ArrowLeft/>2020 Subaru Forester</button>
-        <h1>{focus.name}</h1></>:<>
+        {focus?<><button className="back" onClick={()=>piece?scene.current?.piece():actions.goto('vehicle')}><ArrowLeft/>{piece?focus.name:'2020 Subaru Forester'}</button>
+        <h1>{piece?(fasciaPieces[part!]?.find(([name])=>name===piece)?.[1]??piece.replace(/ (?:[FR])?[LR]$/,'')):focus.name}</h1></>:<>
           <h1>2020 Subaru Forester</h1>
           <div className="spec"><span>2.5L BOXER</span><i/><span>AWD</span><b/>
             <button title={book.settings.mileage===null?'Last recorded odometer · Edit mileage':'Update mileage'} onClick={()=>actions.dialog({name:'settings'})}>
@@ -217,12 +235,16 @@ export default function Vehicle(props:Props){
       {!part&&!pose.exploded&&status==='ready'&&<PanelControls pose={pose} update={setPose}
         focus={id=>{if(pose.open.includes(id))scene.current?.focus(id);else openFocus.current=id}}
         reset={reset} lights={light??book.settings.lamps} toggleLights={()=>setLight(!(light??book.settings.lamps))}/>}
+      {pose.exploded&&!piece&&<div className="panel-controls">
+        <button className="glass panel-trigger" aria-label="Show part labels" aria-pressed={pose.pins}
+          onClick={()=>setPose(p=>({...p,pins:!p.pins}))}>{pose.pins?<Eye/>:<EyeOff/>}<span>Labels</span></button>
+      </div>}
       {partIds.map(id=><button className={'pin'+(part===id?' selected':'')} key={id} hidden ref={el=>{if(el)pins.current.set(id,el);else pins.current.delete(id)}}
         aria-label={'Explore '+(part?parts[id].name:(pinNames[id]??parts[id].name))} data-name={part?parts[id].name:(pinNames[id]??parts[id].name)} onClick={()=>{if(part===id){scene.current?.inspect(id);return}setFull(false);actions.goto('vehicle',id)}}><Plus/></button>)}
       {status==='loading'&&<span className="loading-model" role="status"><LoaderCircle/>Preparing 3D</span>}
       {status==='error'&&<button className="loading-model" onClick={()=>{setStatus('loading');setAttempt(a=>a+1)}}><RefreshCw/>Retry 3D · WebGL required</button>}
       <div className="stage-footer">
-        {pose.exploded?<label className="separation">
+        {piece?<button className="return-pieces glass" onClick={()=>scene.current?.piece()}><ArrowLeft/>All parts</button>:pose.exploded?<label className="separation">
           <span>Separation</span>
           <input type="range" aria-label="Part separation" min="0" max="140" step="1" value={Math.round(100*pose.amount)}
             aria-valuetext={Math.round(100*pose.amount)+' percent'} onChange={e=>{
@@ -235,6 +257,7 @@ export default function Vehicle(props:Props){
           <button aria-pressed={pose.exploded} onClick={()=>mode(true)}><Layers3/>Exploded</button>
         </div>
         <div className="cam-controls">
+          {!pose.part&&!pose.exploded&&<button className="glass photo-launch" title="Compare to Cars.com" aria-label="Compare with reference photo" onClick={()=>{location.hash='vehicle/compare/front-angle'}}><Images/></button>}
           <button className="glass" aria-label="Zoom out" onClick={()=>scene.current?.zoom(1.22)}><Minus/></button>
           <button className="glass" aria-label="Zoom in" onClick={()=>scene.current?.zoom(.82)}><Plus/></button>
           <button className="glass" aria-label={full?'Exit expanded view':'Expand viewer'} onClick={()=>setFull(s=>!s)}>{full?<Minimize2/>:<Maximize2/>}</button>
@@ -242,7 +265,7 @@ export default function Vehicle(props:Props){
       </div>
       {(part||pose.exploded||pose.open.length>0)&&<button className="reset glass" aria-label="Reset camera" title="Reset camera" onClick={reset}><RotateCcw/></button>}
     </section>
-    <Explorer {...props}/>
+    <Explorer {...props} piece={piece} inspect={name=>scene.current?.piece(name)}/>
   </main>
 }
 

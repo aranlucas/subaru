@@ -10,12 +10,13 @@ from lamps import grille, headlamps, chin, tail
 from rolling import wheels
 from powertrain import bay, block_and_heads, accessories, air_intake, electrical, cooling, driveline
 from bake import bake
+from impact import reinforcements
 
 out = ROOT / 'build'
 out.mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.unit_settings.system = 'METRIC'
-steps = [body, cabin, grille, headlamps, chin, tail, wheels, bay, block_and_heads, accessories, air_intake, electrical, cooling, driveline]
+steps = [body, cabin, grille, headlamps, chin, tail, reinforcements, wheels, bay, block_and_heads, accessories, air_intake, electrical, cooling, driveline]
 for step in steps:
     print('Building',step.__name__,flush=True)
     step()

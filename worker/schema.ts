@@ -24,6 +24,7 @@ const settings = z.strictObject({
   startDate: z.union([past, z.literal('')]),
   use: z.array(z.enum(Object.keys(conditions) as Condition[])).max(10),
   rails: z.boolean().optional(),
+  wheelDesign: z.enum(['Covers','Alloy']).optional(),
   paint: z.enum(Object.keys(finishes) as Paint[]),
   tint: z.number().min(0).max(100),
   lamps: z.boolean(),

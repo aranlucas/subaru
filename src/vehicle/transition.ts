@@ -40,11 +40,17 @@ export function visibility(kind:Cut,t:number){
 
 // Outer covers and fasteners move first. Keep parts on their real axes
 // throughout the shot. The schedule runs in reverse during reassembly.
-export function lane(g:Assembly){
-  const {component:name,system}=g.data
-  if(/^(Lug nuts|Headlight cover|Roof rail|Belt guard|Park brake|Fuse box lid)/.test(name))return 0
+export function lane(g:Assembly,whole=false){
+  const {component:name,system,part}=g.data
+  if(whole&&part==='headlights')return .27
+  if(part==='frontBumper'||part==='rearBumper'){
+    if(name.endsWith('reinforcement'))return 1
+    if(name.endsWith('absorber'))return .71
+    return whole||!name.endsWith('bumper')?0:.34
+  }
+  if(/^(Wheel cover|Lug nuts|Headlight cover|Roof rail|Belt guard|Park brake|Fuse box lid)/.test(name))return 0
   if(/^(Bonnet|Tire|Grille|Light guide|Front bumper|Rear bumper|Air box lid|Caliper|Brake hose)/.test(name))return .16
-  if(/^(Rim|Projector|Outer pad|Air filter|Oil filter|Liftgate|Alternator|Coil)/.test(name))return .34
+  if(/^(Steel wheel|Rim|Projector|Outer pad|Air filter|Oil filter|Liftgate|Alternator|Coil)/.test(name))return .34
   if(/^(Inner pad|Reflector|Disc|Intake|Spark plug)/.test(name))return .55
   if(/^(Hub|LED|Crankcase|Transmission|Air box lower)/.test(name))return 1
   if(system==='body')return .33

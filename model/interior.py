@@ -256,16 +256,22 @@ def dash():
         block('Rubber',(1591,y,573),(27,117 if j<0 else 55,85 if j<0 else 134),12,(0,.28,0))
         for i in range(-3,4):
             block('Satin',(1607+i*3,y,573+i*10),(5,79 if j<0 else 39,4))
-    # EyeSight pair and prismatic rear-view mirror on its windshield stalk.
+    # Each EyeSight lens sits behind its own clear band below the headliner.
+    # The tips follow the raked glass, with clearance above the mirror.
     for s in [-1,1]:
-        block('Satin',(1919,s*149,1558),(251,133,105),34,(0,-.148,0))
-        disc('Trim',(1792,s*149,1545),BACK,38,48,24,5)
-        disc('Dark Glass',(1768,s*149,1545),BACK,28,7,21,3)
-    block('Headliner',(1940,0,1571),(267,253,81),27)
-    block('Pearl',(2031,0,1534),(48,146,8),4)
-    pipe('Trim',[(1781,0,1557),(1834,0,1476),(1906,0,1475)],13,10)
-    block('Gloss',(1911,0,1476),(47,255,85),21,(0,.12,.141))
-    block('Steel',(1933,2,1476),(9,237,68),4,(0,.12,.141))
+        block('Trim',(2030,s*158,1562),(184,123,82),29,(0,-.12,0))
+        block('Satin',(1956,s*158,1553),(68,106,76),19,(0,-.24,0))
+        block('Gloss',(1921,s*158,1551),(17,73,48),8,(0,-.22,0))
+        disc('Trim',(1915,s*158,1552),BACK,19.6,14,28,3)
+        disc('Optic',(1908,s*158,1552),BACK,15.8,5,26,1)
+        ring('Steel',(1905,s*158,1552),BACK,16,1.25,24,6)
+        disc('Dark Glass',(1904,s*158,1552),BACK,11,4,23,1)
+    block('Headliner',(2067,0,1571),(181,246,65),23)
+    block('Pearl',(2087,0,1534),(48,146,8),4)
+    block('Satin',(1824,0,1519),(39,62,47),12,(0,-.51,0))
+    pipe('Trim',[(1829,0,1518),(1904,0,1476),(1966,0,1472)],11,10)
+    block('Gloss',(1979,0,1473),(42,270,82),20,(0,.112,.063))
+    block('Steel',(2001,1,1473),(7,245,67),3,(0,.112,.063))
 
 
 def steering():

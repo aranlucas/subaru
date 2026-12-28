@@ -16,6 +16,7 @@ export const systems = {
   drivetrain: 'Drivetrain',
   cooling: 'Cooling',
   filters: 'Filters & wipers',
+  body: 'Bumpers & trim',
 }
 export type System = keyof typeof systems
 export const systemIds=Object.keys(systems) as System[]
@@ -86,8 +87,8 @@ export const parts = {
     note:'Michelin CrossClimate2 · 17-inch wheels. The factory reference size is 225/60R17. Verify the sidewall. These directional tires rotate front to rear on the same side. Check the sidewall arrows and the driver-door pressure label.',
     shop:'Ask for tread-depth readings at all four corners and a description of uneven wear. Keep rotation dates separate from tire purchases.',
     also:'Michelin CrossClimate2 225/60R17 tire rotation tread'},
-  wheels: {system:'wheels',name:'Alloy wheels',page:472,
-    note:'The Base Plus reference wheel is a 17 × 7-inch silver alloy with six Y-spokes and five lug nuts.',
+  wheels: {system:'wheels',name:'Wheels & covers',page:472,
+    note:'The 17-inch wheels have five lug nuts. The exterior reference shows steel wheels with silver covers. The optional alloy wheels have six split spokes.',
     shop:'Ask which wheel is bent, cracked or out of balance and how the shop verified it.',also:'rim wheel alignment balance lug nuts'},
   bearing: {system:'wheels',name:'Wheel bearings',page:449,rule:inspect(60),
     note:'The hub and bearing connect the wheel to the suspension upright.',
@@ -193,6 +194,12 @@ export const parts = {
   rearWiper: {system:'filters',name:'Rear wiper blade',page:477,
     note:'The liftgate carries its own wiper arm and blade.',
     shop:'Confirm which blade is worn before authorizing a set.'},
+  frontBumper: {system:'body',name:'Front bumper',page:429,
+    note:'The painted cover surrounds the upper grille, lower air inlet and both corner inserts. Behind it are the absorber, reinforcement and mounting points. The manual shows the front towing hook cover.',
+    shop:'Ask which pieces need work. A quote can separate paint, clips, inserts and the reinforcement.',also:'fascia grille grill impact beam absorber trim front plate bracket cover'},
+  rearBumper: {system:'body',name:'Rear bumper',page:430,
+    note:'The cover wraps around both rear quarters below the tail lamps. The step pad, reflectors and lower valance travel with it. See the manual for the rear towing hook access point.',
+    shop:'Ask for a photo of the damage behind the cover if the quote includes an absorber or reinforcement.',also:'rear fascia step pad valance reflectors reinforcement rear bumper cover trunk sill'},
   washer: {system:'filters',name:'Washer fluid',page:473,
     note:'The washer reservoir feeds the front and rear glass.',
     shop:'Check whether a refill was already included in the visit.'},

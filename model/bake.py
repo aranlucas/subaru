@@ -32,7 +32,9 @@ def bake(out):
         exclude = ("Side tint", "Windshield", "Rear tint", "Cover lens", "DRL", "Lamp")
         solid = np.array([m.name not in exclude for m in data.materials])
         # Keep inspection lighting under the hood and inside the cabin.
-        if obj.name not in ('Bonnet','Roof panel','Air box lid','Cargo cover','Liftgate'):
+        if not obj.name.startswith(('Rim ','Steel wheel ','Wheel cover ')) and obj.name not in ('Bonnet','Roof panel','Air box lid','Cargo cover','Liftgate',
+                            'Front insert L','Front insert R','Front plate bracket',
+                            'Lower grille','Grille','Rear reflectors'):
             triangles.append(faces[solid[material]] + total)
         total += count
         objects.append(obj)

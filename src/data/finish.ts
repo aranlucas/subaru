@@ -11,6 +11,7 @@ export type Paint = keyof typeof finishes
 export type Finish = {
   paint: Paint
   rails?: boolean
+  wheelDesign?: 'Covers' | 'Alloy'
   lamps: boolean
   tint: number
   wheels: 'Silver' | 'Graphite' | 'Black'
@@ -19,6 +20,7 @@ export type Finish = {
 export const factoryFinish: Finish = {
   paint: 'Crystal White Pearl',
   rails: false,
+  wheelDesign: 'Covers',
   lamps: false,
   tint: 49,
   wheels: 'Silver',

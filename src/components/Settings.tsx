@@ -131,6 +131,13 @@ export function SettingsDialog({ book, actions, section = 'vehicle' }: Context &
                 ))}
               </div>
               <label>
+                Wheel design
+                <select value={values.wheelDesign??'Covers'} onChange={e => patch({wheelDesign:e.target.value as Settings['wheelDesign']})}>
+                  <option value="Covers">17″ steel with wheel covers</option>
+                  <option value="Alloy">17″ split-spoke alloy</option>
+                </select>
+              </label>
+              <label>
                 Wheel finish
                 <select
                   value={values.wheels}

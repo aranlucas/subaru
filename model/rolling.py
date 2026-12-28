@@ -322,6 +322,7 @@ def suspension(c,n,side,sg):
 
 
 def wheels():
+    from wheelcover import steel,wheel_cover
     for sg,hand in [(-1,'L'),(1,'R')]:
         for x,where,y in [(FRONT,'F',782.32),(REAR,'R',784.86)]:
             side = where+hand
@@ -331,6 +332,10 @@ def wheels():
             tire(c,n)
             section('Rim '+side,'wheels',(0,sg*988,0),'wheels')
             wheel(c,n)
+            section('Steel wheel '+side,'wheels',(0,sg*988,0),'wheels')
+            steel(c,n)
+            section('Wheel cover '+side,'wheels',(0,sg*1189,0),'wheels')
+            wheel_cover(c,n)
             section('Lug nuts '+side,'wheels',(0,sg*1190,0),'wheels')
             nuts(c,n)
             brake(c,n,side,sg)

@@ -10,8 +10,9 @@ export function overviewOffset(g:Assembly):Vector3 {
   const axle=n.endsWith('FL')||n.endsWith('FR')?-1:1
   const local=(x:number,y:number,z=0)=>new Vector3(x,y,z*side)
   if(n.startsWith('Tire '))return local(0,0,1.72)
-  if(n.startsWith('Rim '))return local(0,0,1.18)
-  if(n.startsWith('Lug nuts'))return local(0,0,1.45)
+  if(n.startsWith('Rim ')||n.startsWith('Steel wheel '))return local(0,0,1.18)
+  if(n.startsWith('Wheel cover '))return local(0,0,1.48)
+  if(n.startsWith('Lug nuts'))return local(0,0,1.32)
   if(n.startsWith('Hub '))return local(0,0,.32)
   if(n.startsWith('Disc '))return local(0,0,.694)
   if(n.startsWith('Inner pad'))return local(0,0,.50)
@@ -39,15 +40,22 @@ export function overviewOffset(g:Assembly):Vector3 {
   if(n==='Front wipers')return local(-.606,.857)
   if(n==='Liftgate')return local(.935,.703)
   if(n==='Rear wiper')return local(1.224,.774)
-  if(n==='Rear bumper')return local(1.044,.014)
-  if(n==='Front bumper')return local(-1.372,.003)
-  if(n==='Grille')return local(-1.543,.551)
-  if(n==='Fuel door')return new Vector3(.337,.58,-.914)
-  if(part==='headlights'){
-    const i=['LED','Reflector','Projector','Light guide','Headlight cover'].findIndex(k=>n.startsWith(k))
-    return local(-.87-i*.107,.582,.521+.036*i)
+  // Pull each cover straight off its retainers. Leave the lamps with
+  // their own carriers. The lattice and inserts have a dedicated detail view.
+  if(part==='frontBumper'){
+    if(n==='Front reinforcement')return local(-.771,0)
+    if(n==='Front absorber')return local(-1.019,0)
+    return local(-1.588,0)
   }
-  if(system==='cooling')return new Vector3(-.824,.22,0).addScaledVector(new Vector3(...explode),.45)
+  if(part==='rearBumper'){
+    if(n==='Rear reinforcement')return local(.398,0)
+    if(n==='Rear absorber')return local(.682,0)
+    return local(1.337,0)
+  }
+  if(n==='Fuel door')return new Vector3(.337,.58,-.914)
+  if(part==='headlights')return local(-.86,.614,.523)
+  if(n==='Condenser')return local(-.723,.277)
+  if(system==='cooling')return new Vector3(-.476,.302,0).addScaledVector(new Vector3(...explode),.36)
   if(system==='engine'&&part!=='fuelFilter'||part==='alternator')
     return new Vector3(-.359,.455,0).addScaledVector(new Vector3(...explode),.62)
   if(n==='Air filter'||n.startsWith('Air box')||n.startsWith('Air inlet'))
@@ -63,13 +71,13 @@ export function overviewOffset(g:Assembly):Vector3 {
 
 export function focusPiece(part:PartId,groups:Assembly[]){
   const candidates=groups.filter(g=>g.visible && (g.data.part===part||part==='brakeCheck'&&g.data.component.startsWith('Disc')))
-  const preferred=candidates.find(g=>/^(Outer pad|Projector|Tire|Rim|Crankcase|Transmission|Air filter|Radiator core|Strut|Accessory belt|Expansion tank|Spark plug|Control arm|Tail light|Relay tray)/.test(g.data.component))
+  const preferred=candidates.find(g=>/^(Front bumper|Rear bumper|Outer pad|Projector|Tire|Rim|Crankcase|Transmission|Air filter|Radiator core|Strut|Accessory belt|Expansion tank|Spark plug|Control arm|Tail light|Relay tray)/.test(g.data.component))
   return preferred??candidates[0]
 }
 
 // A wheel must pull outwards before the caliper and rotor are exposed.
 export function releaseWheel(g:Assembly,corner:Corner,progress:number){
-  if(!g.data.component.endsWith(' '+corner)||!/^(Rim |Tire |Lug nuts)/.test(g.data.component))return
+  if(!g.data.component.endsWith(' '+corner)||!/^(Rim |Steel wheel |Wheel cover |Tire |Lug nuts)/.test(g.data.component))return
   const separation=g.data.component.startsWith('Lug nuts')?.97:.735
   g.offset.z+=(corner[1]==='L'?1:-1)*separation*progress
 }

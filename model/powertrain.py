@@ -390,6 +390,20 @@ def cooling():
             block('Trim',(245,s*413,z),(31,61,7),2,segs=1)
         for z in [419,865]:block('Trim',(285,s*230,z),(67,467,41),11)
         cylinder('Trim',(290,s*367,861),(313,s*367,931),20,18)
+    # The first surface visible through the grille is the dark A/C
+    # condenser. Its end tanks and air seals keep daylight out of the duct.
+    section('Condenser','cooling',(-563,0,17),'radiator')
+    block('Air guide',(215,0,631),(21,839,510),7)
+    for y in range(-403,404,24):
+        block('Liner',(202,y,628),(3,2,481))
+    for z in range(389,880,7):
+        block('Air guide',(201,0,z),(5,811,2))
+    for sg in [-1,1]:
+        cylinder('Liner',(218,sg*415,388),(218,sg*415,886),16,20,4)
+        block('Blackout',(199,sg*444,713),(63,44,337),9)
+        block('Air guide',(162,sg*408,419),(119,40,105),7)
+    block('Air guide',(151,0,356),(181,852,38),6)
+    block('Blackout',(200,0,912),(42,861,70),9)
     section('Cooling fans','cooling',(-189,0,341),'radiator')
     for sg in [-1,1]:
         c=V((328,sg*195,651))

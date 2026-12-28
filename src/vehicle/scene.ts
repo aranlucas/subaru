@@ -10,9 +10,12 @@ import { finishCar, lightStage, type Finish } from './lighting'
 import { Assembly, cornerFor, detailLayout, framing, mainPins, type Motion, type Pose, type Corner } from './mechanics'
 import { overviewOffset, focusPiece, releaseWheel } from './explosion'
 import { compositor, duration, ease, flight, lane, sequence, travel, visibility, type Cut, type Shot } from './transition'
+import { createCallouts } from './callouts'
 import { makeLinkages } from './linkages'
 
 export type Hooks={
+  callouts:HTMLDivElement
+  inspect:(name:string|undefined)=>void
   select:(id:PartId)=>void
   open:(id:Motion)=>void
   pin:(id:PartId,x?:number,y?:number)=>void
@@ -26,6 +29,7 @@ export type Viewer={
   orbit:(turn:number,elevation:number)=>void
   focus:(id:Motion)=>void
   inspect:(part:PartId)=>void
+  piece:(component?:string)=>void
   dispose:()=>void
 }
 
@@ -36,7 +40,6 @@ const origin=new Vector3()
 const getPos=(v:Vector3,g:Assembly)=>v.copy(g.center).applyMatrix4(g.transform)
 const partFor=(g:Assembly):PartId|undefined=>{
   if(g.data.part)return g.data.part
-  if(['Grille','Front bumper'].includes(g.data.component))return 'radiator'
   if(g.data.component==='Windshield')return 'wipers'
 }
 const release=(root:Object3D)=>{
@@ -186,6 +189,22 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     detailView=undefined
     setShot(shot(keepAngle),immediate)
   }
+  let solo:Assembly|undefined
+  function piece(component?:string){
+    const g=component?assemblies.find(a=>a.visible&&a.data.component===component):undefined
+    solo=g
+    hooks.inspect(g?.data.component)
+    if(!g){fit();return}
+    const view=currentShot().view
+    const {center,dist}=frameBounds(g.box.clone().translate(g.target),view,[g],camera.fov,camera.aspect)
+    target(center,view,dist*1.08,false,500)
+  }
+  const labels=createCallouts(hooks.callouts,g=>{
+    if(pose.part){piece(g.data.component);return}
+    if(!g.data.part)return
+    selectedSource=g.data.component
+    hooks.select(g.data.part)
+  })
   function inspect(part:PartId){
     const group=focusPiece(part,assemblies)
     if(!group)return
@@ -218,8 +237,12 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   function updateLayout(){
     carBounds=new Box3()
     for(const group of assemblies){
+      // In the overview each subassembly has a single path and clock.
+      group.order=lane(group,!pose.part)
       const hiddenRail=group.data.component.startsWith('Roof rail')&&!finish.rails
-      const offset=hiddenRail?null:pose.part?detailLayout(pose.part,group,corner):pose.exploded?overviewOffset(group):origin
+      const useAlloy=finish.wheelDesign==='Alloy'
+      const hiddenWheel=useAlloy?/^(Steel wheel |Wheel cover )/.test(group.data.component):group.data.component.startsWith('Rim ')
+      const offset=hiddenRail||hiddenWheel?null:pose.part?detailLayout(pose.part,group,corner):pose.exploded?overviewOffset(group):origin
       group.visible=!!offset
       if(offset){
         group.target.copy(offset).multiplyScalar(pose.exploded?pose.amount:0)
@@ -251,6 +274,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     return {center,view,distance}
   }
   function relocate(previous:Pose,scrub=false){
+    if(solo){solo=undefined;hooks.inspect(undefined)}
     const kind=sequence(previous,pose)
     const start=currentShot()
     const prior=motion&&crossfade<.5?motion.previous:previous
@@ -303,6 +327,18 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     setShot(end,immediate,kind,via,ms)
     canvas.dataset.transition=motion?kind:'idle'
   }
+  function lens(){
+    const fieldHeight=Math.max(2.92,4.63/camera.aspect)
+    camera.fov=pose.photo?.fov??2*MathUtils.radToDeg(Math.atan(fieldHeight*.5/defaultDistance))
+    camera.updateProjectionMatrix()
+    controls.enabled=!pose.photo
+    if(pose.photo){
+      track=undefined
+      camera.position.fromArray(pose.photo.eye)
+      controls.target.fromArray(pose.photo.target)
+      camera.lookAt(controls.target)
+    }
+  }
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(width===w&&height===h)return
@@ -311,13 +347,11 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     if(!width||!height)return
     camera.aspect=width/height
     // Keep the SUV's width constant through changes in sidebar and window size.
-    const fieldHeight=Math.max(2.92,4.63/camera.aspect)
-    camera.fov=2*MathUtils.radToDeg(Math.atan(fieldHeight*.5/defaultDistance))
-    camera.updateProjectionMatrix()
+    lens()
     scale=Math.max(1,Math.min(2,window.devicePixelRatio*1.28,Math.sqrt(3900000/(width*height))))
     renderer.setPixelRatio(scale)
     renderer.setSize(width,height,false)
-    if(started&&Math.abs(previous-camera.aspect)>.02&&!detailView)fit(true,true)
+    if(started&&Math.abs(previous-camera.aspect)>.02&&!detailView&&!pose.photo&&!solo)fit(true,true)
     request()
   }
   const ro=new ResizeObserver(resize)
@@ -329,8 +363,11 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   function pins(){
     for(const id of pinned)hooks.pin(id)
     pinned.clear()
-    if(motion&&progress<.825)return
+    if(solo||!pose.pins||motion&&progress<.825){labels.hide();return}
     camera.getWorldDirection(direction).negate()
+    if(pose.exploded&&pose.amount>.033&&labels.project(assemblies,pose.part,corner,direction,camera,width,height))return
+    labels.hide()
+    if(pose.exploded&&pose.amount<=.033)return
     const side=direction.z<0?-1:1
     const rear=direction.x>.06
     const pad=width<570?22:41
@@ -444,7 +481,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       if(at>=1)track=undefined
       else again=true
     }
-    if(controls.update())again=true
+    if(pose.photo)lens()
+    else if(controls.update())again=true
     if(again||inside){
       if(!movingCanvas&&started){
         movingCanvas=true
@@ -467,7 +505,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       if(crossfade>0)composite.capture()
     }
     if(crossfade>0){
-      for(const g of assemblies)g.object.visible=g.visible
+      for(const g of assemblies)g.object.visible=g.visible&&(!solo||g===solo)
       if(links)links.root.visible=!pose.part&&!pose.exploded
       renderer.render(scene,camera)
       if(crossfade<1)composite.overlay(1-crossfade)
@@ -484,7 +522,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     let best:Assembly|undefined
     let distance=Infinity
     for(const group of assemblies){
-      if(!group.visible||!raycaster.ray.intersectsBox(rect.copy(group.box).applyMatrix4(group.transform)))continue
+      if(!group.visible||solo&&group!==solo||!raycaster.ray.intersectsBox(rect.copy(group.box).applyMatrix4(group.transform)))continue
       const result=raycaster.intersectObject(group.object,true)[0]
       if(!result||result.distance>=distance)continue
       distance=result.distance
@@ -496,7 +534,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   const start=()=>{track=undefined;inside=true;request()}
   const end=()=>{inside=false;request()}
   const down=(e:PointerEvent)=>{
-    if(e.button!==0||!e.isPrimary){pick=undefined;return}
+    if(pose.photo||e.button!==0||!e.isPrimary){pick=undefined;return}
     pick={x:e.clientX,y:e.clientY,id:e.pointerId}
   }
   const move=(e:PointerEvent)=>{
@@ -513,6 +551,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     if(panel&&!pose.exploded&&!pose.part)hooks.open(panel)
     else if(part&&part in parts){
       if(pose.part===part){
+        if(parts[part].system==='body'&&pose.exploded){piece(solo?undefined:g.data.component);return}
         target(getPos(new Vector3(),g),currentShot().view,Math.max(.185,currentShot().distance*.66))
       }else{
         selectedSource=g.data.component
@@ -540,13 +579,13 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     if(disposed){release(car.scene);stage.dispose();return}
     model=car.scene
     lights=stage
+    lights.studio(!!pose.photo)
     scene.add(model)
     applyStyle=finishCar(model,stage.panorama,finish)
     model.updateMatrixWorld(true)
     model.traverse(object=>{
       if(!object.userData.component)return
       const a=new Assembly(object)
-      a.order=lane(a)
       if(a.data.component==='Tire FL')tire=a
       assemblies.push(a)
       if(a.data.motion)moving.set(a.data.motion,a)
@@ -569,15 +608,24 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   return {
     configure(next,settings){
       const previous=pose
-      const refit=next.exploded!==pose.exploded||next.part!==pose.part||!!settings.rails!==!!finish.rails
+      const refit=next.exploded!==pose.exploded||next.part!==pose.part||!!settings.rails!==!!finish.rails||settings.wheelDesign!==finish.wheelDesign
       const scrub=next.exploded&&!refit&&pose.amount!==next.amount
       const reframe=!!next.open.length!==!!pose.open.length
       const closing=detailView&&!next.open.includes(detailView)
       pose=next
+      if(previous.photo!==next.photo){lens();lights?.studio(!!next.photo)}
       if(settings!==finish)applyStyle?.(settings)
       finish=settings
       if(!model)return
-      if(refit||scrub)relocate(previous,scrub)
+      if(previous.photo!==next.photo){
+        motion=track=undefined
+        progress=crossfade=1
+        detailView=solo=undefined
+        canvas.dataset.transition='idle'
+        updateLayout()
+        if(!next.photo)fit(true)
+      }
+      else if(refit||scrub)relocate(previous,scrub)
       else if(closing)fit()
       else if(reframe&&!detailView)fit(false,true)
       request()
@@ -594,7 +642,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       target(controls.target,v,v.length(),false,268)
     },
     focus,
-    reset:()=>fit(),
+    piece,
+    reset:()=>{if(solo)piece();else fit()},
     dispose(){
       disposed=true
       cancelAnimationFrame(frame)
@@ -612,6 +661,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       if(model)release(model)
       composite.dispose()
       lights?.dispose()
+      labels.dispose()
       links?.dispose()
       renderer.dispose()
     },
