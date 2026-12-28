@@ -18,7 +18,6 @@ import {
   mileage,
   dollars,
 } from '../data/maintenance'
-import { assumedReplacement } from '../data/carfax'
 import { isEntry, download } from '../data/store'
 import { Modal, PartOptions, failure, type Context, type ModalState } from './common'
 import { SettingsDialog, Tracker } from './Settings'
@@ -253,11 +252,6 @@ export function Fields({ item, change }: { item: Entry; change: (item: Entry) =>
           onChange={(e) => patch({ notes: e.target.value })}
         />
       </label>
-      {assumedReplacement(item.notes) && (
-        <p className="callout">
-          “Replaced/cleaned” is counted as replaced per your preference. You can change the action above.
-        </p>
-      )}
     </>
   )
 }

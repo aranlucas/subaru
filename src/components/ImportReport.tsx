@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, ChevronDown, FileUp, LoaderCircle, ShieldCheck, Upload } from 'lucide-react'
-import { parseCarfax, extractText, isPdf, assumedReplacement } from '../data/carfax'
+import { parseCarfax, extractText, isPdf } from '../data/carfax'
 import { type Entry, historyKey, recordTitle, shortDate, mileage, today } from '../data/maintenance'
 import { isEntry } from '../data/store'
 import { Modal, failure, type Context } from './common'
@@ -132,7 +132,7 @@ export default function ImportReport({ book, actions }: Context) {
             )}
             <p className="small">
               Use a CARFAX Car Care service history printout or a detailed report. Review dates, mileage
-              and work before saving. The importer treats “replaced/cleaned” as replaced.
+              and work before saving.
             </p>
             <p className="source-note">
               <ShieldCheck />
@@ -228,7 +228,6 @@ export default function ImportReport({ book, actions }: Context) {
                             {[
                               entry.shop,
                               duplicate ? 'Possible duplicate' : '',
-                              assumedReplacement(entry.notes) ? 'Assumed replaced' : '',
                             ]
                               .filter(Boolean)
                               .join(' · ')}

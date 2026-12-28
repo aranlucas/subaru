@@ -212,7 +212,6 @@ const priority: Record<Action,number>={
   'Topped up':3,Serviced:2,Inspected:1,
 }
 
-export const assumedReplacement = (notes:string)=>/replaced\s*(?:\/|or)\s*cleaned/i.test(notes)
 
 function parseCarCare(text:string):Candidate[]{
   const clean=text.normalize('NFKC').replace(/\u00ad/g,'')
