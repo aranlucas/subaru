@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+*.blend[0-9]
+__pycache__/
+*.pyc
+model/build/
+.vite/
+playwright-report/
+test-results/
