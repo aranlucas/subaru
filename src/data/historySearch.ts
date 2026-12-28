@@ -161,7 +161,7 @@ export function searchHistory(
   )
   const carfax = /carfax (only|history|records)|only carfax/.test(q)
   if (carfax) rows = rows.filter((e) => e.reportId === 'car-care')
-  const onTime = /on time|late|gap|overdue|longest|regular|intervals|often/.test(q)
+  const onTime = /on time|\blate\b|\bgaps?\b|\boverdue\b|longest|regular|intervals|often/.test(q)
   if (onTime && (!id || partInfo(id).rule)) {
     const item = id ?? 'oil'
     const spans = timeline(item, book).filter((t) => !year || t.entry.date.startsWith(year))

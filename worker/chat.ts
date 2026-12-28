@@ -3,8 +3,7 @@ import { createAI } from 'agents/models/ai-sdk'
 import {
   createUIMessageStream,
   createUIMessageStreamResponse,
-  generateText,
-  isStepCount,
+  streamText,
   tool,
   type UIMessage,
 } from 'ai'
@@ -15,7 +14,7 @@ import { partIds } from '../src/data/catalog'
 import { understoodPart, type Findings } from '../src/data/historySearch'
 import { containsIdentifier } from '../src/data/publicBook'
 
-const modelId = '@cf/deepseek-ai/deepseek-v4.1-flash-1017'
+const modelId = '@cf/google/gemma-4-26b-a4b-it'
 const redaction = '[Private information removed]'
 const textOf = (m?: UIMessage) =>
   m?.parts
@@ -24,7 +23,7 @@ const textOf = (m?: UIMessage) =>
     .trim() ?? ''
 const instruction = [
   'You answer questions about one white US 2020 Subaru Forester. Answer only from lookupServiceHistory.',
-  'Call it once. Use a component hint for synonyms. Omit a component for a broad question.',
+  'A lookup has already been performed. Answer the question immediately using that result.',
   'Use the dates, mileage and numbers as supplied. Never invent a cost, mileage, remaining life, visit, cause or recommendation.',
   'Preserve missing information, distinguish installation from rotation, inspection from replacement, and owner updates from CARFAX.',
   'A pad or rotor replacement resets the owner’s general brake reminder. It is not evidence that every brake was inspected.',
@@ -84,70 +83,119 @@ export class RoadbookChat extends AIChatAgent<Env> {
         ) {
           return respond('Ask a short service question without private identifiers or contact details.')
         }
+        // The user's question is already a complete search. Invoke the read-only
+        // tool before inference and publish the receipts immediately. This removes
+        // a round trip to the model and works even when inference is unavailable.
+        const input = { part: understoodPart(question) ?? prior }
         const toolCallId = crypto.randomUUID()
-        let fact: Findings | undefined
-        const load = async ({ part }: { part?: (typeof partIds)[number] }) => {
-          if (!fact) {
-            writer.write({
-              type: 'tool-input-available',
-              toolName: 'lookupServiceHistory',
-              toolCallId,
-              input: { part: part ?? prior },
-            })
-            fact = await db.lookup(question, part ?? prior)
-          }
-          return fact
-        }
+        const toolName = 'lookupServiceHistory'
         const lookupServiceHistory = tool({
           description:
-            'Read this Forester’s matching SQLite service records, recorded costs, timing and Subaru interval. Use the original question. Select an optional part only when appropriate.',
+            'Read recorded work, costs, timing and Subaru intervals for the current question.',
           inputSchema: z.object({ part: z.enum(partIds).optional() }),
-          execute: load,
+          execute: async ({ part }) => db.lookup(question, part),
         })
-        let answer = ''
-        if (this.env.AI && (await db.allowInference())) {
-          try {
-            const ai = createAI({ binding: this.env.AI, collectLog: false, skipCache: true })
-            const result = await generateText({
-              model: ai(modelId, { sessionAffinity: this.sessionAffinity }),
-              instructions: instruction,
-              prompt: prior
-                ? 'Previous subject was ' + prior + '. Current question ' + question
-                : question,
-              tools: { lookupServiceHistory },
-              prepareStep: ({ stepNumber }) => ({
-                toolChoice:
-                  stepNumber === 0 ? { type: 'tool', toolName: 'lookupServiceHistory' } : 'none',
-              }),
-              stopWhen: isStepCount(2),
-              maxOutputTokens: 640,
-              maxRetries: 0,
-              timeout: 22000,
-              abortSignal: signal,
-            })
-            const output = result.text.trim()
-            if (fact && output && !containsIdentifier(output) && output.length < 1300) {
-              // Reject numerical claims absent from the retrieved evidence.
-              const evidence: string[] = JSON.stringify(fact).replaceAll(',', '').match(/\d+/g) ?? []
-              const claims = output.replaceAll(',', '').match(/\d+/g) ?? []
-              if (claims.every((token) => evidence.includes(token))) answer = output
-            }
-          } catch (error) {
-            if (signal?.aborted) return
-            console.warn(
-              'Returning verified SQLite results only',
-              error instanceof Error ? error.name : 'InferenceUnavailable',
-            )
-          }
-        }
-        if (signal?.aborted) return
-        const found = fact ?? (await load({}))
-        writer.write({
-          type: 'tool-output-available',
+        writer.write({ type: 'tool-input-available', toolName, toolCallId, input })
+        const found = (await lookupServiceHistory.execute!(input, {
           toolCallId,
-          output: { ...found, mode: answer ? 'ai' : 'lookup' },
-        })
-        respond(answer || found.answer)
+          messages: [],
+          abortSignal: signal,
+          context: {},
+        })) as Findings
+        if (signal?.aborted) return
+        writer.write({ type: 'tool-output-available', toolCallId, output: found })
+        if (!this.env.AI || !(await db.allowInference())) return respond(found.answer)
+
+        const facts = {
+          answer: found.answer,
+          matches: found.matches,
+          visits: found.records.map((r) => ({
+            date: r.date,
+            provider: r.shop || 'Owner entry',
+            miles: r.mileage,
+            work: r.title,
+            cost: r.cost,
+          })),
+        }
+        const evidence = new Set(JSON.stringify(facts).replaceAll(',', '').match(/\d+/g))
+        let started = false
+        let pending = ''
+        let bad = false
+        function flush(delta: string) {
+          if (!delta || bad || signal?.aborted) return
+          // Keep numeric tokens together so newly invented values cannot
+          // slip through on either side of a streaming chunk boundary.
+          if (
+            containsIdentifier(delta) ||
+            delta
+              .replaceAll(',', '')
+              .match(/\d+/g)
+              ?.some((n) => !evidence.has(n))
+          ) {
+            bad = true
+            return
+          }
+          if (!started) {
+            writer.write({ type: 'text-start', id: 'answer' })
+            started = true
+          }
+          writer.write({ type: 'text-delta', id: 'answer', delta })
+        }
+        try {
+          const ai = createAI({ binding: this.env.AI, collectLog: false, skipCache: true })
+          const result = streamText({
+            model: ai(modelId, { sessionAffinity: this.sessionAffinity, reasoningEffort: null }),
+            instructions: instruction,
+            messages: [
+              { role: 'user', content: question },
+              { role: 'assistant', content: [{ type: 'tool-call', toolName, toolCallId, input }] },
+              {
+                role: 'tool',
+                content: [
+                  { type: 'tool-result', toolName, toolCallId, output: { type: 'json', value: facts } },
+                ],
+              },
+            ],
+            tools: { lookupServiceHistory },
+            toolChoice: 'none',
+            maxOutputTokens: 220,
+            maxRetries: 0,
+            timeout: 12000,
+            abortSignal: signal,
+            onError: ({ error }) =>
+              console.warn(
+                'Service explanation interrupted',
+                error instanceof Error ? error.name : 'InferenceUnavailable',
+              ),
+          })
+          for await (const delta of result.textStream) {
+            if (signal?.aborted) return
+            pending += delta
+            const boundary = pending.search(/\S*$/)
+            if (boundary > 0) {
+              flush(pending.slice(0, boundary))
+              pending = pending.slice(boundary)
+            }
+            if (bad) break
+          }
+          flush(pending)
+        } catch (error) {
+          if (signal?.aborted) return
+          console.warn(
+            'Using service history directly',
+            error instanceof Error ? error.name : 'NoStream',
+          )
+          bad = started
+        }
+        if (!started) return respond(found.answer)
+        if (bad)
+          writer.write({
+            type: 'text-delta',
+            id: 'answer',
+            delta: '…\n\nVerified record — ' + found.answer,
+          })
+        writer.write({ type: 'text-end', id: 'answer' })
+        writer.write({ type: 'finish' })
       },
       onError: () => 'I couldn’t reach the service log. Try again in a moment.',
     })

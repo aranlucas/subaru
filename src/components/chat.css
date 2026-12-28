@@ -285,3 +285,15 @@ dialog:has(.chat) {
     font-size: 12px;
   }
 }
+.writing::after {
+  content: '';
+  width: 7px;
+  height: 1em;
+  background: var(--accent);
+  display: inline-block;
+  vertical-align: -0.15em;
+  margin-left: 3px;
+}
+.lookup-preview {
+  color: #dce1e6;
+}

@@ -99,7 +99,7 @@ function CloudChat({ session, ...props }: Context & { session: Session }) {
     onError: useCallback(() => setConnection('offline'), []),
   })
   const { messages, sendMessage, clearHistory, stop, isStreaming, status, error, isRecovering } =
-    useAgentChat({ agent })
+    useAgentChat({ agent, experimental_throttle: 32 })
   const turns: Turn[] = messages.map((m) => {
     const found = m.parts.find((p) => p.type === 'tool-lookupServiceHistory' && 'output' in p)
     return {
@@ -272,9 +272,13 @@ function Conversation({
           </div>
         )}
         {turns.map((turn, i) =>
-          turn.text ? (
+          turn.text || turn.findings ? (
             <div key={turn.id} className={'turn ' + turn.role}>
-              <p>{turn.text}</p>
+              {turn.text ? (
+                <p className={isBusy && i === turns.length - 1 ? 'writing' : ''}>{turn.text}</p>
+              ) : (
+                <p className="lookup-preview">{turn.findings?.answer}</p>
+              )}
               {turn.findings && <AnswerSources result={turn.findings} book={book} actions={actions} />}
               {turn.role === 'user' && i === turns.length - 1 && !isBusy && (
                 <button className="link retry" onClick={() => submit(turn.text)}>
@@ -284,10 +288,10 @@ function Conversation({
             </div>
           ) : null,
         )}
-        {isBusy && (
+        {isBusy && (!turns.at(-1)?.text || turns.at(-1)?.role === 'user') && (
           <div className="pending">
             <LoaderCircle />
-            Checking service records…
+            {turns.at(-1)?.findings ? 'Writing answer…' : 'Checking service records…'}
           </div>
         )}
         {error && <p className="error-copy">{error}</p>}

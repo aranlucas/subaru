@@ -4,7 +4,9 @@ export default defineConfig(({ isPreview, mode }) => ({
   worker: {
     name: 'forester-roadbook',
     entrypoint: './worker/index.ts',
-    ...(!isPreview ? { domains: ['subaru.lucasarango.space'], workersDev: false } : {}),
+    ...(!isPreview
+      ? { domains: ['subaru.lucasarango.space'], workersDev: true, previewUrls: true }
+      : {}),
     compatibilityDate: '2026-12-24',
     compatibilityFlags: ['nodejs_compat'],
     assets: {
