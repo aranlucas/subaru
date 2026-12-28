@@ -10,9 +10,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from mathutils import Vector, Euler
 import bpy
+import motion
 
 V = Vector
-LENGTH, FRONT, REAR, AXLE = 4625, 965, 3635, 348
+LENGTH, FRONT, REAR, AXLE = 4625, 965, 3635, 351
 UP = V((0, 0, 1))
 RIGHT = V((0, 1, 0))
 BACK = V((1, 0, 0))
@@ -103,15 +104,32 @@ def circle(r, n=48, ry=None, center=(0,0), angle=0.):
 
 # sRGB color, metallic, roughness, optional emission strength
 FINISH = {
-    'Ice Silver': ('b6bdc7', .65, .26),
-    'Handle': ('aeb4be', .76, .22),
+    'Crystal White Pearl': ('e1e2e0', .22, .245),
+    'Handle': ('bec1bf', .32, .29),
     'Glass': ('22313f', .46, .095),
     'Privacy': ('111922', .45, .105),
+    'Side tint': ('26394b', .24, .095),
+    'Rear tint': ('121921', .29, .08),
+    'Headliner': ('64686c', .04, .73),
+    'Carpet': ('202126', .01, .98),
+    'Upholstery': ('494749', .05, .47),
+    'Stitch': ('aaa198', .03, .7),
+    'Display': ('071623', .31, .19),
+    'Ice Blue': ('77bff5', .2, .25, .82),
     'Windshield': ('1a2835', .18, .12),
     'Gloss': ('12151a', .20, .18),
     'Rubber': ('16171b', .02, .76),
     'Tire': ('1c1d1f', .03, .67),
-    'Tread': ('252628', .04, .72),
+    'Tread': ('25272a', .02, .64),
+    'Molded rubber': ('37393b', .035, .54),
+    'Tire flank': ('212326', .035, .58),
+    'Sipe': ('08090b', .01, .96),
+    'Cover lens': ('a7bfce', .02, .038),
+    'Lamp lens': ('384453', .38, .075),
+    'Prism': ('dce5ea', .68, .14),
+    'Smoked chrome': ('52575c', .9, .14),
+    'Brushed': ('999d9e', .89, .335),
+    'Pearl': ('e2e3e2', .095, .335),
     'Satin': ('24262b', .11, .49),
     'Trim': ('272a30', .17, .39),
     'Liner': ('101115', .01, .85),
@@ -163,14 +181,14 @@ def material(name):
     shader.inputs['Base Color'].default_value = rgba
     shader.inputs['Metallic'].default_value = metal
     shader.inputs['Roughness'].default_value = rough
-    if name in ('Ice Silver', 'Handle', 'Ruby', 'Blue', 'Red lens', 'Gloss'):
+    if name in ('Crystal White Pearl', 'Handle', 'Ruby', 'Blue', 'Red lens', 'Gloss'):
         shader.inputs['Coat Weight'].default_value = .58
         shader.inputs['Coat Roughness'].default_value = .14
     if power:
         shader.inputs['Emission Color'].default_value = rgba
         shader.inputs['Emission Strength'].default_value = power[0]
-    if name == 'Windshield':
-        shader.inputs['Alpha'].default_value = .53
+    if name in ('Windshield','Side tint','Rear tint','Cover lens'): 
+        shader.inputs['Alpha'].default_value = {'Windshield':.48,'Side tint':.57,'Rear tint':.78,'Cover lens':.145}[name]
         mat.surface_render_method = 'BLENDED'
     return mat
 
@@ -184,12 +202,13 @@ class Section:
     vertices: list = field(default_factory=list)
     polygons: list = field(default_factory=list)
     settings: list = field(default_factory=list)
+    custom_normals: dict = field(default_factory=dict)
 
     def make(self):
         if not self.vertices:
             return
         mesh = bpy.data.meshes.new(self.name)
-        origin = V(tuple((min(axis)+max(axis))/2 for axis in zip(*self.vertices)))
+        origin = V(motion.pivot(self.name) or tuple((min(axis)+max(axis))/2 for axis in zip(*self.vertices)))
         mesh.from_pydata([(V(p)-origin)*.001 for p in self.vertices], [], self.polygons)
         ids = {}
         for name, _ in self.settings:
@@ -201,6 +220,11 @@ class Section:
             f.use_smooth = smooth
         mesh.validate()
         mesh.update()
+        if self.custom_normals:
+            normals = [(0.,0.,0.)]*len(mesh.vertices)
+            for i,normal in self.custom_normals.items():
+                normals[i] = normal
+            mesh.normals_split_custom_set_from_vertices(normals)
         obj = bpy.data.objects.new(self.name, mesh)
         collection = bpy.data.collections.get(self.system)
         if not collection:
@@ -211,6 +235,7 @@ class Section:
         x,y,z = self.direction
         obj['explode'] = [x*.001, z*.001, -y*.001]
         obj['system'] = self.system
+        motion.metadata(obj,self.name)
         if self.part:
             obj['part'] = self.part
         return obj
@@ -228,26 +253,30 @@ def section(name, system='body', direction=(0,0,0), part=''):
     return current
 
 
-def mesh(mat, pts, faces, smooth=True, outside=None):
+def mesh(mat, pts, faces, smooth=True, outside=None, normals=None):
     offset = len(current.vertices)
     if outside is not None:
         f = faces[len(faces)//2]
         a, b, c = [V(pts[i]) for i in f[:3]]
         if (b-a).cross(c-a).dot(V(outside)) < 0:
             faces = [f[::-1] for f in faces]
+    if normals is not None:
+        for i, vec in enumerate(normals):
+            if vec is not None:
+                current.custom_normals[offset+i] = tuple(V(vec).normalized())
     current.vertices.extend(pts)
     current.polygons.extend([tuple(i+offset for i in f) for f in faces])
     current.settings.extend([(mat, smooth)]*len(faces))
 
 
-def grid(mat, rows, wrap=False, loop=False, smooth=True, outside=None):
+def grid(mat, rows, wrap=False, loop=False, smooth=True, outside=None, normals=None):
     rows = [list(line) for line in rows]
     m, n = len(rows), len(rows[0])
     assert all(len(row)==n for row in rows)
     index = lambda j, i: (j%m)*n + i%n
     faces = [(index(j,i), index(j,i+1), index(j+1,i+1), index(j+1,i))
              for j in range(m if loop else m-1) for i in range(n if wrap else n-1)]
-    mesh(mat, [pt for line in rows for pt in line], faces, smooth, outside)
+    mesh(mat, [pt for line in rows for pt in line], faces, smooth, outside, normals)
 
 
 def patch(mat, fn, nu, nv, outside=None):
@@ -376,3 +405,34 @@ def bolt(center, axis, radius=5, mat='Aluminum'):
     disc('Steel', c,d,radius*1.28,radius*.23,14)
     cylinder(mat,c,c+d*radius*.87,radius,6,0,False)
     disc('Gunmetal',c+d*radius*.88,d,radius*.38,.2,6)
+# Cache curves once per legend. Form the lettering on the curved surface so
+# embossed marks remain attached and legible from oblique viewing angles.
+_legends = {}
+
+
+def lettering(mat,text,fn,bold=.008):
+    key=text,bold
+    if key not in _legends:
+        font=bpy.data.curves.new('Legend','FONT')
+        font.body=text
+        font.size=1
+        font.offset=bold
+        font.extrude=.018
+        font.resolution_u=3
+        font.space_character=1.07
+        obj=bpy.data.objects.new('Legend',font)
+        bpy.context.scene.collection.objects.link(obj)
+        bpy.context.view_layer.update()
+        glyphs=obj.to_mesh()
+        coords=[v.co.copy() for v in glyphs.vertices]
+        faces=[tuple(p.vertices) for p in glyphs.polygons]
+        mn=[min(p[k] for p in coords) for k in range(3)]
+        extent=[max(p[k] for p in coords)-mn[k] for k in range(3)]
+        xyz=[[(v[k]-mn[k])/max(.000001,extent[k])-.5 for k in range(3)] for v in coords]
+        _legends[key]=xyz,faces
+        obj.to_mesh_clear()
+        bpy.data.objects.remove(obj,do_unlink=True)
+        bpy.data.curves.remove(font)
+    coords,faces=_legends[key]
+    mesh(mat,[fn(*p) for p in coords],faces,False)
+

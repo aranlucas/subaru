@@ -1,4 +1,4 @@
-"""Run with Blender 4.5 LTS or its official bpy Python module."""
+"""Run with Blender 5.3 using --background --factory-startup --python model/build.py."""
 import sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent
@@ -8,12 +8,14 @@ from geometry import sections
 from coachwork import body, cabin
 from lamps import grille, headlamps, chin, tail
 from rolling import wheels
+from powertrain import bay, block_and_heads, accessories, air_intake, electrical, cooling, driveline
+from bake import bake
 
 out = ROOT / 'build'
 out.mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.unit_settings.system = 'METRIC'
-steps = [body, cabin, grille, headlamps, chin, tail, wheels]
+steps = [body, cabin, grille, headlamps, chin, tail, wheels, bay, block_and_heads, accessories, air_intake, electrical, cooling, driveline]
 for step in steps:
     print('Building',step.__name__,flush=True)
     step()
@@ -21,8 +23,10 @@ for chunk in sections.values():
     chunk.make()
 print(len(sections),'sections')
 bpy.context.view_layer.update()
+bake(out)
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Forester.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'Forester.blend'),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(out/'forester.glb'), export_format='GLB',
                          export_animations=False,export_extras=True,export_yup=True,
-                         export_cameras=False,export_materials='EXPORT')
+                         export_cameras=False,export_materials='EXPORT',
+                         export_vertex_color='NAME',export_vertex_color_name='Shade')

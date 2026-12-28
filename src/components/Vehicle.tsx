@@ -1,0 +1,238 @@
+import {useEffect,useLayoutEffect,useRef,useState,type Dispatch,type SetStateAction} from 'react'
+import {
+  ArrowLeft,BookOpen,CarFront,Check,ChevronDown,ChevronRight,DoorOpen,
+  Eye,EyeOff,Focus,Gauge,History,Layers3,Lightbulb,LoaderCircle,Maximize2,Minimize2,Minus,Mouse,Pencil,Plus,RefreshCw,RotateCcw,SearchX,X,
+} from 'lucide-react'
+import { partInfo,partsOf,systems,systemIds,findParts,parts,partIds,type PartId } from '../data/catalog'
+import { forecast,currentMileage,shortDate,mileage,ruleText,workFor,type Entry } from '../data/maintenance'
+import { initialPose,motionIds,movingParts,toggleMotion,type Motion,type Pose } from '../vehicle/mechanics'
+import type { Viewer } from '../vehicle/scene'
+import { SearchBox,type Context } from './common'
+
+type Props=Context & {part:PartId|null, active:boolean}
+type Change=Dispatch<SetStateAction<Pose>>
+
+const pinNames:Partial<Record<PartId,string>>={
+  oil:'Engine',headlights:'Headlights',tires:'Wheels & tires',cvt:'Drivetrain',frontPads:'Front brakes',tailLights:'Tail lights'
+}
+const motionSets:Motion[][]=[
+  ['hood','hatch','fuel','airbox','fuseLid','cargoFloor'],['frontL','frontR','rearL','rearR'],
+  ['windowFL','windowFR','windowRL','windowRR'],['glovebox','console','seatL','seatR']
+]
+
+function PanelControls({pose,update,focus,reset,lights,toggleLights}:{pose:Pose,update:Change,focus:(id:Motion)=>void,reset:()=>void,lights:boolean,toggleLights:()=>void}){
+  const [show,setShow]=useState(false)
+  const ref=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(!show)return
+    const close=(e:Event)=>{if(!ref.current?.contains(e.target as Node))setShow(false)}
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();setShow(false)}}
+    document.addEventListener('pointerdown',close)
+    document.addEventListener('keydown',escape,true)
+    return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape,true)}
+  },[show])
+  const change=(id:Motion)=>update(p=>({...p,open:toggleMotion(p.open,id)}))
+  return <div className="panel-controls" ref={ref}>
+    <button className="glass panel-trigger" aria-label="Open panel controls" aria-expanded={show} onClick={()=>setShow(s=>!s)}>
+      <DoorOpen/><span>Panels{pose.open.length?' · '+pose.open.length:''}</span><ChevronDown/>
+    </button>
+    {show&&<div className="panel-pop">
+      <div className="pop-title"><strong>Open panels</strong><button className="icon" onClick={()=>setShow(false)} aria-label="Close panel controls"><X/></button></div>
+      <div className="pop-actions">
+        <button onClick={()=>update(p=>({...p,open:motionIds}))}>Open all</button>
+        <button onClick={()=>{update(p=>({...p,open:[]}));reset()}}>Close all</button>
+      </div>
+      {motionSets.map(set=><div className="panel-set" key={set[0]}>
+        {set.map(id=><div className="panel-row" key={id}>
+          <button aria-pressed={pose.open.includes(id)} onClick={()=>change(id)}>
+            <span className="check">{pose.open.includes(id)&&<Check/>}</span>{movingParts[id]}</button>
+          <button className="inspect" aria-label={'Inspect '+movingParts[id]} title={'Inspect '+movingParts[id]} onClick={()=>{
+            if(!pose.open.includes(id))change(id)
+            setShow(false);focus(id)
+          }}><Focus/></button>
+        </div>)}
+      </div>)}
+      <div className="panel-options">
+        <button onClick={toggleLights} aria-pressed={lights}><Lightbulb/> Lights</button>
+        <button onClick={()=>update(p=>({...p,pins:!p.pins}))} aria-pressed={pose.pins}>{pose.pins?<Eye/>:<EyeOff/>} Pins</button>
+        <button onClick={()=>{reset();setShow(false)}}><RotateCcw/> View</button>
+      </div>
+    </div>}
+  </div>
+}
+
+function Explorer({part,book,actions}:Props){
+  const [query,setQuery]=useState('')
+  const rail=useRef<HTMLElement>(null)
+  const selected=part&&partInfo(part)
+  const due=part&&forecast(part,book)
+  const idList=selected?partsOf(selected.system):findParts(query)
+  useLayoutEffect(()=>{if(rail.current)rail.current.scrollTop=0},[part])
+  const select=(id:PartId)=>{
+    actions.goto('vehicle',id)
+    if(matchMedia('(max-width: 820px)').matches)window.scrollTo({top:0,behavior:'smooth'})
+  }
+  const entry=(record:Entry)=>actions.dialog({name:'entry',entry:record})
+  if(part&&selected&&due){
+    const on=due.lastChange
+    const last=due.last
+    return <aside className="explorer detail" ref={rail} aria-label="Parts explorer">
+      <button className="back" onClick={()=>actions.goto('vehicle')}><ArrowLeft/>Parts explorer</button>
+      <h2>{systems[selected.system]}</h2>
+      <div className="part-list">
+        {idList.map(id=>{
+          const event=forecast(id,book).last
+          return <button key={id} aria-pressed={part===id} onClick={()=>select(id)}><span>{parts[id].name}</span>
+            {event&&<small>{shortDate(event.date)}</small>}<ChevronRight/></button>
+        })}
+      </div>
+      <section className="part-data">
+        <h3>{selected.name}</h3>
+        <div className="key-value"><span>Last changed</span>{on?<button onClick={()=>entry(on)}>{shortDate(on.date)} <Pencil/></button>:<button onClick={()=>actions.dialog({name:'entry',part,action:'Replaced'})}>Add date <Plus/></button>}</div>
+        {on&&<p className="small right">{[on.mileage!==null?mileage(on.mileage):'',on.shop].filter(Boolean).join(' · ')}</p>}
+        {last&&last!==on&&<div className="key-value"><span>Last {workFor(last,part)?.action.toLowerCase()}</span><button onClick={()=>entry(last)}>{shortDate(last.date)} <Pencil/></button></div>}
+        <div className="rule">{ruleText(due.rule,!on&&!last)}</div>
+        {due.rule&&<p className="next"><i className={due.label==='Due'?'orange':''}/>{due.label==='Check history'?due.summary:'Next · '+due.summary}</p>}
+        <p className="small">{selected.shop}</p>
+        <div className="detail-actions"><button className="primary" onClick={()=>actions.dialog({name:'entry',part})}><Plus/>Log service</button>
+          <button className="secondary" aria-label="View part service history" title="Part history" onClick={()=>actions.goto('log',part)}><History/></button></div>
+        <button className="guide-link" onClick={()=>actions.goto('guide',part)}><BookOpen/>Maintenance guide<ChevronRight/></button>
+      </section>
+    </aside>
+  }
+  return <aside className="explorer" aria-label="Parts explorer" ref={rail}>
+    <h2>Parts explorer</h2>
+    <SearchBox value={query} onChange={setQuery} shortcut/>
+    {query.trim()?<div className="search-list">
+      {idList.map(id=><button className="system" key={id} onClick={()=>select(id)}>
+        <img alt="" src={'/parts/'+parts[id].system+'.webp'}/><span>{parts[id].name}<small>{systems[parts[id].system]}</small></span><ChevronRight/>
+      </button>)}
+      {!idList.length&&<div className="empty"><SearchX/><h3>No parts found</h3><button onClick={()=>setQuery('')}>Clear search</button></div>}
+    </div>:<div className="system-list">
+      {systemIds.map(system=><button key={system} className="system" onClick={()=>select(partsOf(system)[0])}>
+        <img alt="" src={'/parts/'+system+'.webp'}/><span>{systems[system]}<small>{partsOf(system).length} parts</small></span><ChevronRight/>
+      </button>)}
+    </div>}
+  </aside>
+}
+
+export default function Vehicle(props:Props){
+  const {book,actions,part,active}=props
+  const canvas=useRef<HTMLCanvasElement>(null)
+  const scene=useRef<Viewer|null>(null)
+  const [pose,setPose]=useState<Pose>(()=>({...initialPose,part,exploded:!!part}))
+  const [full,setFull]=useState(false)
+  const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading')
+  const [attempt,setAttempt]=useState(0)
+  const [light,setLight]=useState<boolean>()
+  const pins=useRef(new Map<PartId,HTMLButtonElement>())
+  const openFocus=useRef<Motion|undefined>(undefined)
+  const ui=useRef({actions,pose,settings:book.settings})
+  const miles=currentMileage(book)
+  const focus=part?partInfo(part):null
+  const reset=()=>scene.current?.reset()
+  const change=(id:Motion)=>{
+    if(ui.current.pose.part)ui.current.actions.goto('vehicle')
+    setPose(p=>({...p,part:null,exploded:false,open:toggleMotion(p.open,id)}))
+  }
+  useLayoutEffect(()=>{
+    ui.current={actions,pose,settings:book.settings}
+    if(part!==pose.part){
+      setPose(p=>({...p,part,exploded:!!part,open:[]}))
+    }
+  },[pose,part,book.settings,actions])
+  useEffect(()=>{
+    let stopped=false
+    async function load(){
+      try{
+        const {createViewer}=await import('../vehicle/scene')
+        if(stopped||!canvas.current)return
+        scene.current=createViewer(canvas.current,ui.current.pose,ui.current.settings,{
+          ready:()=>setStatus('ready'),
+          failed:()=>setStatus('error'),
+          select:id=>{setFull(false);ui.current.actions.goto('vehicle',id)},
+          open:change,
+          pin(id,x,y){
+            const el=pins.current.get(id)
+            if(!el)return
+            el.hidden=x===undefined
+            if(x!==undefined)el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
+          },
+        })
+      }catch(error){console.error(error);setStatus('error')}
+    }
+    void load()
+    return ()=>{stopped=true;scene.current?.dispose();scene.current=null}
+  },[attempt])
+  useEffect(()=>{
+    scene.current?.configure(pose,light===undefined?book.settings:{...book.settings,lamps:light})
+    if(openFocus.current){scene.current?.focus(openFocus.current);openFocus.current=undefined}
+  },[pose,book.settings,light,status])
+  useEffect(()=>{setLight(undefined)},[book.settings.lamps])
+  useEffect(()=>{
+    if(!active){setFull(false);return}
+    const escape=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape'||document.querySelector('dialog[open]'))return
+      if(full)setFull(false)
+      else if(part)ui.current.actions.goto('vehicle')
+      else{setPose(p=>({...initialPose,pins:p.pins}));reset()}
+    }
+    window.addEventListener('keydown',escape)
+    return ()=>window.removeEventListener('keydown',escape)
+  },[active,full,part])
+  const mode=(exploded:boolean)=>{
+    if(part)actions.goto('vehicle')
+    setPose(p=>({...p,part:null,exploded,open:[]}))
+    if(!part&&exploded===pose.exploded)reset()
+  }
+  const hint=pose.open.length===1?movingParts[pose.open[0]]+' open':pose.open.length+' panels open'
+  return <main className={'vehicle'+(full?' expanded':'')} hidden={!active}>
+    <section className={'stage'+(part?' isolated':'')} aria-label="Interactive vehicle model">
+      <div className="landscape"/>
+      {part&&status==='ready'&&<img className="poster ghost" src="/model/forester.webp" alt=""/>}
+      {status!=='ready'&&<img className="poster" alt="" src="/model/forester.webp"/>}
+      <canvas ref={canvas} key={attempt} className={status==='ready'?'live':''} tabIndex={0}
+        aria-label="3D Forester. Drag or use arrow keys to rotate, scroll or press plus and minus to zoom. Select a panel to open it."
+        onKeyDown={e=>{
+          if(e.key==='+'||e.key==='=')scene.current?.zoom(.83)
+          else if(e.key==='-')scene.current?.zoom(1.2)
+          else if(e.key==='Home')reset()
+          else if(e.key.startsWith('Arrow'))scene.current?.orbit(e.key==='ArrowLeft'?.21:e.key==='ArrowRight'?-.21:0,e.key==='ArrowUp'?-.12:e.key==='ArrowDown'?.12:0)
+          else return
+          e.preventDefault()
+        }}/>
+      <div className="stage-heading">
+        {focus?<><button className="back" onClick={()=>actions.goto('vehicle')}><ArrowLeft/>2020 Subaru Forester</button>
+        <h1>{focus.name}</h1></>:<>
+          <h1>2020 Subaru Forester</h1>
+          <div className="spec"><span>2.5L BOXER</span><i/><span>AWD</span><b/>
+            <button title={book.settings.mileage===null?'Last recorded odometer · Edit mileage':'Update mileage'} onClick={()=>actions.dialog({name:'settings'})}>
+              <Gauge/>{miles!==null?mileage(miles):'Set mileage'}<Pencil/>
+            </button>
+          </div></>}
+      </div>
+      {!part&&!pose.exploded&&status==='ready'&&<PanelControls pose={pose} update={setPose}
+        focus={id=>{if(pose.open.includes(id))scene.current?.focus(id);else openFocus.current=id}}
+        reset={reset} lights={light??book.settings.lamps} toggleLights={()=>setLight(!(light??book.settings.lamps))}/>}
+      {partIds.map(id=><button className={'pin'+(part===id?' selected':'')} key={id} hidden ref={el=>{if(el)pins.current.set(id,el);else pins.current.delete(id)}}
+        aria-label={'Explore '+(part?parts[id].name:(pinNames[id]??parts[id].name))} data-name={part?parts[id].name:(pinNames[id]??parts[id].name)} onClick={()=>{if(part===id){scene.current?.zoom(.73);return}setFull(false);actions.goto('vehicle',id)}}><Plus/></button>)}
+      {status==='loading'&&<span className="loading-model" role="status"><LoaderCircle/>Preparing 3D</span>}
+      {status==='error'&&<button className="loading-model" onClick={()=>{setStatus('loading');setAttempt(a=>a+1)}}><RefreshCw/>Retry 3D · WebGL required</button>}
+      <div className="stage-footer">
+        <div className="rotate">{pose.open.length?<button onClick={()=>mode(false)} title={hint}><X/>Close all</button>:<><Mouse/><span>Drag to rotate</span></>}</div>
+        <div className="switch glass" aria-label="Model display">
+          <button aria-pressed={!pose.exploded} onClick={()=>mode(false)}><CarFront/>Assembled</button>
+          <button aria-pressed={pose.exploded} onClick={()=>mode(true)}><Layers3/>Exploded</button>
+        </div>
+        <div className="cam-controls">
+          <button className="glass" aria-label="Zoom out" onClick={()=>scene.current?.zoom(1.22)}><Minus/></button>
+          <button className="glass" aria-label="Zoom in" onClick={()=>scene.current?.zoom(.82)}><Plus/></button>
+          <button className="glass" aria-label={full?'Exit expanded view':'Expand viewer'} onClick={()=>setFull(s=>!s)}>{full?<Minimize2/>:<Maximize2/>}</button>
+        </div>
+      </div>
+      {(pose.exploded||pose.open.length>0)&&<button className="reset glass" aria-label="Reset camera" title="Reset camera" onClick={reset}><RotateCcw/></button>}
+    </section>
+    <Explorer {...props}/>
+  </main>
+}
+
