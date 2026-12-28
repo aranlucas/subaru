@@ -297,3 +297,20 @@ dialog:has(.chat) {
 .lookup-preview {
   color: #dce1e6;
 }
+@media (max-height: 500px) {
+  .chat {
+    height: calc(100dvh - 72px - env(safe-area-inset-bottom));
+  }
+  .chat-info, .composer, .chat-body {
+    padding: 6px 14px;
+  }
+  .chat-start {
+    margin: 0;
+  }
+  .chat-start > svg {
+    display: none;
+  }
+  .composer small {
+    font-size: 11px;
+  }
+}

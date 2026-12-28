@@ -219,3 +219,47 @@ dialog::backdrop{background:#020508af;backdrop-filter:blur(6px)}
   .modal-body input[type=date],.modal-body select,.modal-body textarea{font-size:14px}
 }
 
+
+/* Keep controls clear of display cutouts in standalone and landscape views. */
+body,.vehicle.expanded,.vehicle.comparing{
+  padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-top:env(safe-area-inset-top)
+}
+.vehicle.expanded,.vehicle.comparing,.page-content{padding-bottom:env(safe-area-inset-bottom)}
+@media(pointer:coarse){
+  .search kbd{display:none}
+  .search input,.toolbar select,.modal-body :is(input:not([type=checkbox],[type=range],[type=file]),select,textarea),.compare-bar select{font-size:16px}
+  .toolbar select,.toolbar .export,.modal-head .icon,.work-line .icon,.small-tabs button,.modal-foot button{min-height:44px}
+  .modal-head .icon,.work-line .icon{min-width:40px}
+  .modal-head{padding-block:9px}
+  .modal-foot{padding-block:10px}
+  dialog{scroll-padding-block:72px 82px}
+  .photo-slider input,.photo-slider button,.compare-bar button,.compare-bar label{min-height:40px}
+}
+@media(max-width:375px){
+  .form-grid{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+  .work-line{grid-template-columns:minmax(0,1fr) 40px;gap:6px}
+  .work-line select{grid-column:1}
+  .work-line .icon{grid-column:2;grid-row:1/3}
+  .work-line+.work-line{padding-top:10px;border-top:1px solid var(--lines)}
+  .modal-foot{gap:6px;padding-inline:12px}
+  .modal-foot button{padding-inline:8px}
+  .settings-tabs button{padding-inline:3px}
+  .toolbar:not(.guide-tools){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}
+  .toolbar .export{width:44px}
+}
+@media(max-width:360px){
+  .toolbar:not(.guide-tools) select:first-of-type{grid-column:1/-1}
+  .toolbar:not(.guide-tools) select:last-of-type{grid-column:1/3}
+  .guide-tools{grid-template-columns:1fr}
+  .modal-foot .delete{font-size:12px}
+}
+@media(max-height:500px){
+  dialog,dialog.wide{max-height:calc(100dvh - 12px - env(safe-area-inset-bottom))}
+  .modal-head,.modal-foot{padding-block:5px}
+  .modal-head h2{font-size:20px}
+  .modal-body{padding-block:12px}
+  dialog{scroll-padding-block:58px}
+}
