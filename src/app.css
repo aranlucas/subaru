@@ -181,18 +181,12 @@ span.loading-model svg{animation:spin 1s linear infinite}
   .panel-row button{font-size:12px}
   .panel-pop{width:94cqw;max-height:calc(max(380px,98vw) - 74px);padding:10px 12px}
   .panel-set{gap:2px 7px}
-  .stage-footer{left:3.6cqw;right:3.6cqw;bottom:16px;font-size:13px;grid-template-columns:1fr auto;gap:8px}
-  .stage-footer .rotate{display:none}.stage-footer .rotate:has(button){position:absolute;bottom:46px;display:flex}
-  .switch{justify-self:start}.switch button{font-size:clamp(11px,3.09cqw,14px);gap:.5em;padding:0 .9em;height:3em}
-  .cam-controls button{min-width:32px;min-height:34px;width:8.7cqw;height:8.7cqw}.cam-controls button:last-child{margin-left:0}
-  .reset{bottom:66px;right:3.6cqw}.pin{width:24px}.pin svg{stroke-width:3}
   .system-list{display:flex;flex-direction:column;margin-top:5px}.system{height:88px;grid-template-columns:27% 1fr auto;gap:5%}.system img{height:76px;width:100%;max-height:76px}
   .explorer{padding:20px 18px 36px}.explorer h2{font-size:24px;margin-bottom:14px}
   .loading-model{bottom:18%;font-size:12px}.search{height:45px}
   .part-list button{font-size:15px}
 }
 @media(max-width:370px){
-  .stage-footer .switch svg{display:none}.stage-footer .switch button{height:3.15em;padding:0 12px}
   .tools .primary{padding:9px}.tools{gap:5px}.brand{font-size:21px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
@@ -219,7 +213,7 @@ span.loading-model svg{animation:spin 1s linear infinite}
 .separation{display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:auto;width:clamp(105px,16cqw,192px);text-shadow:0 2px 4px #000;font-size:clamp(12px,1.31cqw,16px);color:#e9ecef}
 .separation input{margin:0;width:100%;cursor:ew-resize;accent-color:var(--accent);min-height:21px}
 .separation input:focus-visible{outline-offset:2px}
-@media(max-width:560px){
+@container(max-width:620px){
   .separation{position:absolute;bottom:46px;left:0;gap:0;width:32cqw}
   .separation span{font-size:11px}
 }
@@ -254,3 +248,75 @@ span.loading-model svg{animation:spin 1s linear infinite}
 .return-pieces{justify-self:start;padding:.7em .95em;border-radius:8px;gap:.55em}
 @container(max-width:575px){.piece-tag{font-size:10.5px;padding:4px 8px}.return-pieces{position:absolute;bottom:46px;left:0}}
 
+
+/* Size the controls against the model pane, including beside the parts list. */
+@container(max-width:620px){
+  .stage-footer{inset:auto 3cqw 12px;grid-template-columns:1fr auto;gap:5px;font-size:13px}
+  .stage-footer .rotate{display:none}
+  .stage-footer .rotate:has(button),.stage-footer .return-pieces{display:flex;position:absolute;bottom:50px}
+  .switch{justify-self:start}
+  .switch button{font-size:clamp(12px,3.1cqw,14px);height:38px;padding-inline:2.4cqw;gap:.4em}
+  .cam-controls{gap:4px}
+  .cam-controls button,.reset,.panel-trigger{min-height:40px;min-width:40px}
+  .cam-controls button:last-child{margin:0}
+  .stage-footer .cam-controls .photo-launch{position:absolute;bottom:50px;right:0}
+  .stage:has(.reset) .stage-footer .cam-controls .photo-launch{right:46px}
+  .reset{bottom:62px;right:3cqw}
+  .pin{width:26px}
+}
+@container(max-width:374px){
+  .stage-footer .switch svg{display:none}
+  .stage-footer .switch button{padding-inline:2.6cqw}
+}
+@media(max-width:820px){
+  /* OrbitControls sets inline touch-action. Reserve vertical swipes for the page. */
+  .vehicle:not(.expanded,.comparing) canvas{touch-action:pan-y!important}
+  .tools .ask-history,.tools .icon,.tools .primary{min-height:42px;min-width:40px}
+  .tools{gap:4px}
+  .panel-pop{overscroll-behavior:contain}
+  .panel-row button,.panel-options button,.pop-actions button,.piece-list button,.detail .back{min-height:40px}
+  .panel-row .inspect{width:36px}
+  .explorer{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+}
+@media(max-width:400px){
+  .topbar{padding-inline:10px}
+  .brand{font-size:21px}
+  .tools .primary{padding-inline:8px}
+}
+@media(max-width:355px){
+  .panel-set{grid-template-columns:1fr}
+}
+@media(min-width:561px) and (max-width:1000px) and (max-height:500px){
+  :root{--header:56px;--side:clamp(216px,32vw,290px)}
+  .topbar{display:flex;padding-inline:10px;gap:8px}
+  .brand,.tools .log-button{font-size:0}
+  .brand img{width:36px;height:26px}
+  .tools .log-button{width:40px;height:40px;padding:0}
+  .log-button svg{width:20px;height:20px}
+  .topbar nav{justify-content:space-evenly}
+  .topbar nav a{font-size:12px;flex-direction:column;gap:3px;padding:0 2px}
+  .vehicle:not([hidden],.expanded,.comparing){display:grid;min-height:0;height:calc(100dvh - var(--header) - env(safe-area-inset-bottom))}
+  .vehicle:not(.comparing) .stage{height:auto;min-height:0;max-height:none}
+  .vehicle:not(.comparing) .stage canvas{touch-action:none!important}
+  .explorer{overflow:auto;padding:12px}
+  .explorer h2,.part-data h3{font-size:20px;margin-bottom:10px}
+  .system-list{display:flex;flex-direction:column}
+  .system-list .system,.search-list .system{flex:none;height:68px;font-size:15px;grid-template-columns:24% 1fr auto}
+  .system-list .system img{max-height:58px}
+  .stage-heading,.panel-controls{top:8px}
+  .stage h1{font-size:clamp(18px,5.6cqw,24px)}
+  .stage-heading .back{margin-bottom:3px}
+  .spec{font-size:12px;margin-top:3px}
+  .panel-pop{max-height:calc(100dvh - var(--header) - 68px - env(safe-area-inset-bottom))}
+  .stage-footer{bottom:6px}
+  .reset{bottom:56px}
+  .stage-footer .rotate>svg{display:none}
+}
+html:has(.vehicle:is(.expanded,.comparing):not([hidden])){overflow:hidden}
+@media(min-width:561px) and (max-height:500px){
+  @container(min-width:345px) and (max-width:620px){
+    .stage-footer .cam-controls .photo-launch{position:static}
+    .stage-footer .switch svg{display:none}
+    .stage-footer .switch button{padding-inline:2cqw}
+  }
+}
