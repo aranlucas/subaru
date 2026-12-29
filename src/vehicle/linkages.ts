@@ -4,8 +4,10 @@ import {
   CylinderGeometry,
   DynamicDrawUsage,
   Group,
+  LatheGeometry,
   Mesh,
   MeshStandardMaterial,
+  Vector2,
   Vector3,
 } from 'three'
 import type { Assembly, Motion } from './mechanics'
@@ -89,7 +91,20 @@ function harness(foot: Vector3, eye: Vector3, hatch: Assembly, rubber: MeshStand
 // Both ends remain on their respective brackets at every angle.
 export function makeLinkages(motions: Map<Motion, Assembly>) {
   const root = new Group()
-  const sleeveGeometry = new CylinderGeometry(0.01, 0.01, 1, 12)
+  const hatch = motions.get('hatch')!
+  const profile = hatch.data.staySleeve
+  const length = profile?.at(-1) ?? 0.354
+  const rings: Vector2[] = []
+  // span() centres each part on local Y and scales it to unit length.
+  // The closed end of the pressure tube sits at +Y, on the fixed foot.
+  if (profile) {
+    for (let i = profile.length - 2; i >= 0; i -= 2) {
+      rings.push(new Vector2(profile[i], 0.5 - profile[i + 1] / length))
+    }
+  }
+  const sleeveGeometry = rings.length
+    ? new LatheGeometry(rings, 24)
+    : new CylinderGeometry(0.011, 0.011, 1, 20)
   const rodGeometry = new CylinderGeometry(0.005, 0.005, 1, 12)
   const black = new MeshStandardMaterial({
     color: 0x202024,
@@ -101,7 +116,6 @@ export function makeLinkages(motions: Map<Motion, Assembly>) {
     roughness: 0.26,
     metalness: 0.76,
   })
-  const hatch = motions.get('hatch')!
   const jaws = [-1, 1].map((side) => {
     // Both brackets are authored in the Blender rig, in the closed position.
     const foot = new Vector3().fromArray(hatch.data.stayFoot!)
@@ -114,9 +128,11 @@ export function makeLinkages(motions: Map<Motion, Assembly>) {
     const join = new Vector3()
     return () => {
       point.copy(mount).applyMatrix4(hatch.transform)
-      join.copy(foot).sub(point).setLength(0.305).add(point)
-      span(cylinder, point, join)
-      span(piston, join, foot)
+      // The black pressure tube pivots at the body. Its chrome rod
+      // slides out toward the socket on the gate as the hatch rises.
+      join.copy(point).sub(foot).setLength(length).add(foot)
+      span(cylinder, join, foot)
+      span(piston, point, join)
     }
   })
   const prop = new Mesh(rodGeometry, silver)

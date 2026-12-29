@@ -1,6 +1,7 @@
 """Fifth generation Forester SK body panels, glasshouse, and exterior trim."""
 from geometry import *
 from profiles import Cubic, openings, front_run, front_span, rear_run, rear_span
+from functools import lru_cache
 from math import hypot
 
 
@@ -44,8 +45,13 @@ def side_y(x,z):
     y += rocker_section((z-sweep)/(1+.38*run))*ease((x-1430)/246)*ease((3210-x)/217)
     y += door_fold(waist-145)*ease((x-935)/854)*ease((3840-x)/596)
     for hx,hz in GRIPS:
-        reach=hypot((x-hx)/79,(z-hz-(x-hx)*.068)/47)
-        y -= 22.5*(1-ease((reach-.46)/.72))
+        # Roll the finger cup into the surrounding skin with matching
+        # curvature at both edges. The feet sit on the flat of the door.
+        if abs(x-hx)<83 and abs(z-hz)<68:
+            dx=abs(x-hx)/63
+            dz=abs(z-hz-(x-hx)*.068)/44
+            u=clamp(((dx**2.6+dz**2.6)**(1/2.6)-.15)/1.08)
+            y-=22.5*(1-u**3*(10+u*(-15+6*u)))
     y += (12-42*ease((z-705)/470))*ease((x-3990)/284)
     y -= 15*ease((x-4005)/217)*ease((z-760)/157)*ease((1212-z)/128)
     return y
@@ -112,7 +118,7 @@ def fascia(s,z,d=0,back=False):
         # corner instead of carrying a constant section into the arch.
         shoulder=ease((w-526)/143)*ease((1056-w)/182)
         dx -= 6.3*exp(-((lip-1)/26)**2)*shoulder
-        dx += 16.2*exp(-((lip+48)/63)**2)*shoulder
+        dx += 7.4*exp(-((lip+48)/55)**2)*shoulder
         # The indicator cutout leans back toward the grille at its foot.
         y -= 25*exp(-((w-551)/66)**2)*ease((916-z)/84)*ease((z-682)/98)
     # Blend into the adjacent door-side surface with a shared tangent.
@@ -141,6 +147,79 @@ def tail_top(w):
     return curve([(0,1143),(232,1144),(356,1149),(485,1160),(610,1178),
                   (680,1191),(710,1199),(722,1202),(827,1190),(959,1192),
                   (1100,belt(4230))],abs(w))
+
+
+# The shut line continues on the same sweep from the roof to the lens.
+# X is measured along the vehicle, Z is the height before fitting the
+# quarter panel. The shoulder turns into the back well past the 4230
+# station where the side and rear surface grids meet.
+hatch_x = Cubic([(1144,4291),(1213,4250),(1300,4194),(1400,4129),
+                 (1490,4073),(1551,4040),(1599,4024)],-.57,-.28)
+corner_y = Cubic([(1064,839),(1114,827),(1144,814),(1177,794),
+                  (1213,side_y(hatch_x(1213),1213))],-.11,-.524)
+
+
+def brow(p):
+    """Carry the shoulder over the lens on both sides of the shut line."""
+    x,y,z=p
+    if z<=1064 or x<=4020 or x>=4410:
+        return p
+    t=ease((z-1064)/76)*ease((x-4036)/194)*ease((4410-x)/180)
+    # Measure down from the sloping beltline at each station. Clamping
+    # the entire quarter at a single height left a crease below the glass.
+    h=z+1213-belt(min(x,4230))
+    width=corner_y(h)-.524*max(0,h-1213)
+    sign=1 if y>0 else -1
+    return p+V((hatch_x(z)-4230,sign*(width-side_y(4230,h)),0))*t
+
+
+def quarter_side(x,z,sg):
+    return brow(side(x,z,sg))
+
+
+def quarter_normal(x,z,sg):
+    if z<=1064 or x<=4020:
+        return shell_norm(x,z,sg)
+    along=quarter_side(x+1,z,sg)-quarter_side(x-1,z,sg)
+    up=quarter_side(x,z+1,sg)-quarter_side(x,z-1,sg)
+    return up.cross(along)*sg
+
+
+def lamp_crown(u):
+    return curve([(0,1156),(.35,1161),(.66,1152),(1,1144)],u)
+
+
+def lamp_shoulder(u,z):
+    w=mix(gate_half(z),1100,u)
+    return w,z+ease((z-1030)/169)*(tail_top(w)-1199)
+
+
+# Flatten the crest over the lamp as it passes the side of the glass.
+# Keep a single, gradual highlight along the D-pillar.
+shoulder_width=Cubic([(858,778),(881,787.3),(913,794.3),(949,796.7),
+                      (995,794.1),(1046,783.9),(1082,774.3),
+                      (1100,corner_y(1213))],.60,-.091)
+
+
+@lru_cache(maxsize=1024)
+def shoulder_offset(w):
+    baseline=brow(fascia(w,tail_top(w),0,True))
+    return (shoulder_width(w)-baseline.y)*ease((w-858)/31)
+
+
+def rear_brow(w,z):
+    p=brow(fascia(w,z,0,True))
+    a=abs(w)
+    if a>858 and z>1150:
+        blend=ease((z-1150)/(tail_top(a)-1150))
+        p.y+=shoulder_offset(a)*blend*(1 if w>0 else -1)
+    return p
+
+
+def brow_normal(w,z):
+    if abs(w)>=1099:
+        return quarter_normal(4230,z,1 if w>0 else -1)
+    return (rear_brow(w+1,z)-rear_brow(w-1,z)).cross(rear_brow(w,z+1)-rear_brow(w,z-1))
 
 
 def bonnet(u,t):
@@ -317,7 +396,7 @@ def gate_half(z):
 
 def bumper_base(w,back):
     if not back:
-        return curve([(0,303),(610,293),(920,297),(1100,317)],abs(w))
+        return curve([(0,303),(520,300),(675,315),(794,327),(926,314),(1100,317)],abs(w))
     # The tailpipe passes through a scallop in the right-hand corner.
     # The heat shield, cover and moulded valance share its edge.
     base=curve([(0,314),(493,319),(696,337),(813,354),(935,383),(1036,390),
@@ -351,10 +430,14 @@ def front_joint(w):
                   (1100,819),(1160,784),(1228,734),(1260,704)],w)
 
 
-def rear_joint(w):
-    return curve([(840,952),(914,956),(950,969),(979,976),(1005,965),
-                  (1052,910),(1097,866),(1128,854),(1173,844),(1306,806),
-                  (1407,784),(1459,754),(1500,717)],w)
+# The cut drops below the clear lens, rolls through one knee and runs
+# almost straight to the arch once the rear quarter is fitted. These
+# stations compensate for the change in height across the wheelhouse.
+rear_joint = Cubic([(840,952),(910,955),(953,947),(984,924),(1011,887),
+                    (1037,844),(1055,818),(1074,802),(1090,797),
+                    (1118,794.3),(1160,794.1),(1230,797.8),(1265,799),
+                    (1303,797.1),(1357,789.6),(1400,781.4),(1440,771),
+                    (1500,739)],0,-.72)
 
 
 def grille_lip(w):
@@ -369,10 +452,10 @@ def grille_hood(w):
 
 # Section through the aperture under the headlight. The perimeter is
 # shared by the painted cover, return flange and removable black bezel.
-insert_high = [(631,579),(634,601),(647,619),(704,624),(790,629),(843,633),
-               (862,626),(876,609),(884,574),(890,533),(901,471),(906,428),(906.5,418)]
-insert_low = [(631,579),(637,555),(671,503),(709,432),(734,405),(752,391),
-              (782,387),(835,386),(867,391),(890,400),(903,410),(906.5,418)]
+insert_high = [(631,581),(634,605),(647,620),(704,625),(790,629),(849,632),
+               (867,625),(880,606),(887,573),(894,536),(901,473),(906,428),(906.5,416)]
+insert_low = [(631,581),(644,553),(673,500),(704,435),(728,400),(751,383),
+              (786,378),(838,378),(870,382),(889,390),(902,402),(906.5,416)]
 insert_ws = [631,631.6,633,635,639,644]+seq(53,650,892)+[896,900,902,904,905.5,906.5]
 insert_center = (779,506)
 
@@ -386,7 +469,11 @@ def bezel_path():
 
 def bezel_point(sg,point,scale,depth):
     w,z=point
-    return fascia(sg*mix(insert_center[0],w,scale),mix(insert_center[1],z,scale),depth)
+    # The inboard tip is nearly flush. Around the outside, the painted
+    # shoulder rolls over the insert, leaving a visible white return even
+    # in a grazing view across the other side of the car.
+    setback=(11*ease((w-746)/143)+2.5*ease((535-z)/119))*ease((1-scale)/.034)
+    return fascia(sg*mix(insert_center[0],w,scale),mix(insert_center[1],z,scale),depth-setback)
 
 
 def fasteners(points):
@@ -402,6 +489,12 @@ def fasteners(points):
     return clips,guides
 
 
+def clip_scale(point):
+    # Narrow the flange under the round blank and carry the fastening
+    # tabs down with their sockets to clear the deep lower collar.
+    return .844+.037*ease((493-point.y)/82)
+
+
 def insert_flange(sg):
     section('Front bumper')
     points=bezel_path()
@@ -412,18 +505,21 @@ def insert_flange(sg):
          [(1,0),(.985,-1),(.966,-5),(.95,-15),(.927,-23),(.91,-25)]],True)
     # The horizontal shelf carries the retaining slots. Leave each cut
     # open through the sheet, with a turned-down inner lip.
-    a,b,c,e=[rim(k,-25) for k in [.91,.874,.814,.762]]
+    def ledge(scale,depth):
+        return [bezel_point(sg,p,scale+(clip_scale(p)-.844)*min(1,(.91-scale)/.036),depth)
+                for p in points]
+    a,b,c,e=[ledge(k,-25) for k in [.91,.874,.814,.762]]
     grid('Handle',[a,b],True)
     grid('Handle',[c,e],True)
-    grid('Trim',[e,rim(.753,-32),rim(.756,-48)],True)
+    grid('Trim',[e,ledge(.753,-32),ledge(.756,-48)],True)
     for i in range(len(points)):
         span=range(i-1,i+3)
         if any(j in clips or j in guides for j in span):
             continue
         j=(i+1)%len(points)
         face('Handle',[b[i],b[j],c[j],c[i]],-BACK)
-    for idx in (clips[6],clips[9]):
-        anchor=bezel_point(sg,points[idx],.727,-30)
+    for idx in (guides[0],guides[2]):
+        anchor=bezel_point(sg,points[idx],.76,-48)
         block('Gunmetal',anchor,(13,24,17),2)
         disc('Steel',anchor-BACK*7,-BACK,6.1,3,16,1)
 
@@ -513,14 +609,18 @@ def rear_corners(sg,hand,upper,strip_patch,hem):
         return z
     us=seq(61)
     heights=[seam(u) for u in us]
-    def panel(levels):
+    def panel(levels,shoulder=False):
         return strip_patch([[upper(u,mix(a,b,t),False)
-                    for u,(a,b) in zip(us,levels)] for t in seq(49)],True)
+                    for u,(a,b) in zip(us,levels)] for t in seq(49)],True,shoulder)
     section('Rear bumper')
     lower=panel([(631,z) for z in heights])
     hem([row[0] for row in lower],-BACK*85,'Handle')
     def return_rim(depth):
-        return [fascia(w,z,-depth,True) for w,z in [upper(u,z,False) for u,z in zip(us,heights)]]
+        # Turn the inner end forward inside the lamp pocket. Extruding
+        # along the lens normal here cut across the service opening.
+        return [mix(fascia(w,z,0,True)-BACK*depth,fascia(w,z,-depth,True),
+                    ease((abs(w)-862)/58))
+                for w,z in [upper(u,z,False) for u,z in zip(us,heights)]]
     grid('Handle',[lower[-1],return_rim(28)])
     tube('Gap',return_rim(-1),1.15,7)
     for p in return_rim(19)[5::15]:
@@ -529,20 +629,28 @@ def rear_corners(sg,hand,upper,strip_patch,hem):
     section('Quarter '+hand,'body',(220,sg*325,165))
     # Above the outboard lamp, the gate has a short horizontal return.
     # Both pressings use the same coordinates along the lens crown.
-    crown=[curve([(0,1156),(.35,1161),(.66,1152),(1,1144)],u) for u in us]
-    high=panel(list(zip(heights,crown)))
+    crown=[lamp_crown(u) for u in us]
+    high=panel(list(zip(heights,crown)),True)
     hem([row[0] for row in high],-BACK*112,'Handle')
     section('Liftgate')
-    cap=strip_patch([[upper(u,mix(z,1199,t),False) for u,z in zip(us,crown)]
-                     for t in seq(9)],True)
-    grid('Satin',[cap[0],[p-BACK*37-RIGHT*sg*14 for p in cap[0]]])
+    # Sweep down from the glass with the same tangent on both sides
+    # of the sill. A second independent interpolation in Y made a
+    # small concave patch in an otherwise convex painted corner.
+    ts=seq(12)
+    ws=seq(61,858,1100)
+    cap=[[gate_apron(w,t,sg) for w in ws] for t in ts]
+    normals=[gate_normal(w,t,sg,apron=True) for t in ts for w in ws]
+    grid('Crystal White Pearl',cap,outside=BACK,normals=normals)
     cut=[row[-1] for row in cap]
-    grid('Crystal White Pearl',[cut,[p-BACK*24-UP*15-RIGHT*sg*19 for p in cut]])
-    section('Quarter '+hand)
-    tube('Reveal',cut,spec.HATCH_SIDE*.47,10)
+    inside=gate_fold(cut,[0]*len(cut),sg)
+    back=[[gate_lining(p,u,0,sg)+UP*(18*(1-ease(t)))
+           for p,u in zip(row,us)] for row,t in zip(cap,ts)]
+    grid('Satin',[cap[0],back[0]])
+    grid('Crystal White Pearl',back,outside=-BACK)
+    grid('Satin',[inside,[row[-1] for row in back]])
 
 
-def cover_side(sg,back):
+def cover_split(back):
     # Find the exact intersection of the separation line and the wheel
     # opening instead of extending a seam underneath an unrelated panel.
     edge=4230 if back else 510
@@ -556,7 +664,13 @@ def cover_side(sg,back):
         x=edge+direction*d
         if cut(x)>bottom_line(x):a=d
         else:b=d
-    stop=edge+direction*a
+    return edge+direction*a,cut
+
+
+def cover_side(sg,back):
+    stop,cut=cover_split(back)
+    edge=4230 if back else 510
+    direction=-1 if back else 1
     xs=seq(40 if back else 16,edge,stop)
     for off in [-.02,0,.4,1,2,4,7,12,18,25,40,55]:
         x=openings[REAR].edges[1]-off if back else openings[FRONT].edges[0]+off
@@ -577,9 +691,13 @@ def cover_side(sg,back):
 
 
 def fascia_panels():
-    def strip_patch(coords,back=False):
-        rows = [[fascia(w,z,0,back) for w,z in row] for row in coords]
-        normals = [fascia_norm(w,z,back) for row in coords for w,z in row]
+    def strip_patch(coords,back=False,shoulder=False):
+        if shoulder:
+            rows=[[rear_brow(w,z) for w,z in row] for row in coords]
+            normals=[brow_normal(w,z) for row in coords for w,z in row]
+        else:
+            rows=[[fascia(w,z,0,back) for w,z in row] for row in coords]
+            normals = [fascia_norm(w,z,back) for row in coords for w,z in row]
         grid('Crystal White Pearl',rows,outside=BACK if back else -BACK,normals=normals)
         return rows
     def hem(line,movement,mat='Trim'):
@@ -613,10 +731,21 @@ def fascia_panels():
     # jambs and quarters stay with the body, including the outer lamps.
     for sg,hand in [(-1,'L'),(1,'R')]:
         def upper(u,z,move):
-            edge = gate_half(z)
-            w = sg*(u*edge if move else mix(edge,1100,u))
-            return w,z+ease((z-1030)/169)*(tail_top(w)-1199)
-        levels = [631,633,636,641,647]+seq(26,653,768)[:-1]+seq(61,768,1076)[:-1]+seq(15,1076,1199)
+            if move:
+                # The combination lamps nest over the folded outer
+                # corners. The metal returns inside their parting wall.
+                inset=mix(8.5,24,ease((z-890)/43))
+                edge=gate_half(z)-inset*(1-ease((z-1126)/35))
+                w=u*edge
+                return sg*w,z+ease((z-1030)/169)*(tail_top(w)-1199)
+            w,h=lamp_shoulder(u,z)
+            return sg*w,h
+        # The last twelve rows continue onto the apron with identical
+        # vertices. A separate tessellation shows the lamp liner through
+        # a diagonal slit in the paint, especially at grazing angles.
+        start=lamp_crown(0)+5
+        levels=([631,633,636,641,647]+seq(26,653,768)[:-1]+seq(61,768,1076)[:-1]+
+                seq(15,1076,start)[:-1]+seq(12,start,1199))
         rear_corners(sg,hand,upper,strip_patch,hem)
         section('Liftgate','body',(636,0,409))
         # Share the glass sill and the 21 intervals of each jamb exactly.
@@ -626,12 +755,20 @@ def fascia_panels():
         across=seq(64,0,split)[:-1]+seq(21,split,1)
         rows = strip_patch([[upper(u,z,True) for u in across] for z in levels],True)
         edge = [row[-1] for row in rows]
-        tube('Gap',[q for q in edge if q.z<1152],spec.HATCH_SIDE/2)
+        # The lamp's own divider takes over behind the clear chamber.
+        tube('Gap',[q+RIGHT*(sg*2.5)-BACK*1.9 for q in edge if q.z<977],
+             spec.HATCH_SIDE/2)
         tube('Gap',rows[0],spec.HATCH_SILL/2)
-        for line in [edge,rows[0],rows[-1][:65]]:
+        for line in [rows[0],rows[-1][:65]]:
             hem(line,-BACK*64,'Crystal White Pearl')
-        grid('Satin',[[q-BACK*65 for q in row] for row in rows],outside=-BACK)
-        tube('Trim',[q-BACK*68 for q in edge],9.5)
+        def gate_back(p):
+            roll=ease((p.z-713)/178)*ease((abs(p.y)-635)/127)
+            return p-BACK*(65-32*roll)-RIGHT*(sg*52*roll)
+        back=[[gate_back(q) for q in row] for row in rows]
+        inner=[row[-1] for row in back]
+        grid('Crystal White Pearl',[edge,inner])
+        grid('Satin',back,outside=-BACK)
+        tube('Trim',[q-BACK*3 for q in inner],9.5)
         block('Trim',(4448,sg*300,901),(45,558,412),22,rot=(0,-.08,0))
         block('Gloss',(4481,sg*410,695),(36,144,45),14)
         cylinder('Aluminum',(4501,sg*9,627),(4467,sg*9,627),5,8)
@@ -655,34 +792,62 @@ def door_x(x,z):
             + 12*exp(-((x-3538)/105)**2-((z-1018)/126)**2)*ease((belt(x)-z)/89))
 
 
-def outer_skin(xs,sg,lo=bottom_line,hi=belt,divs=56):
+def outer_skin(xs,sg,lo=bottom_line,hi=belt,divs=56,grip=None):
     # Keep the upper loops parallel to the swage line. Parametric normals
     # preserve the tangent right across independent swinging panel surfaces.
     rows,normals = [],[]
-    for t in seq(divs):
+    levels=seq(divs)
+    if grip:
+        # Sample the pressed radii closely in both directions. At the
+        # rear the wheel cutout shifts the handle down through the loops.
+        x=grip[0]
+        xs=sorted([a for a in xs if abs(a-x)>101]+seq(48,x-97,x+97))
+        a,b,steps=(36,52,3) if x<2600 else (16,44,2)
+        levels=levels[:a]+seq((b-a)*steps,levels[a],levels[b])+levels[b+1:]
+    for t in levels:
         row = []
         for x in xs:
             z = mix(lo(x),hi(x),t*(1.39-.39*t))
             sx=door_x(x,z)
-            row.append(side(sx,z,sg))
-            normals.append(shell_norm(sx,z,sg))
+            row.append(quarter_side(sx,z,sg))
+            normals.append(quarter_normal(sx,z,sg))
         rows.append(row)
     grid('Crystal White Pearl',rows,outside=RIGHT*sg,normals=normals)
     return rows
 
 
-def fuel_aperture(lo,stop):
+FILLER=(3932,977,104,88)
+
+
+def quarter_stations(stop):
+    # Shared between the quarter skin, the D-pillar and the window sill.
+    # In particular, do not let either side of the filler opening end in
+    # the middle of another patch's edge.
+    cx,_,rx,_=FILLER
+    left,right=cx-rx,cx+rx
+    xs=seq(26,3538,left)+seq(40,left,right)+seq(38,right,4230)+[stop]
+    for k in [.3,1,3,6,9]:
+        xs.extend((left+k,right-k))
+    return sorted(set(xs))
+
+
+def quarter_skin(lo,stop,sg):
+    cx,cz,rx,rz=FILLER
+    def dz(x):
+        return rz*sqrt(max(0,1-((x-cx)/rx)**2)) if sg>0 else 0
+    xs=quarter_stations(stop)
+    lower=outer_skin(xs,sg,lo=lo,hi=lambda x:cz-dz(x),divs=35)
+    upper=outer_skin(xs,sg,lo=lambda x:cz+dz(x),divs=31)
+    return lower+upper
+
+
+def fuel_aperture(stop):
     # Passenger side filler neck with an inset bay, tether, cap, and latch.
-    cx,cz=3932,977
-    rx,rz=104,88
+    cx,cz,rx,rz=FILLER
     def dz(x):
         return rz*sqrt(max(0,1-((x-cx)/rx)**2))
     left,right = cx-rx,cx+rx
-    xs=sorted(set(seq(32,left,right)+[left+k for k in [.3,1,3,6,9]]+[right-k for k in [.3,1,3,6,9]]))
-    outer_skin(seq(18,3538,left),1)
-    outer_skin(sorted(seq(39,right,4230)+([stop] if stop>right else [])),1,lo=lo)
-    outer_skin(sorted(xs+([stop] if stop<right else [])),1,lo=lo,hi=lambda x:cz-dz(x),divs=19)
-    outer_skin(xs,1,lo=lambda x:cz+dz(x),divs=19)
+    xs=[x for x in quarter_stations(stop) if left<=x<=right]
     pairs = [(x,cz-dz(x)) for x in xs]+[(x,cz+dz(x)) for x in xs[::-1]]
     rim = [side(x,z,1) for x,z in pairs]
     c = side(cx,cz,1)
@@ -726,12 +891,13 @@ def side_panels(sg,hand):
             lo,stop=cover_side(sg,name=='Quarter')
             xs=sorted(set(xs+[stop]))
             section(label)
-        if name=='Quarter' and sg>0:
-            fuel_aperture(lo,stop)
-            section(label)
-            rows = [[side(x,mix(lo(x),belt(x),t),sg) for x in xs] for t in seq(50)]
+        if name=='Quarter':
+            rows=quarter_skin(lo,stop,sg)
+            if sg>0:
+                fuel_aperture(stop)
+                section(label)
         else:
-            rows = outer_skin(xs,sg,lo=lo)
+            rows = outer_skin(xs,sg,lo=lo,grip=GRIPS[0 if name=='Front door' else 1] if door else None)
         # Folded seams, inner skins and outer weatherstrip. The trailing
         # edge of the rear door follows the arch instead of cutting through it.
         if door:
@@ -945,17 +1111,91 @@ def rear_window(u,t):
     x = mix(start.x,4167-50*b*b,t)+17*sin(t*pi)
     if a>.85:
         v=clamp((a-.85)/.15)
-        outer=fascia(mix(722,1100,v),tail_top(mix(722,1100,v)),0,True)
+        w=mix(722,1100,v)
+        outer=rear_brow(w,tail_top(w))
         # The upper liftgate wraps out to the side of the outer lamp.
         # Its one shut line is also the rear edge of the fixed D-pillar.
-        edge_x=mix(4230,4004,t)+8*sin(pi*t)
         edge_z=mix(1213,1599,t)+7*sin(t*pi)+104*t**8*(1-t)
-        yt=glass_y(4004,1599)
-        x=mix(outer.x,mix(4117,4004,v),t)+mix(17,8,v)*sin(t*pi)
+        edge_x=hatch_x(edge_z)
+        xt=hatch_x(1599)
+        yt=glass_y(xt,1599)
+        x=mix(outer.x,mix(4117,xt,v),t)+mix(17,0,v)*sin(t*pi)
+        x+=(edge_x-mix(hatch_x(1213),xt,t))*v
         z=mix(outer.z,1615-6*v-10*v*v,t)+mix(4,7,v)*sin(t*pi)+mix(142,104,v)*t**8*(1-t)
         y=mix(outer.y,mix(515,yt,1-(1-v)**1.33),t)
-        y+=mix(8*sin(t*pi),glass_y(edge_x,edge_z)-mix(glass_y(4230,1213),yt,t),v)
+        y+=mix(8*sin(t*pi),glass_y(edge_x,edge_z)-mix(glass_y(hatch_x(1213),1213),yt,t),v)
     return V((x,h*y,z))
+
+
+def gate_gap(w,t=0):
+    # The outer radius rolls back 2 mm before it meets the inner skin.
+    return mix((spec.HATCH_SIDE+2)*ease((w-1041)/59),10,ease((t-.795)/.205))
+
+
+def gate_shoulder(w,t,sg):
+    u=.85+.15*(w-722)/378
+    return rear_window(sg*u,t)+BACK*gate_gap(w,t)
+
+
+@lru_cache(maxsize=768)
+def apron_rail(w,sg):
+    u=(w-858)/242
+    start=lamp_crown(u)+5
+    a,z=lamp_shoulder(u,start)
+    base=rear_brow(sg*a,z)+BACK*gate_gap(a)
+    end=gate_shoulder(w,0,sg)
+    tangent=gate_shoulder(w,.001,sg)-end
+    change=tangent*((end.z-base.z)/tangent.z)-(end-base)
+    return base,end,change
+
+
+def gate_apron(w,t,sg):
+    base,end,change=apron_rail(w,sg)
+    p=mix(base,end,t)+change*t*(t-1)
+    if w<906:
+        a,z=lamp_shoulder(0,mix(lamp_crown(0)+5,1199,t))
+        root,top,bend=apron_rail(858,sg)
+        correction=fascia(sg*a,z,0,True)-(mix(root,top,t)+bend*t*(t-1))
+        p+=correction*ease((906-w)/48)
+    return p
+
+
+def gate_normal(w,t,sg,apron=False):
+    surface=gate_apron if apron else gate_shoulder
+    a=surface(min(1100,w+1),t,sg)-surface(max(858 if apron else 722,w-1),t,sg)
+    b=surface(w,min(1,t+.001),sg)-surface(w,max(0,t-.001),sg)
+    n=a.cross(b).normalized()*sg
+    # Keep the tangent of the centre panel at the inner end of the
+    # lamp shelf, then roll across the new corner in one light band.
+    blend=ease((w-858)/28) if apron else max(ease((w-858)/28),ease(t/.13))
+    if blend==1:return n
+    lower=brow_normal(sg*w,tail_top(w)).normalized()
+    return mix(lower,n,blend).normalized()
+
+
+def gate_fold(path,ts,sg):
+    # The outer sheet curls in around the inner pressing. Its dark
+    # edge moves with the lid, uncovering the body-colour water channel.
+    def row(x,w):
+        def inward(t):
+            turn=ease((t-.69)/.29)
+            return mix(-RIGHT*sg,-UP,turn)*(1-.48*turn)
+        return [p+BACK*x+inward(t)*w for p,t in zip(path,ts)]
+    rows=[path,row(-1.1,.4),row(-1.9,1.4),row(-2.2,3),row(-2,8),row(-1.1,11)]
+    grid('Crystal White Pearl',rows,outside=BACK)
+    grid('Gap',[row(-2,4),row(-6.4,5)])
+    tube('Reveal',row(-4,1.75),2.43,10)
+    return rows[-1]
+
+
+def gate_lining(p,s,t,sg):
+    # Form the return beneath the rear light shelf and taper it before
+    # it passes the strut clevis. The inner edge follows the rear glass.
+    edge=ease((s-.32)/.68)
+    corner=ease((t-.65)/.35)
+    depth=mix(31,1,edge)*(1-corner)
+    span=mix(15,21,edge)*(1-corner)
+    return p-BACK*depth-RIGHT*(sg*span)-UP*(8-2*corner)
 
 
 def roof(u,t):
@@ -972,6 +1212,38 @@ def roof(u,t):
     return p
 
 
+def roof_cut(u):
+    # The front edge of the gate cap is almost straight. The bowed top
+    # of the backlight is farther aft, particularly above the hinges.
+    first=1954+72*abs(u)**2.35
+    return (hatch_x(1599)-first)/(rear_window(u,1).x-first)
+
+
+def header_edge(u):
+    return roof(u,roof_cut(u))
+
+
+def gate_cap():
+    # The strip between the rain gutter and the rear glass is part of
+    # the lid. Close its leading edge and the underside of the pressing.
+    us=seq(108,-1,1)
+    def skin(u,t):
+        a=header_edge(u)
+        b=rear_window(u,1)
+        return (mix(a,b,t)+UP*(sin(pi*t)*4*(1-u**8))
+                +BACK*mix(7,gate_gap(722,1),t))
+    rows=[[skin(u,t) for u in us] for t in seq(12)]
+    grid('Crystal White Pearl',rows,outside=UP)
+    inner=[[p-UP*mix(6,13,(1-u**8)*v)+BACK*2 for u,p in zip(us,row)]
+           for row,v in zip(rows,seq(12))]
+    grid('Crystal White Pearl',inner,outside=-UP)
+    grid('Crystal White Pearl',[rows[0],inner[0]],outside=-BACK)
+    grid('Trim',[rows[-1],inner[-1]],outside=BACK)
+    for i in [0,-1]:
+        grid('Crystal White Pearl',[[row[i] for row in rows],[row[i] for row in inner]])
+    tube('Reveal',[p-BACK*1.95-UP*2.44 for p in rows[0]],1.87,12)
+
+
 def side_glass(x,z,sg,d=0):
     return V((x,sg*(glass_y(x,z)+d),z))
 
@@ -979,14 +1251,17 @@ def side_glass(x,z,sg,d=0):
 def glazing():
     section('Roof panel','body',(0,0,712))
     # Factory solid roof, matching the Base Plus configuration.
-    patch('Crystal White Pearl',roof,seq(66,-1,1),68,UP)
-    patch('Headliner',lambda u,t:roof(u,t)-UP*41,seq(36,-1,1),43,-UP)
+    def fixed(u,t):
+        return roof(u,t*roof_cut(u))
+    patch('Crystal White Pearl',fixed,seq(108,-1,1),68,UP)
+    patch('Headliner',lambda u,t:fixed(u,t)-UP*41-BACK*(49*ease((t-.86)/.14)),
+          seq(36,-1,1),43,-UP)
     for sg in [-1,1]:
         # Flush roof-ditch moulding in a painted channel.
-        tube('Satin',[roof(sg*.907,t)-UP*1.8 for t in seq(90)],3.1,10)
-        tube('Crystal White Pearl',[roof(sg*.921,t)-UP*3 for t in seq(90)],4.1,10)
+        tube('Satin',[fixed(sg*.907,t)-UP*1.8 for t in seq(90)],3.1,10)
+        tube('Crystal White Pearl',[fixed(sg*.921,t)-UP*3 for t in seq(90)],4.1,10)
         tube('Crystal White Pearl',[roof(sg,t)-UP*3-RIGHT*sg*2 for t in seq(68)],4,12)
-        tube('Headliner',[roof(sg,t)-UP*37-RIGHT*sg*31 for t in seq(68)],20,10)
+        tube('Headliner',[roof(sg,t)-UP*37-RIGHT*sg*31 for t in seq(68,0,.965)],20,10)
         for v in [.172,.346,.521,.697]:
             tube('Crystal White Pearl',[roof(sg*v,t)-UP*5 for t in seq(56,.29,.91)],6.3,9)
     # Roof-mounted antenna. The shell flares out to a gasket at its
@@ -1006,11 +1281,14 @@ def glazing():
     face('Grip',antenna[-1],UP,True)
     for sg,hand in [(-1,'L'),(1,'R')]:
         section('Roof rail '+hand,'body',(0,sg*142,938))
-        stations=seq(68,.071,.965)
+        # The rear feet sit entirely ahead of the roof cut, including
+        # the rubber gasket under the end of the optional rail.
+        end=roof_cut(.871)-.021
+        stations=seq(68,.071,end)
         height=spec.RAIL_HEIGHT-13-max(roof(sg*.871,t).z for t in stations)
         def foot(t):
             p = roof(sg*.871,t)
-            lift = min(ease((t-.071)/.128),ease((.965-t)/.113))
+            lift = min(ease((t-.071)/.128),ease((end-t)/.113))
             return p + UP*mix(-8,height,lift)
         rails = [foot(t) for t in stations]
         # Low oval extrusions with shaped, tapered end feet.
@@ -1019,7 +1297,7 @@ def glazing():
         for k in (0,-1):
             face('Trim',rail_rows[k])
         tube('Gunmetal',[p+RIGHT*sg*18+UP*7 for p in rails],1.8,7)
-        for a,b in [(.066,.216),(.491,.526),(.835,.972)]:
+        for a,b in [(.066,.216),(.491,.526),(end-.13,end+.006)]:
             ts=seq(24,a,b)
             paths=[]
             for r in [-1,1]:
@@ -1123,39 +1401,32 @@ def glazing():
         for t in seq(43):
             path=[]
             for w in across:
-                u=.85+.15*(w-722)/378
-                p=rear_window(u*sg,t)
-                a=rear_window(min(1,u+.002)*sg,t)-rear_window(max(.85,u-.002)*sg,t)
-                b=rear_window(u*sg,min(1,t+.002))-rear_window(u*sg,max(0,t-.002))
-                n=a.cross(b).normalized()*sg
-                lower=fascia_norm(sg*w,tail_top(w),True).normalized()
-                highlights.append(mix(lower,n,ease(t/.13)).normalized())
+                p=gate_shoulder(w,t,sg)
+                highlights.append(gate_normal(w,t,sg))
                 path.append(p)
             shoulder.append(path)
         grid('Crystal White Pearl',shoulder,outside=BACK,normals=highlights)
         sill=[ring[-1] for ring in shoulder]
-        # The deep return at the lamp flattens to a folded edge at
-        # the roof. A full-depth flange would sweep across the stay.
-        hem,lip=[],[]
-        for p,t in zip(sill,seq(len(sill))):
-            k=ease((t-.35)/.346)
-            q=p-BACK*mix(24,4,k)-UP*mix(15,5,k)-RIGHT*sg*mix(19,1,k)
-            hem.append(q)
-            lip.append(q-BACK*mix(47,2.7,k)-RIGHT*sg*mix(25,1,k))
-        grid('Crystal White Pearl',[sill,hem])
-        grid('Handle',[hem,lip])
-        section('Quarter '+hand)
-        # The inner pinchweld and rubber are fitted in cargo.reveal.
-        tube('Reveal',sill,spec.HATCH_SIDE*.47,10)
-        section('Liftgate')
+        ts=seq(len(sill)-1)
+        edge=gate_fold(sill,ts,sg)
+        back=[[gate_lining(p,(w-858)/242,t,sg) for p,w in zip(row,across)]
+              for row,t in zip(shoulder,ts)]
+        grid('Crystal White Pearl',back,outside=-BACK)
+        grid('Satin',[edge,[row[-1] for row in back]])
+        grid('Trim',[[row[0] for row in shoulder],[row[0] for row in back]])
+        grid('Crystal White Pearl',[shoulder[-1],back[-1]])
         # Matching clevis pins. Viewer computes the telescoping shaft between them.
         p=V(spec.handed(spec.STAY_EYE,sg))
-        block('Handle',p+BACK*23,(57,41,51),7)
-        disc('Cast',p,RIGHT,11,42,12)
+        # The clevis bolts to the return just inside the lamp shelf.
+        # Recess the base, then step out to the cylinder's spherical eye.
+        block('Garnish',p+BACK*26-RIGHT*sg*15,(14,36,46),5)
+        block('Garnish',p+BACK*11-RIGHT*sg*15,(29,8,25),3)
+        disc('Cast',p-RIGHT*sg*8,RIGHT,6.5,19,20,1.2)
+        oval('Trim',p,(10,10,10))
     # Short, body-color header on the US base trim. A continuous return
     # from the roof replaces a separate overhanging wing.
     def header(u,t):
-        top=rear_window(u,1)
+        top=rear_window(u,1)+BACK*gate_gap(722,1)
         # Tangent roll into the frit at each top corner. The header
         # tapers gradually, then turns down into the side seal.
         corner=1-sqrt(1-clamp((abs(u)-.744)/.106)**2)
@@ -1165,10 +1436,10 @@ def glazing():
     cap=[-u for u in reversed(border[1:])]+seq(66,-.744,.744)+border[1:]
     patch('Crystal White Pearl',header,cap,18,(1,0,1))
     grid('Ceramic',[[header(u,1)-UP*h for u in cap] for h in [0,6]])
-    tube('Reveal',[header(u,0)-UP*1.8 for u in seq(112,-1,1)],2.3,8)
+    gate_cap()
     for sg in [-1,1]:
         grid('Crystal White Pearl',[[header(sg*.85,t) for t in seq(22)],
-              [rear_window(sg*.862,1-.247*t) for t in seq(22)]])
+              [gate_shoulder(752.24,1-.247*t,sg) for t in seq(22)]])
     def third(u,t):
         return header(u*(.338-.049*t),.152+.69*t)+BACK*4+UP*1
     patch('Red lens',third,seq(54,-1,1),8,BACK)
@@ -1388,6 +1659,12 @@ def windows(sg,hand):
         return x+shift(x)*t
     def surface(x,v,d=0):
         k=sel(x,v)
+        if x>=4036:
+            edge=quarter_side(x,belt(x),sg)
+            z=mix(edge.z,topline(edge.x),v)
+            p=side_glass(edge.x,z,sg,d)
+            p.y+=(edge.y-sg*glass_y(edge.x,edge.z))*(1-ease(v))
+            return p
         return side_glass(k,mix(belt(k),topline(k),v),sg,d)
     def upper(x):
         z = curve([(1442,1116),(1510,1181),(1739,1366),(1944,1498),(2066,1553),
@@ -1406,26 +1683,40 @@ def windows(sg,hand):
     def sash(x,t,d=0):
         return surface(x,mix(zfrac(x,lower),zfrac(x,upper),t),d)
     section('Pillars '+hand,'body',(0,sg*391,373))
-    for x0,x1 in [(1400,1442),(4036,4230)]:
-        patch('Crystal White Pearl',lambda x,t:surface(x,t),seq(22,x0,x1),19,RIGHT*sg)
+    quarter=quarter_stations(cover_split(True)[0])
+    for xs in [seq(22,1400,1442),[x for x in quarter if x>=4036]]:
+        levels=seq(19)
+        if xs[0]==4036:
+            # This is one pressing below and behind the fixed glass.
+            # Keep the return on its quarter in the exploded view and
+            # quantize both sides of the shared edge in the same mesh.
+            section('Quarter '+hand)
+            # Follow the curves above and below the fixed pane right up
+            # to its end. Both grids share the same vertical stations.
+            a,b=zfrac(4036,lower),zfrac(4036,upper)
+            levels=seq(11,0,a)+seq(11,b,1)
+        rows=[[surface(x,v) for x in xs] for v in levels]
+        grid('Crystal White Pearl',rows,outside=RIGHT*sg)
+        section('Pillars '+hand)
         def lining(x,t):
             p=surface(x,t,-45)
             # The D-pillar felt stops on the cabin side of the pinch
             # weld, leaving the painted jamb clear with the hatch up.
-            return p-BACK*(60*ease((x-3994)/148))
-        patch('Headliner',lining,seq(22,x0,x1),12,-RIGHT*sg)
+            corner=ease((x-3992)/49)*ease((p.z-1340)/182)
+            return p-BACK*(78*ease((x-3994)/148)+49*corner)-RIGHT*(sg*12*corner)
+        patch('Headliner',lining,xs,12,-RIGHT*sg)
     for x0,x1,label in [(1442,2564,'Front door '),(2564,3538,'Rear door '),(3538,4036,'Quarter ')]:
         section('Pillars '+hand)
         xs=seq(round((x1-x0)/17),x0,x1)
         if label=='Quarter ':
-            xs=xs[:-3]+[3990,4002,4012,4020,4026,4030,4033,4035,4036]
+            xs=[x for x in quarter if x<=4036]
         for bottom in [False,True]:
             if bottom:
                 section(label+hand)
             af = [zfrac(x,lower if bottom else upper) for x in xs]
             def line(t,d):
                 return [surface(x,a*t if bottom else mix(a,1,t),d) for a,x in zip(af,xs)]
-            grid('Crystal White Pearl',[line(v,0) for v in seq(6)],outside=RIGHT*sg)
+            grid('Crystal White Pearl',[line(v,0) for v in seq(11 if label=='Quarter ' else 6)],outside=RIGHT*sg)
             if not bottom:
                 # The A-pillar already has a formed cabin-side cover.
                 # Taper the structural return behind it, away from the
@@ -1436,7 +1727,8 @@ def windows(sg,hand):
                     def depth(x):
                         lip=18*t*(1-ease((x-1836)/145))
                         return -39+lip-22*ease((x-1955)/223)
-                    return [surface(x,mix(a,1,t),depth(x)) for x,a in zip(xs,af)]
+                    return [surface(x,mix(a,1,t),depth(x))-BACK*(t*48*ease((x-3952)/84))
+                            for x,a in zip(xs,af)]
                 inner = return_edge(0)
                 grid('Headliner',[inner,return_edge(1)],outside=-RIGHT*sg)
                 grid('Liner',[line(0,0),inner])

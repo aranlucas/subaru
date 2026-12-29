@@ -61,7 +61,9 @@ def side_lining(sg,hand):
     section('Roof panel')
     rows=[]
     for t in seq(59):
-        p=roof(sg,t)-UP*38
+        # The last section tucks behind the folded D-pillar. Terminate
+        # the felt and its edge bead before the stamped water channel.
+        p=roof(sg,t)-UP*38-BACK*(42*ease((t-.875)/.125))
         # A broad cantrail curves across the corner of the front door.
         # Tuck the headliner behind the visor and wrap it under the grab
         # handle instead of terminating in a thin visible sheet.

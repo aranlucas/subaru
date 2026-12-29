@@ -53,7 +53,8 @@ def liftgate_case(sign):
     n=-BACK
     u=RIGHT*sign
     def face_at(w,z,d):
-        return fascia(w*sign,z,0,True)+BACK*d
+        inset=9.5*ease((w-783)/64)*ease((4-d)/17)
+        return fascia(w*sign,z,0,True)+BACK*d-u*inset
     def back(w,z,h=0):
         return face_at(w,z,-15-6*ease((815-w)/127)-h)
     def front(w,z,h=0):
@@ -151,7 +152,7 @@ def quarter_case(sign, outline, wrap, skin):
         return fascia(sign*w,h,0,True)
     def rear(w,h,d=0):
         p=outside(w,h)
-        drop=13+29*ease((w-858)/82)
+        drop=5.6+36.4*ease((w-874)/102)
         p.x=mix(p.x,4350,.035)-4
         p.z=mix(h,1051,.048)
         return p+n*(drop+d)
@@ -211,17 +212,17 @@ def quarter_case(sign, outline, wrap, skin):
             bolt(end+BACK*5,BACK,6.6)
     bracket(mount.x,mount.z,False)
     bracket(mount.x+31,mount.z-124,True)
-    holder=back(927,963,21)
+    holder=back(998,970,21)
     disc('Trim',holder-n*6,n,27.6,42,30,4)
     socket(holder+n*15,n,13.8)
-    junction=back(984,1034,27)
+    junction=back(1051,1044,27)
     block('Trim',junction-n*10,(38,31,31),5)
     connector(junction,n,BACK)
     for j,mat in enumerate(['Rubber','Coolant','Red']):
         x=j*4-4
         pipe(mat,[holder+n*25+BACK*x,holder+n*34+BACK*x,
-                  holder+n*36+UP*16+BACK*x,back(959+x,975,43),
-                  back(974+x,1002,32),junction-UP*10+BACK*x],1.66,8)
+                  holder+n*36+UP*16+BACK*x,back(1022+x,983,43),
+                  back(1039+x,1012,32),junction-UP*10+BACK*x],1.66,8)
     # Short locating pin ahead of the outer connector.
     pin=back(1054,1076,4)
     disc('Rubber',pin,n,7,9,18)

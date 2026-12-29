@@ -5,7 +5,8 @@ with different forming offsets. The painted outer edge is sampled from the
 same pressings as the bumper, the D-pillar and the roof.
 """
 from geometry import *
-from coachwork import fascia, gate_half, tail_top, rear_window
+from coachwork import (fascia,gate_half,header_edge,lamp_crown,lamp_shoulder,
+                       rear_brow,rear_window,tail_top)
 
 BEAD = 16
 LOWER = spec.GATE_LOWER/2+BEAD
@@ -24,6 +25,17 @@ def gate(z):
 
 def upper(u,t):
     return V(spec.installed('Quarter R',rear_window(u,t)))
+
+
+def corner(w,z):
+    return V(spec.installed('Quarter R',rear_brow(w,z)))
+
+
+def lamp_pocket(width,z):
+    # Both the steel and the liner step forward beneath the socket.
+    upper=39*ease((width-661)/44)*ease((783-width)/42)*ease((1287-z)/45)
+    lower=28*ease((width-672)/43)*ease((780-width)/34)*ease((z-828)/89)
+    return mix(lower,upper,ease((z-1118)/80))
 
 
 def reveal():
@@ -48,9 +60,13 @@ def reveal():
         rail(gate(z),inside)
     # The corner of the lamp lies in front of the gate joint. The D
     # pillar turns along its upper rim towards the side of the car.
-    rail(land(934,1157),(4358,655,1233))
-    rail(land(1028,1151),(4334,648,1264))
-    rail(land(1100,1144),(4306,638,1294))
+    def crown(u):
+        return corner(*lamp_shoulder(u,lamp_crown(u)))
+    rail(crown(1/3),(4358,655,1233))
+    rail(crown(2/3),(4334,648,1264))
+    end=lamp_crown(1)
+    first_corner=len(pairs)
+    rail(crown(1),(4306,638,1294))
     rail(upper(1,0),(4272,626,1329))
     # The bulb passes behind the bracket, then bends around the hinge
     # before flattening out under the header. The upper taper follows
@@ -59,15 +75,40 @@ def reveal():
         (.22,(4223,606,1382)),(.43,(4167,585,1438)),(.65,(4106,561,1496)),
         (.82,(4092,536,1535)),(.93,(4089,508,1559)),(1,(4087,463,1582))]:
         rail(upper(1,t),inside)
-    for u,inside in [(.926,(4082,411,1597)),(.85,(4078,337,1602)),
-                     (.66,(4077,230,1605)),(.36,(4080,125,1607)),(0,(4081,0,1607))]:
-        rail(upper(u,1),inside)
+    header_stations=[(1, pairs[-1][1]),(.926,(4082,411,1597)),(.85,(4078,337,1602)),
+                     (.66,(4077,230,1605)),(.36,(4080,125,1607)),(0,(4081,0,1607))]
+    def roof_lip(u):
+        return V(spec.installed('Roof panel',header_edge(u)))
+    for u,inside in header_stations[1:]:
+        rail(roof_lip(u),inside)
     # A single closed loop avoids the pinched mitres and open ends of
     # four independent rubber strips. Use the same rail for the trim.
+    steps=5
     def loop(idx):
         half=[p[idx] for p in pairs]
-        return spline(half+[V((p.x,-p.y,p.z)) for p in half[-2:0:-1]],5,True)
+        return spline(half+[V((p.x,-p.y,p.z)) for p in half[-2:0:-1]],steps,True)
     skin,seal=loop(0),loop(1)
+    # Sample the steel edge itself. A separate interpolated outline
+    # rounds over the lamp corner and can leave daylight at the roof.
+    rail_start=first_corner*steps
+    stations=[0,.22,.43,.65,.82,.93,1]
+    for i in range(-3*steps,7*steps+1):
+        k=rail_start+i
+        if i<0:
+            p=crown(1+i/(3*steps))
+        elif i<steps:
+            p=corner(*lamp_shoulder(1,mix(end,1199,i/steps)))
+        else:
+            j=min((i-steps)//steps,len(stations)-2)
+            p=upper(1,mix(stations[j],stations[j+1],i/steps-1-j))
+        skin[k]=p
+        skin[-k]=V((p.x,-p.y,p.z))
+    for j,((a,_),(b,_)) in enumerate(zip(header_stations,header_stations[1:])):
+        for l in range(1,steps+1):
+            k=rail_start+(7+j)*steps+l
+            p=roof_lip(mix(a,b,l/steps))
+            skin[k]=p
+            skin[-k]=V((p.x,-p.y,p.z))
     normals=[]
     for i,p in enumerate(seal):
         tangent=seal[(i+1)%len(seal)]-seal[i-1]
@@ -77,14 +118,42 @@ def reveal():
     radii=[BEAD-4.6*ease((p.z-1156)/74) for p in seal]
     def line(out,depth):
         return [p+(n*out+BACK*depth)*(r/BEAD) for p,n,r in zip(seal,normals,radii)]
-    def press(u,depth,swell=0):
+    def press(u,depth,swell,rake,drop):
         pts=[]
-        for p,q,n in zip(skin,seal,normals):
+        for i,(p,q,n) in enumerate(zip(skin,seal,normals)):
             # Clearance behind the folded inner skin of the closed gate.
             side=ease((abs(p.y)-511)/139)
             bow=ease((p.z-1164)/185)
             offset=depth*(1-.59*bow)*(.92+.08*side)
             a=mix(p,q,u)-BACK*offset+n*swell
+            # Roll into the rain trough on both D-pillars. The drawn
+            # flange drops inboard as well as forwards. A second small
+            # bend runs down the outside of the flat stay mounting land.
+            station=(min(i,len(skin)-i)-rail_start)/steps
+            channel=ease((station+1.55)/1.55)*ease((8.5-station)/1.5)
+            if channel:
+                slope=(q.x-p.x)*u*(1-ease((u-.15)/.49))
+                inner=mix(p,q,u)-BACK*(rake+slope)-n*drop
+                a=mix(a,inner,channel)
+            # The channel turns over the lamp, under the moving hem.
+            # Set the first bend down before climbing towards the seal.
+            if -3<station<.4:
+                rim=ease((station+3)/.71)*ease((.4-station)/.9)
+                seat=mix(p.z-5*ease(u/.115),q.z,ease((u-.22)/.78))
+                a.z=mix(a.z,seat,rim)
+            if 828<a.z<1287:
+                # The recess belongs to the upright light pocket.
+                # Fade it before the rail turns onto the D-pillar.
+                support=ease((a.x-4273)/64)*ease(u/.14)*ease((1-u)/.11)
+                a.x-=lamp_pocket(abs(a.y),a.z)*support
+            # The header drops in front of the hinge pins. Keep the
+            # underside low until the lip rolls out beneath the seal.
+            if station>7:
+                seat=ease((station-7)/1.54)
+                wall=mix(p,q,u)
+                wall.x=mix(p.x-17*ease(u/.34),q.x-12,ease((u-.65)/.35))
+                wall.z-=13*ease((u-.24)/.51)*(1-ease((u-.78)/.22))
+                a=mix(a,wall,seat)
             # Dish the centre of the sill between the fixed bumper
             # seam and the rubber seat. Roll up into the two end cups.
             if q.z<724:
@@ -93,15 +162,26 @@ def reveal():
                 a.z-=dish*ease(u/.1)*(1-ease((u-.5)/.35))*(1-ease((q.z-698)/26))
             pts.append(a)
         return pts
-    pressing=[press(v,d,h) for v,d,h in [
-        (0,1,0),(.006,11,-.3),(.024,33,-.5),(.051,57,-1.4),(.109,78,-2.5),
-        (.158,80,-3.2),(.25,70,-2),(.49,53,0),(.71,41,0),(.80,33,1),
-        (.86,22,1.7),(.91,19,1.1),(.982,16,0),(1,12,0)]]
+    pressing=[press(*row) for row in [
+        (0,1,0,0,0),(.006,11,-.3,-.52,.5),(.014,24,-.4,-.65,1.2),
+        (.024,33,-.5,-.33,2.2),(.042,49,-1,1.8,5.1),(.051,57,-1.4,3.3,6.8),
+        (.075,68,-1.9,7.3,10.6),(.096,75,-2.3,10.9,13.2),(.109,78,-2.5,13.2,14.6),
+        (.131,79,-3,16.9,15.9),(.158,80,-3.2,20.9,17.1),(.181,78,-2.9,22.7,17.9),
+        (.195,77,-2.7,22.9,18.3),(.221,74,-2.4,21.6,18.8),(.25,70,-2,17.3,18.8),
+        (.267,69,-1.9,16.2,18.7),(.284,67,-1.7,16.8,18.55),(.302,66,-1.6,19.2,18.37),
+        (.327,64,-1.2,23,18),(.35,63,-1,24.6,17.45),(.39,60,-.8,25.1,15.9),
+        (.43,57,-.5,25.2,13.6),(.49,53,0,24.5,10.1),(.60,47,0,20.2,5.9),
+        (.71,41,0,17.4,2.5),(.80,33,1,14.9,1.5),(.86,22,1.7,13.2,.6),
+        (.91,19,1.1,12.8,0),(.982,16,0,12.4,0),(1,12,0,12,0)]]
     grid('Crystal White Pearl',pressing,True,outside=BACK)
     strut_plates(pressing)
     # The pinchweld behind the bulb, inner return, twin rubber lips and
     # compressible tubular seal are different sections of the same loop.
-    grid('Satin',[line(d,x) for d,x in [(20,-43),(11,-16),(7,-12),(6,1)]],True)
+    # The long backing flange beside each lamp shortens to a rolled
+    # lip above the opening, clear of the moving edge of the roof cap.
+    flange=[p+(n*20-BACK*43)*(r/BEAD)*(1-.39*ease((p.z-1498)/80))
+            for p,n,r in zip(seal,normals,radii)]
+    grid('Satin',[flange,line(11,-16),line(7,-12),line(6,1)],True)
     grid('Trim',[line(d,x) for d,x in [(-3,-79),(-7,-51),(-13,-37),(-14,-19),(-12,-3)]],True)
     tube('Weatherstrip',seal,radii,18,True)
     tube('Rubber',line(15.1,3),3.1,9,True)
@@ -189,6 +269,9 @@ def lamp_trim(sign,seal):
         p=mix(inside(z),outside(z),u)
         p.x-=14*ease((u-.69)/.23)*(1-ease((u-.96)/.04))
         p.x+=5*sin(pi*u)-6*ease((z-1057)/62)
+        # Dish the cap beneath the moving socket. Taper back into the
+        # upright face below the lamp and retain the slender outer lip.
+        p.x-=lamp_pocket(p.y,z)
         p.y*=sign
         return p
     ts=seq(34)
@@ -276,19 +359,21 @@ def strut_plates(pressing):
     # The fastening tabs sit flush while a pair of folded ribs carries
     # the ball pin out to its specified span on the body.
     from mathutils.bvhtree import BVHTree
-    frame=sections['Rear gate frame']
-    start_face=len(frame.polygons)
     w=len(pressing[0])
     shell=BVHTree.FromPolygons([p for row in pressing for p in row],
         [(k,k+1,k+1+w,k+w) for i in range(len(pressing)-1)
          for k in range(i*w,(i+1)*w-1)])
     for s in [-1,1]:
-        q=V(spec.installed('Luggage tub',spec.handed(spec.STAY_BRACKET,s)))
+        q=V(spec.installed('Luggage tub',spec.handed(spec.STAY_FOOT,s)))
+        hole=V(spec.handed(spec.STAY_BRACKET,s))+UP*spec.REAR_RISE
         def surface(u,v,d=0):
-            # A tapered outer ear leaves room for the overhanging
-            # corner of the gate at three quarters of the way up.
-            relief=4.5*ease((v+31)/37)*ease((u+6)/19)
-            start=q+V((260,s*(35+u-.471*v-relief),v-24))
+            # Flare the top of the bracket inwards at the upper bolt.
+            # The outer ear tapers away from the moving edge of the lid.
+            top=ease((v-9)/33)
+            outside=ease(u/14)
+            span=mix(600.5-.471*v,abs(hole.y)+.471*(44-v),top)
+            span+=u+outside*(-4.5*ease((v+31)/37)+14.3*top)
+            start=V((q.x+260,s*span,hole.z+v-44))
             p=shell.ray_cast(start,-BACK)[0]
             assert p is not None, 'Strut tab missed the D-pillar'
             return p+BACK*d
@@ -304,47 +389,83 @@ def strut_plates(pressing):
         face('Garnish',top[-1],BACK)
         for v in [-45,44]:
             p=surface(0,v,5)
+            if v==44:
+                assert (p-BACK*5-hole).length<1, 'Upper stay bolt missed BS-41 datum 59'
+                # The bore runs through the channel, behind the
+                # inclined washer. Keep its centre on the body datum.
+                disc('Brushed',hole,BACK,4.5,11,20,.5)
             axis=(surface(1,v)-surface(-1,v)).cross(surface(0,v+1)-surface(0,v-1)).normalized()*s
             disc('Trim',p,axis,10,4,22,1)
-            bolt(p+axis*2,axis,6,'Garnish')
+            bolt(p+axis*2,axis,6,'Gunmetal')
         # Fold a hollow saddle out of the plate. Keep the pivot at
         # the same point used by the telescoping linkage in Three.js.
         rows=[]
         for v in seq(8,-25,26):
             root=surface(0,v,4)
-            end=q+V((0,s*25,(v-14)*.52))
+            end=q+V((0,-s*17,(v-14)*.52))
             k=ease((v+25)/34)
             nose=mix(root,end,.14+.86*k)
             rows.append([root-RIGHT*9,root-RIGHT*5,nose-RIGHT*6,
                          nose+RIGHT*6,root+RIGHT*5,root+RIGHT*9])
         grid('Garnish',rows)
         for row in (rows[0],rows[-1]):face('Garnish',row[1:-1])
-        disc('Garnish',q+RIGHT*s*25,RIGHT,12,14,28,1.6)
-        disc('Cast',q+RIGHT*s*14,RIGHT,9,37,24,2)
-        oval('Trim',q,(12,13,12))
-    check_swing(frame,start_face)
+        disc('Garnish',q-RIGHT*s*17,RIGHT,11,11,28,1.6)
+        disc('Cast',q-RIGHT*s*10,RIGHT,6,19,24,1)
+        oval('Trim',q,(10,10,10))
 
 
-def check_swing(frame,start_face):
-    """Keep the folded gate corners clear of both fixed stay plates."""
+def check_swing():
+    """Check the assembled gate against the opening, stays and split lamps."""
     from math import radians
     from mathutils import Matrix
     from mathutils.bvhtree import BVHTree
-    gate=sections['Liftgate']
     _,hinge,_,swing=motion.HINGES['Liftgate']
     center=V(spec.installed('Liftgate',hinge))
-    shell=BVHTree.FromPolygons([V(spec.installed('Liftgate',p))-center
-                                for p in gate.vertices],gate.polygons)
-    tabs=frame.polygons[start_face:]
-    first=min(min(face) for face in tabs)
-    faces=[tuple(i-first for i in face) for face in tabs]
-    points=[V(p)-center for p in frame.vertices[first:]]
-    # Invert the motion onto the smaller pair of brackets so the
-    # spatial index for the entire gate only needs building once.
-    for angle in seq(1+round(swing),0,swing):
+
+    def around_opening(name,mat,p):
+        # Include the pin and fork, the roof fin and the optional rails.
+        # The lower seal compresses where it meets the hatch at the sill.
+        if name.startswith(('Roof panel','Roof rail ','Pillars ')):
+            return p.x>3650 and p.z>1395
+        if name=='Rear gate frame':
+            return p.z>1395 or (mat=='Crystal White Pearl' and p.z>879)
+        if name.startswith(('Tail light ','Lamp surround ')):
+            return True
+        return p.z>879 and p.x>3990 and abs(p.y)>550
+
+    def collect(names,stationary):
+        points,faces,owners=[],[],[]
+        for name in names:
+            obj=sections[name]
+            local=[V(spec.installed(name,p)) for p in obj.vertices]
+            ids={}
+            for face,(mat,_) in zip(obj.polygons,obj.settings):
+                if stationary and not around_opening(name,mat,local[face[0]]):
+                    continue
+                for i in face:
+                    if i not in ids:
+                        ids[i]=len(points)
+                        points.append(local[i]-center)
+                faces.append(tuple(ids[i] for i in face))
+                owners.append(name)
+        return points,faces,owners
+
+    parts=['Rear gate frame','Roof panel','Rear bumper']
+    for side in ('L','R'):
+        parts.extend(['Quarter '+side,'Lamp surround '+side,'Tail light '+side,
+                      'Roof rail '+side,'Pillars '+side])
+    gate,polys,panels=collect(['Liftgate','Rear wiper','Gate light L','Gate light R'],False)
+    points,faces,fixed=collect(parts,True)
+    # Invert the motion onto the smaller stationary set. Build the
+    # spatial index of the entire moving assembly only once.
+    shell=BVHTree.FromPolygons(gate,polys)
+    for angle in sorted(seq(round(swing),0,swing)+[.2,.5,.8,1.5]):
         rotate=Matrix.Rotation(radians(angle),3,'Y')
-        fixed=BVHTree.FromPolygons([rotate@p for p in points],faces)
-        assert not shell.overlap(fixed), f'Liftgate touches a stay plate at {angle:g} degrees'
+        obstacle=BVHTree.FromPolygons([rotate@p for p in points],faces)
+        hits=shell.overlap(obstacle)
+        if hits:
+            i,j=hits[0]
+            raise AssertionError(f'{panels[i]} touches {fixed[j]} at {angle:g} degrees')
 
 
 def header(seal):
@@ -361,20 +482,41 @@ def header(seal):
         disc('Rubber',center,BACK,20,24,24,3)
         ring('Garnish',center+BACK*6,BACK,16,2.7,27,7)
         p=hinge+RIGHT*sign*367
-        block('Grip',p+V((-19,0,11)),(63,91,14),5)
-        for w in [-29,29]:
-            block('Grip',p+V((-18,w,-1)),(49,6,24),2.9)
-            bolt(p+V((-24,w,12)),UP,6,'Chrome')
-        disc('Machined',p,RIGHT,8,76,24,1.7)
-        for j in [-1,1]:
-            disc('Grip',p+RIGHT*34*j,RIGHT,11.5,8,24,2)
-        # Hinged leaf attaches to a formed recess under the rear header.
-        section('Liftgate')
-        q=V(motion.pivot('Liftgate'))+RIGHT*sign*367
-        for w in [-26,26]:
-            tube('Machined',[q+RIGHT*w,q+V((22,w,-4)),q+V((46,w,-16))],5.5,10)
-        block('Grip',q+V((43,0,-16)),(12,73,37),5)
-        disc('Grip',q,RIGHT,11,46,24,2)
+        # The fixed hinge wraps below the swept leading edge of the lid.
+        # Both cheeks carry the pin. Its mating sleeve is hollow and
+        # narrower than the fork, so it can rotate between the cheeks.
+        mount=V((4010,p.y,1620))
+        block('Grip',mount,(8,94,25),3)
+        for s in (-1,1):
+            bolt(mount+V((4,s*37,0)),BACK,5,'Chrome')
+            foot=mount+RIGHT*s*27
+            tip=p+RIGHT*s*27
+            cheek=rounded([(4011,1624),(4019,1618),(4035,1611),
+                           (p.x,1611),(p.x+1,1620),(p.x-5,p.z),(p.x+5,p.z),
+                           (p.x+9,1617),(p.x+8,1605),(4036,1604),(4011,1611)],4,4)
+            sides=[[V((x,foot.y+j,z)) for x,z in cheek]for j in (-3.5,3.5)]
+            grid('Grip',sides,True)
+            for j,path in zip((-1,1),sides):
+                face('Grip',path,RIGHT*j)
+            disc('Grip',tip,RIGHT,6.6,7,28,.9)
+            disc('Machined',tip+RIGHT*s*4,RIGHT,5,2,28,.54)
+        disc('Machined',p,RIGHT,3.6,63,32,.5)
+        lid=section('Liftgate')
+        first=len(lid.vertices)
+        lathe('Machined',p,RIGHT,[(3.98,-21),(5.6,-21),(6.4,-20.2),
+                                  (6.4,20.2),(5.6,21),(3.98,21)],36)
+        for s in (-1,1):
+            tube('Grip',[p+V((dx,16*s,dz)) for dx,dz in
+                [(5,-3),(23,-14),(47,-26),(72,-33),(89,-38)]],3.8,14)
+        block('Grip',p+V((89,0,-38)),(12,58,24),4)
+        # Undo the forming offset here so the circular pin and bore stay
+        # concentric after the surrounding skin is raised into position.
+        for i in range(first,len(lid.vertices)):
+            x,y,z=lid.vertices[i]
+            h=z
+            for _ in range(7):
+                h=z-spec.aft_rise('Liftgate',x,h)
+            lid.vertices[i]=V((x,y,h))
         disc('Rubber',moving,UP,21,23,28,3)
         ring('Garnish',V(moving)-UP*7,UP,18,3,27,8)
         section('Rear gate frame')

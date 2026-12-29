@@ -5,7 +5,7 @@ the tailgate, Y is positive on the passenger side and Z is above ground.
 The mounting spans and diagonals are dimensioned in the SK body repair
 manual. Its diagrams do not specify a unique XYZ position for every point.
 """
-from math import sqrt, sin, cos, acos, radians, dist
+from math import sqrt, sin, cos, acos, dist
 
 LENGTH = 4625
 WIDTH = 1815
@@ -139,18 +139,30 @@ def installed(name, point):
 # The fixed grommets sit in the finished roof channel. The moving
 # sockets are local to the gate, before applying its forming offset.
 GATE_LOOMS = (
-    ((4112,-61,1620), (4169,-178,1559)),
-    ((4112,145,1620), (4169,55,1559)),
+    ((4007,-61,1629), (4169,-178,1559)),
+    ((4007,145,1629), (4169,55,1559)),
 )
 CONSOLE_PIN = (2567,0,736)
-STAY_EYE = (4429, 585, 1094)
-STAY_BRACKET = (4156, 565.5, 1448)
+# BS-41 datum 59 is the upper hole in each stamped mounting foot.
+# The gas spring pivots on a separate projecting ball stud. The two
+# socket centres give a 645 mm extended stay on the manual gate.
+STAY_BRACKET = (4073, 565.5, 1468)
+STAY_FOOT = (4131, 606, 1432)
+STAY_EYE = (4394, 731, 1150.3)
+# Radius and distance from the lower socket. The rolled ends and the
+# guide for the 10 mm shaft are shared by the web and native rigs.
+STAY_SLEEVE = [(7,0),(7,10),(6,12),(6,16),(8,17),(10.5,20),(11,23),
+               (11,27),(10.45,28),(10.45,29),(11,30),(11,336),
+               (10.4,337),(10.4,338),(11,339),(11,345),(10,347),
+               (8.7,348),(8.7,352),(7.7,354),(5.1,354)]
 # Solve the stay, lamp and gauge-hole triangle in the longitudinal plane.
 # Orientation comes from the rake of the opening in the reference views.
 a = projected(1342, 565.5 + 705.5)
 b = projected(1553, 565.5 + 795)
 c = projected(1536, 705.5 + 795)
-slope = radians(32)
+# Preserve the vertical position of the upper lamp tab as the stay
+# mounting hole moves back onto the surface of the pressed channel.
+slope = acos((STAY_BRACKET[2]-1082.73)/a)
 gauge_slope = slope - acos((a*a + b*b - c*c)/(2*a*b))
 TAIL_TAB = (STAY_BRACKET[0] + a*sin(slope), 705.5, STAY_BRACKET[2] - a*cos(slope))
 GAUGE = (STAY_BRACKET[0] + b*sin(gauge_slope), 795, STAY_BRACKET[2] - b*cos(gauge_slope))
@@ -164,7 +176,7 @@ def handed(point, sign):
 def validate():
     # Check the assembly distances in the repair diagrams independently of
     # how the coordinates above were obtained, before generating geometry.
-    assert aft_rise('Luggage tub', STAY_BRACKET[0], STAY_BRACKET[2]) == REAR_RISE
+    assert aft_rise('Luggage tub', STAY_FOOT[0], STAY_FOOT[2]) == REAR_RISE
     assert aft_rise('Liftgate', STAY_EYE[0], STAY_EYE[2]) == REAR_RISE
     span = {FRONT_UPPER:1050, FRONT_LOWER:1034, LAMP_TAB:733, HOOD_BRACKET:1503,
             TOWER_F:1163, TOWER_OUT:1285, TOWER_R:1087, TOWER_AFT:1088,

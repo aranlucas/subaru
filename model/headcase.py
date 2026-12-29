@@ -16,7 +16,7 @@ def headcase(sg, bucket):
 
     # Shallow spring seats face the optical modules. The service cap and
     # harness sit on the other side of the moulded back, inside the bay.
-    for center,r in [(p(239,584,891),26),(p(357,735,895),45)]:
+    for center,r in [(p(239,584,891),26),(p(358,721,897),45)]:
         lathe('Polymer',center,-n,[(r+5,-21),(r+5,5),(r+3,9),(r,10),
               (r-3,9),(r-4,6),(r-4,2)],48,False)
         ring('Rubber',center-n*7,-n,r-4,1.5,44,6)

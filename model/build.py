@@ -7,6 +7,7 @@ import bpy
 from geometry import sections
 import dimensions
 from coachwork import body, cabin
+from cargo import check_swing
 from lamps import grille, headlamps, chin, tail
 from rolling import wheels
 from powertrain import bay, block_and_heads, accessories, air_intake, electrical, cooling, driveline
@@ -23,6 +24,7 @@ steps = [body, cabin, grille, headlamps, chin, tail, reinforcements, wheels, bay
 for step in steps:
     print('Building',step.__name__,flush=True)
     step()
+check_swing()
 for chunk in sections.values():
     chunk.make()
 print(len(sections),'sections')

@@ -1,7 +1,7 @@
 """Wrapped fascias, trim, grille, lighting and emblems."""
 from geometry import *
 from headcase import headcase
-from coachwork import bezel_path, bezel_point, fasteners
+from coachwork import bezel_path, bezel_point, clip_scale, fasteners
 from coachwork import fascia, tail_top, nose_top, lamp_edge, LAMP_WS, side, side_path, gate_half
 
 
@@ -204,8 +204,10 @@ def turn_signal(sg):
 
 def projector(sg, f):
     """A road-facing optical unit seated in a swept reflector."""
-    c=V((265,sg*735,895))
-    normal=V((-1,sg*.135,.009)).normalized()
+    # The lens points almost straight ahead inside the swept cover.
+    # Its rear barrel lands on the circular spring seat in the housing.
+    c=V((274,sg*724,897.5))
+    normal=V((-1,sg*.035,.009)).normalized()
     # Form the outer rim along the cover. Project its inner edge down
     # the optical axis onto the circular opening. The intermediate rows
     # are all connected, including the deep inboard wall at the signal.
@@ -215,7 +217,7 @@ def projector(sg, f):
     lip=[]
     for w,z in densify(rounded(deep,19,6),6,True):
         p=f(w,z,-14)
-        p.x=max(p.x,c.x-(735-sg*p.y)*.79)
+        p.x=max(p.x,c.x-(abs(c.y)-sg*p.y)*.79)
         along=(p-c).dot(normal)
         radial=p-c-normal*along
         direction=radial.normalized()
@@ -392,20 +394,22 @@ def front_insert(sg):
     grid('Satin',rings,True,outside=-BACK)
     tube('Gap',rings[1],2.1,7,True)
     # Slope the upper band into the mouth and round the lower corners.
-    normal=V((-1,sg*.49,-.025)).normalized()
-    right=V((.49,sg,0)).normalized()
+    d=fascia(sg*824,453)-fascia(sg*792,453)
+    right=V((d.x,d.y,0)).normalized()
+    normal=UP.cross(right)*sg
     up=right.cross(normal)*sg
-    p=fascia(sg*808,451,-16)
+    p=fascia(sg*817,451,-25)
     def mouth(q):
-        a=atan2(q.y-451,q.x-808)
+        a=atan2(q.y-451,q.x-817)
         return p+44*(right*cos(a)+up*sin(a))
     collar=[mouth(q) for q in points]
     def shell(t):
         row=[]
         for i,(a,b) in enumerate(zip(rings[-1],collar)):
-            accent=ease((points[i].y-509)/99)
-            crest=accent*exp(-((t-.331)/.196)**2)
-            z=sin(pi*t)*(10+9*accent)+crest*6
+            # The funnel is recessed inside the painted opening. Carry
+            # the bevel over the rim, then fall away into the lamp blank.
+            accent=ease((points[i].y-486)/108)
+            z=sin(pi*t)*(1.5+1.7*accent)
             row.append(mix(a,b,t)+normal*z)
         return row
     grid('Trim',[shell(t) for t in seq(19)],True,outside=-BACK)
@@ -426,10 +430,11 @@ def front_insert(sg):
     clips,guides=fasteners(points)
     for idx in clips+guides:
         post=idx in guides
-        base=bezel_point(sg,points[idx],.844,-25)
+        scale=clip_scale(points[idx])
+        base=bezel_point(sg,points[idx],scale,-25)
         side=(rings[1][idx+1]-rings[1][idx-1]).normalized()
         out=(rings[1][idx]-base).normalized()
-        axis=(bezel_point(sg,points[idx],.844,0)-base).normalized()
+        axis=(bezel_point(sg,points[idx],scale,0)-base).normalized()
         radial=side.cross(axis).normalized()
         if radial.dot(out)<0: radial.negate()
         width=3.6 if post else 6.5
@@ -450,12 +455,12 @@ def chin():
     def apron(w,z,depth):
         return fascia(w,z,depth)
     def cap(w):
-        return curve([(0,578),(321,578),(365,595),(513,595),(550,577),
-                      (581,543),(633,441),(677,353),(696,334)],abs(w))
+        return curve([(0,585),(293,585),(347,599),(480,599),(525,586),
+                      (563,540),(624,430),(677,360),(697,349)],abs(w))
     def margin(w):
         return curve([(0,474),(362,474),(424,471),(448,443),(481,358),(487,314)],abs(w))
     for sg in [-1,1]:
-        for a,b in [(0,487),(487,696)]:
+        for a,b in [(0,487),(487,697)]:
             cols=seq(48,sg*a,sg*b)
             surface=[[apron(w,mix(margin(w),cap(w),t),11+3*ease(t)) for w in cols] for t in seq(17)]
             grid('Trim',surface,outside=-BACK)
@@ -480,18 +485,26 @@ def chin():
     skin('Air guide',[(-28,353),(-29,462),(29,462),(28,353)],3,r=5)
     # Neutral US bracket, with recessed top fasteners and no identifying marks.
     section('Front plate bracket','body',(-1115,0,0),'frontBumper')
-    block('Satin',(1,0,582),(35,330,166),10)
-    block('Blackout',(-16,0,582),(8,306,154),4)
-    block('Liner',(-20,0,582),(3.5,298,141),1.5)
+    # The plate sits on a shallow plinth. Taper the sides in behind
+    # the frame, so the rear flange follows the curved bumper face.
+    rows=[[V((x,w,586+h)) for w,h in rounded([(-a,-b),(a,-b),(a,b),(-a,b)],8,6)]
+          for x,a,b in [(32,92,58),(20,99,63),(-31,138,74),(-37,163,82),
+                        (-39,167,84),(-47,167,84),(-49,165,82)]]
+    grid('Satin',rows,True)
+    face('Satin',rows[0],BACK)
+    face('Satin',rows[-1],-BACK)
+    block('Blackout',(-49,0,586),(6,310,155),3)
+    block('Liner',(-52,0,586),(3.5,301,146),1.5)
     for sg in [-1,1]:
-        for h in [519,639]:
-            p=V((-22,sg*91,h))
+        for h in [523,649]:
+            p=V((-54,sg*91,h))
             disc('Gloss',p,-BACK,9,4,16,2)
             bolt(p-BACK*2,-BACK,5.4,'Steel' if h>554 else 'Gunmetal')
     section('Front bumper')
     for sg in [-1,1]:
-        pts=[(0,355),(499,355),(573,329),(724,328),(898,339),(1100,362),
-             (1100,307),(912,280),(732,278),(518,273),(0,274)]
+        pts=[(0,355),(493,355),(571,356),(679,359),(728,358),(817,358),
+             (915,364),(1013,371),(1100,374),(1100,307),(934,293),
+             (854,302),(787,313),(725,310),(619,292),(518,280),(0,274)]
         skin('Trim',pts,11,sg,r=11,lip='Liner')
         strip('Satin',pts[:6],12,3.4,sg)
         section('Front insert '+('L' if sg<0 else 'R'),'body',(-1090,sg*116,-44),'frontBumper')

@@ -10,7 +10,9 @@ import dimensions as spec
 HINGES = {
     # The mounting bolt and pin are separate ends of the hinge arm.
     'Bonnet': ('hood', (spec.HOOD_BRACKET[0]+109,0,1111), (0,0,-1), 61),
-    'Liftgate': ('hatch', (4107,0,1583), (0,0,1), 95),
+    # Allow the wraparound tips to rise clear of the rain gutters. The
+    # recessed hinge axis lies forward of the middle of the roof cut.
+    'Liftgate': ('hatch', (4057,0,1628), (0,0,1), 95),
     'Fuel door': ('fuel', (3829,874,977), (0,1,0), 101),
     'Glove box': ('glovebox', (1709,375,715), (0,0,-1), 36),
     'Console lid': ('console', spec.CONSOLE_PIN, (0,0,-1), 94),
@@ -41,7 +43,8 @@ def pivot(name):
 def metadata(obj,name):
     obj['component'] = name
     if name=='Liftgate':
-        for key,point in [('stayFoot',spec.STAY_BRACKET),('stayEye',spec.STAY_EYE)]:
+        obj['staySleeve']=[v*.001 for pair in spec.STAY_SLEEVE for v in pair]
+        for key,point in [('stayFoot',spec.STAY_FOOT),('stayEye',spec.STAY_EYE)]:
             x,y,z=spec.installed('Liftgate' if key=='stayEye' else 'Luggage tub',point)
             obj[key]=[(x-spec.LENGTH/2)*.001,z*.001,y*.001]
         for index,key in enumerate(['loomFeet','loomEyes']):

@@ -187,6 +187,16 @@ test('rear light plugs face inwards and the outer lamps land on the body mountin
     assert(Math.abs(bolt.y - 1134.73) < 0.5)
   }
   assert(Math.abs(bolts[0].distanceTo(bolts[1]) - 1411) < 0.5)
+  // BS-41 points 59 and 60. Measure the upper mounting holes, which
+  // are inboard of the ball joints supporting the moving struts.
+  const inserts = (await positionsFor('Rear gate frame', 'Brushed')).points
+  const mounts = [-1, 1].map((side) => new Box3()
+    .setFromPoints(inserts.filter((point) => point.y > 1510 && side * point.z > 500))
+    .getCenter(new Vector3()))
+  assert(Math.abs(mounts[0].distanceTo(mounts[1]) - 1131) < 0.5)
+  for (const [i, point] of mounts.entries()) {
+    assert(Math.abs(point.distanceTo(bolts[i]) - 1342) < 0.5)
+  }
 })
 
 test('the red flutes stay above the clear reversing lenses', async () => {
@@ -587,7 +597,7 @@ test('the open gate has finished jambs with no view into the lamp pockets or whe
 })
 
 test('the D-pillar lining and quarter flanges stay behind both painted rain channels', async () => {
-  const panels = await surfacesFor(/^(Rear gate frame|Pillars |Quarter |Lamp surround |Tail light )/)
+  const panels = await surfacesFor(/^(Rear gate frame|Roof panel|Pillars |Quarter |Lamp surround |Tail light )/)
   const ray = new Raycaster(new Vector3(), new Vector3(-1, 0, 0))
   // Millimetres from the centreline, height above ground. Trace the two
   // exposed returns above the lamps and up to the support strut brackets.
@@ -595,7 +605,7 @@ test('the D-pillar lining and quarter flanges stay behind both painted rain chan
     [745, 1261], [739, 1265], [762, 1265], [728, 1271], [741, 1271],
     [722, 1281], [736, 1281], [717, 1290], [730, 1290], [709, 1305],
     [725, 1305], [699, 1325], [686, 1350], [673, 1375], [657, 1400],
-    [643, 1425], [632, 1450], [623, 1500],
+    [643, 1425], [632, 1450], [623, 1500], [587, 1547], [589, 1558], [590, 1561],
   ]
   for (const side of [-1, 1]) {
     for (const [width, height] of channel) {
@@ -604,6 +614,61 @@ test('the D-pillar lining and quarter flanges stay behind both painted rain chan
       assert.equal(first, 'Rear gate frame / Crystal White Pearl', 'channel at ' + side * width + ', ' + height)
     }
   }
+})
+
+test('the liftgate uncovers a recessed rain channel behind each rear pillar', async () => {
+  const closed = await surfacesFor(/^(Rear gate frame|Roof panel|Pillars |Quarter |Lamp surround |Tail light |Gate light |Liftgate$)/)
+  const opened = registeredSurfaces(closed, references.find((v) => v.id === 'cargo')!)
+  const ray = new Raycaster(new Vector3(), new Vector3(-1, 0, 0))
+  // The profile is reconstructed from the open-gate photographs. Check
+  // the actual depth of the pressed steel, independent of colour and AO.
+  for (const side of [-1, 1]) {
+    for (const [height, floor, lip] of [[1280, 718, 753], [1330, 696, 731],
+      [1410, 657, 691], [1470, 623, 657], [1530, 595, 627]]) {
+      const profile = [floor, lip].map((width) => {
+        const where = [side * width, height].join(', ')
+        ray.ray.origin.set(3, height / 1000, side * width / 1000)
+        const exposed = ray.intersectObjects(opened, false)[0]
+        const covered = ray.intersectObjects(closed, false)[0]
+        assert.equal(exposed?.object.name, 'Rear gate frame / Crystal White Pearl', 'open at ' + where)
+        assert.equal(covered?.object.name, 'Liftgate / Crystal White Pearl', 'closed at ' + where)
+        assert(covered.distance < exposed.distance)
+        return exposed.distance * 1000
+      })
+      const depth = profile[0] - profile[1]
+      assert(depth > 15 && depth < 38, 'rain channel at ' + height + ' is ' + depth + ' mm deep')
+    }
+  }
+})
+
+test('the raised liftgate clears the painted roof, antenna and optional roof rails', async () => {
+  const paint = 'Crystal White Pearl'
+  const roof = new Box3().setFromPoints((await positionsFor('Roof panel', paint)).points)
+  const fin = new Box3().setFromPoints((await positionsFor('Roof panel', 'Grip')).points)
+  const rails = new Box3()
+  for (const side of ['L', 'R']) {
+    for (const material of ['Rubber', 'Trim', 'Satin', 'Gunmetal']) {
+      rails.union(new Box3().setFromPoints((await positionsFor('Roof rail ' + side, material)).points))
+    }
+  }
+  const shells = await surfacesFor(/^Liftgate$/)
+  const lid = shells.find((mesh) => mesh.name === 'Liftgate / ' + paint)!
+  const transform = lid.matrixWorld.clone()
+  const hinge = new Assembly(lid)
+  const vertices = lid.geometry.getAttribute('position')
+  const point = new Vector3()
+  // In the fully open position, even the leading edge must be aft of
+  // the fixed roof. Measure the decoded vertices, not a rotated AABB.
+  const raised = transform.premultiply(hinge.articulation(1))
+  let forward = Infinity
+  for (let i = 0; i < vertices.count; i++) {
+    point.fromBufferAttribute(vertices, i).applyMatrix4(raised)
+    forward = Math.min(forward, point.x * 1000)
+  }
+  assert(Number.isFinite(forward))
+  assert(forward > roof.max.x + 5, 'roof clearance ' + (forward - roof.max.x))
+  assert(forward > fin.max.x + 70, 'antenna clearance ' + (forward - fin.max.x))
+  assert(forward > rails.max.x + 20, 'rail clearance ' + (forward - rails.max.x))
 })
 
 test('both ends of each liftgate stay bracket sit flush against the pressed channel', async () => {
@@ -627,7 +692,8 @@ test('both ends of each liftgate stay bracket sit flush against the pressed chan
 })
 
 test('the rear lamp cases stay behind the painted brow and unbroken upper shoulders', async () => {
-  const lookup = sightlines(await surfacesFor(/^(Gate light|Tail light|Liftgate|Quarter)\b/), 'rear')
+  const shells = await surfacesFor(/^(Gate light|Tail light|Liftgate|Quarter|Lamp surround|Rear gate frame)\b/)
+  const lookup = sightlines(shells, 'rear')
   for (const [x, y] of [
     [717, 233],
     [305, 232], // Inner ends of the upper red guides
@@ -643,6 +709,12 @@ test('the rear lamp cases stay behind the painted brow and unbroken upper should
     [251, 233, 'L'],
   ] as const) {
     assert(lookup(x, y)[0].startsWith('Gate light ' + hand + ' / '))
+  }
+  // The apron and the panel beneath the glass used to leave a slit
+  // above the split lamp. Follow it in the oblique gallery photograph.
+  const angle = sightlines(shells, 'rear-angle')
+  for (let i = 0; i < 9; i++) {
+    assert.equal(angle(438.5 - i * .31, 218.5 + i)[0], 'Liftgate / Crystal White Pearl')
   }
 })
 

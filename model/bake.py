@@ -37,19 +37,27 @@ def bake(out):
                             'Lower grille','Grille','Rear reflectors'):
             triangles.append(faces[solid[material]] + total)
         total += count
-        objects.append(obj)
+        # Reuse the triangle indices while they are resident. Only the
+        # folded steel inside the gutter gets the additional occlusion.
+        painted = None
+        if obj.name == 'Rear gate frame':
+            steel = np.array([m.name == 'Crystal White Pearl' for m in data.materials])
+            painted = np.unique(faces[steel[material]])
+        objects.append((obj, painted))
     source = out/'lighting.npz'
     dest = out/'shading.npy'
     np.savez(source, vertices=np.vstack(locations), faces=np.vstack(triangles), normals=np.vstack(normals))
     subprocess.run([python,Path(__file__).with_name('occlusion.py'),source,dest],check=True)
     occlusion = np.load(dest)
     i = 0
-    for obj in objects:
+    for obj, painted in objects:
         count = len(obj.data.vertices)
         tint = occlusion[i:i+count]
         if obj.name.startswith('Tire '):
             # Tires need an extra wrap of ambient shade inside the wheel arch.
             tint = tint ** 1.35
+        elif painted is not None:
+            tint[painted] **= 1.85
         elif obj.get('part') in ('headlights','tailLights'):
             tint = tint ** .48
         elif obj.get('part'):
@@ -62,4 +70,3 @@ def bake(out):
     assert i == total
     source.unlink()
     dest.unlink()
-

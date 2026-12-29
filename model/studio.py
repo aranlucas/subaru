@@ -4,9 +4,46 @@ import re
 from pathlib import Path
 import json
 import bpy
-from mathutils import Vector, Quaternion
+from mathutils import Matrix, Vector, Quaternion
 from motion import HINGES, ATTACHED
 from seat_contact import drive_keys
+
+
+def lift_supports(scene):
+    """Native gas springs. The viewer animates the same profile from
+    the exported socket positions, so add these after writing the GLB."""
+    from geometry import section, lathe, UP
+    import dimensions as spec
+
+    gate=scene.objects['Liftgate']
+    frame=scene.objects['Rear gate frame']
+    def socket(name,parent,location):
+        target=bpy.data.objects.new(name,None)
+        parent.users_collection[0].objects.link(target)
+        target.empty_display_size=.008
+        target.parent=parent
+        target.location=parent.matrix_world.inverted()@location
+        return target
+    def link(name,material,profile,start,end):
+        part=section(name)
+        lathe(material,(spec.LENGTH*.5,0,0),UP,profile,24)
+        obj=part.make()
+        # Rebase the turned part at its socket, with local Z along it.
+        obj.data.transform(Matrix.Translation(obj.location))
+        obj.parent=start
+        obj.location=(0,0,0)
+        align=obj.constraints.new('DAMPED_TRACK')
+        align.target=end
+        align.track_axis='TRACK_Z'
+    for side,hand in [(1,'R'),(-1,'L')]:
+        def point(key):
+            x,z,y=gate[key]
+            return Vector((x,y*side,z))
+        foot=socket('Stay foot '+hand,frame,point('stayFoot'))
+        eye=socket('Stay eye '+hand,gate,point('stayEye'))
+        link('Stay cylinder '+hand,'Garnish',spec.STAY_SLEEVE,foot,eye)
+        # The excess shaft retracts inside the hollow cylinder.
+        link('Stay rod '+hand,'Brushed',[(5,0),(5,316)],eye,foot)
 
 
 def photo_timeline(scene, cameras, set_ups):
@@ -84,6 +121,7 @@ def prepare():
                 obj.keyframe_insert(data_path='rotation_quaternion', frame=frame)
     drive_keys(scene)
     scene.frame_set(1)
+    lift_supports(scene)
     rig = bpy.data.collections.new('Studio')
     scene.collection.children.link(rig)
 

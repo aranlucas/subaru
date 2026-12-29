@@ -185,11 +185,22 @@ INTERIOR = {
 # The intervals are y-min, y-max, starting x and ending x.
 CORNERS = {
     ("front-angle", "front corner"): (348, 486, 0, 99),
+    ("front-passenger", "front corner"): (358, 494, 1024, 923),
     ("side", "front corner"): (348, 441, 0, 101),
     ("side", "rear corner"): (327, 424, 1024, 946),
     ("rear-angle", "rear corner"): (310, 436, 0, 97),
     ("front", "front corner"): (361, 545, 1024, 714),
     ("rear", "rear corner"): (310, 490, 1024, 704),
+}
+
+# These three contours sit close together in the far corner of the
+# front three-quarter photo. Use the direction of the change in
+# brightness to distinguish the two sides of the white painted strip.
+# Each row gives y limits, x limits, threshold and bright-to-dark flag.
+FRONT_DETAIL = {
+    ("front-angle", "far bezel"): (399, 459, 41, 79, 120, False),
+    ("front-angle", "far apron"): (411, 463, 41, 95, 120, True),
+    ("front-angle", "far tire"): (505, 549, 83, 206, 115, True),
 }
 
 
@@ -232,13 +243,16 @@ def crossings(image, points, normals, offsets, threshold, from_white=False):
 
 def measure(folder, key, photo=False):
     image = luminance(folder / (key[0] + ".png"))
-    if key in CORNERS or key in PILLARS:
-        start, stop, x, end = PILLARS[key] if key in PILLARS else CORNERS[key]
+    if key in CORNERS or key in PILLARS or key in FRONT_DETAIL:
+        if key in FRONT_DETAIL:
+            start, stop, x, end, level, descending = FRONT_DETAIL[key]
+        else:
+            start, stop, x, end = PILLARS[key] if key in PILLARS else CORNERS[key]
+            level, descending = (227 if key in PILLARS else 248), True
         points = np.c_[np.full(stop - start, x), np.arange(start, stop) + .5]
         normals = np.tile([np.sign(end - x), 0], (len(points), 1))
         length = abs(end - x)
-        level = 227 if key in PILLARS else 248
-        return crossings(image, points, normals, np.linspace(0, length, 5 * length + 1), level, True)
+        return crossings(image, points, normals, np.linspace(0, length, 5 * length + 1), level, descending)
     level, radius, guide = INTERIOR[key] if key in INTERIOR else TRACES[key]
     if photo:
         radius = 9 if key[1].endswith("arch") else 5
@@ -278,7 +292,7 @@ def distances(photo, render):
 
 def compare(reference, model, interior=False):
     results = []
-    for view, feature in ([*INTERIOR, *PILLARS] if interior else [*TRACES, *CORNERS]):
+    for view, feature in ([*INTERIOR, *PILLARS] if interior else [*TRACES, *CORNERS, *FRONT_DETAIL]):
         key = (view, feature)
         photo = measure(reference, key, photo=True)
         errors = distances(photo, measure(model, key))

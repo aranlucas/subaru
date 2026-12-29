@@ -68,7 +68,7 @@
   .compare-mode button svg{display:none}
   .photo-slider{width:auto;flex:1}
 }
-.comparison .registered.trace{background:#0b0e13}
+.photo-space:has(.registered.trace),.comparison .registered.trace{background:#0b0e13}
 .registered.trace canvas.live{filter:url(#edge-model);opacity:var(--model-alpha);mix-blend-mode:screen}
 .registered.trace .source-photo{filter:url(#edge-photo);mix-blend-mode:screen}
 @media(max-width:960px){

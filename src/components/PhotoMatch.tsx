@@ -27,12 +27,12 @@ function EdgeFilter({ model }: { model: boolean }) {
     <filter
       id={model ? 'edge-model' : 'edge-photo'}
       colorInterpolationFilters="sRGB"
-      x="0" y="0" width="100%" height="100%"
+      x="-1%" y="-1%" width="102%" height="102%"
     >
       <feFlood floodColor="#fff" result="white" />
       <feComposite in="SourceGraphic" in2="white" operator="over" />
       <feColorMatrix type="saturate" values="0" />
-      <feGaussianBlur stdDeviation=".52" result="gray" />
+      <feGaussianBlur stdDeviation=".52" edgeMode="duplicate" result="gray" />
       <feMorphology in="gray" operator="dilate" radius="1" result="high" />
       <feMorphology in="gray" operator="erode" radius="1" result="low" />
       <feBlend mode="difference" in="high" in2="low" />

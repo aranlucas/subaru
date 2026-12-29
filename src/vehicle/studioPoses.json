@@ -1,5 +1,5 @@
 {
-  "front-angle": { "steering": 30.4 },
+  "front-angle": { "steering": 31.72 },
   "cargo": { "open": ["hatch"] },
   "dashboard": {
     "cutaway": ["Front seatback L", "Front seatback R"],

@@ -133,11 +133,11 @@ test('all movable panels have working pivots or slides and attached glass and la
 test('liftgate struts and wiring boots meet the fixed body and moving eye through the full swing', () => {
   const hatch = get('Liftgate')
   const hood = get('Bonnet')
-  const { stayEye, stayFoot, loomFeet, loomEyes } = hatch.data
-  assert(stayEye && stayFoot && loomFeet && loomEyes)
+  const { stayEye, stayFoot, staySleeve, loomFeet, loomEyes } = hatch.data
+  assert(stayEye && stayFoot && staySleeve && loomFeet && loomEyes)
+  assert.equal(staySleeve.length % 2, 0)
   assert.equal(loomFeet.length, 6)
   assert.equal(loomEyes.length, 6)
-  assert(Math.abs(2 * stayFoot[2] - 1.131) < 1e-6)
   const hardware = makeLinkages(
     new Map([
       ['hatch', hatch],
@@ -161,10 +161,14 @@ test('liftgate struts and wiring boots meet the fixed body and moving eye throug
         eye.z *= side
         eye.applyMatrix4(hatch.rotation)
         const end = (o: Object3D, s: number) => new Vector3(0, s * 0.5, 0).applyMatrix4(o.matrixWorld)
-        assert(eye.distanceTo(end(cylinder, -1)) < 1e-6)
-        assert(foot.distanceTo(end(piston, 1)) < 1e-6)
-        assert(end(cylinder, 1).distanceTo(end(piston, -1)) < 1e-6)
+        assert(eye.distanceTo(end(piston, -1)) < 1e-6)
+        assert(foot.distanceTo(end(cylinder, 1)) < 1e-6)
+        assert(end(piston, 1).distanceTo(end(cylinder, -1)) < 1e-6)
         assert(Math.abs(cylinder.scale.y + piston.scale.y - eye.distanceTo(foot)) < 1e-6)
+        assert(Math.abs(cylinder.scale.y - staySleeve.at(-1)!) < 1e-6)
+        assert(piston.scale.y > 0.045 && cylinder.scale.y > piston.scale.y)
+        // Manual-gate replacement supports measure about 645 mm extended.
+        if (frame === 100) assert(Math.abs(eye.distanceTo(foot) - 0.645) < 0.001)
         const vertices = boots[index].geometry.getAttribute('position')
         const cuff = (at: number) => {
           const sum = new Vector3()

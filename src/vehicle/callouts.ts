@@ -30,7 +30,7 @@ export const gateLens:[number,number,number]=[2.179,1.137,.758]
 type LampMarker = [name: string, label: string, anchor: [number, number, number]]
 const rearLamps:LampMarker[]=[['Tail light','Outer lamp',tailLens],['Gate light','Liftgate lamp',gateLens]]
 export const frontLamps:LampMarker[]=[
-  ['Projector','Projector',[-2.079,.895,.739]],
+  ['Projector','Projector',[-2.0703,.8978,.7251]],
   ['Headlight cover','Lens',[-2.14497,.89507,.68149]],
   ['Reflector','Turn signal',[-2.13124,.87221,.583]],
   ['Light guide','Light guide',[-2.0666,.97277,.72957]],
