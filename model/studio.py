@@ -2,7 +2,7 @@
 from math import radians, tan
 import bpy
 from mathutils import Vector, Quaternion
-from motion import HINGES, SLIDERS, ATTACHED
+from motion import HINGES, ATTACHED
 
 
 def prepare():
@@ -21,14 +21,10 @@ def prepare():
         if obj.name in HINGES:
             _, _, (x,y,z), degrees = HINGES[obj.name]
             obj.rotation_mode = 'QUATERNION'
-            for frame, scale in [(1,0), (54,1), (92,1), (144,0)]:
+            start,end = (32,112) if ' window ' in obj.name else (54,92)
+            for frame, scale in [(1,0), (start,1), (end,1), (144,0)]:
                 obj.rotation_quaternion = Quaternion((x,-z,y), radians(degrees)*scale)
                 obj.keyframe_insert(data_path='rotation_quaternion', frame=frame)
-        if obj.name in SLIDERS:
-            home = obj.location.copy()
-            for frame, scale in [(1,0), (32,1), (112,1), (144,0)]:
-                obj.location = home + Vector(SLIDERS[obj.name][1]) * (.001*scale)
-                obj.keyframe_insert(data_path='location', frame=frame)
     scene.frame_set(1)
     rig = bpy.data.collections.new('Studio')
     scene.collection.children.link(rig)

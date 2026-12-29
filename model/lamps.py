@@ -40,8 +40,14 @@ def badge(center, normal, width, height, scale=1):
     def p(u,v,h):
         return c+right*(width*u)+vertical*(height*v)+n*h
     size = width*.029
-    oval('Gloss',c,(width*.097,width*.55,height*.585),42,20)
-    oval('Blue',c+n*size,(width*.109,width*.492,height*.494),44,20)
+    # Fit the gasket, enamel and polished stars to one tilted surface.
+    # The rear flange extends into the painted recess on the liftgate.
+    grid('Gloss',[[p(u,v,h) for u,v in circle(r,64)]
+                  for r,h in [(.422,-34),(.49,-26),(.531,-10),(.529,size*1.9),(.45,size*2.1)]],True)
+    def enamel(u,v,offset=0):
+        return p(u,v,size*(1+3.76*sqrt(max(0,1-(u*u+v*v)/(.492**2))))+offset)
+    grid('Blue',[[enamel(u,v) for u,v in circle(.492*sin(a),64)]
+                 for a in seq(24,.0001,pi/2)],True,outside=n)
     for a,mat,th in [(0.506,'Chrome',1.15),(.467,'Steel',.36)]:
         tube(mat,[p(u,v,size*2.1) for u,v in circle(a,58)],size*th,9,True)
     # Six-star Pleiades pattern with polished points.
@@ -50,12 +56,12 @@ def badge(center, normal, width, height, scale=1):
         pts = [(r,0),(.169*r,.151*r),(0,r*1.04),(-.169*r,.151*r),(-r,0),
                (-.169*r,-.151*r),(0,-r*1.04),(.169*r,-.151*r)]
         # Polished bevels on each star catch the softbox separately.
-        rim=[p(x+u,z+v,size*5.18) for u,v in pts]
-        cap=p(x,z,size*5.49)
+        rim=[enamel(x+u,z+v,.58) for u,v in pts]
+        cap=enamel(x,z,size*.72)
         for j in range(8):
             face('Brightwork' if j%2 else 'White',[rim[j-1],rim[j],cap],n)
     for z,left,right_x in [(.111,-.43,.212),(.004,.081,.39),(-.213,-.23,.28)]:
-        tube('Brightwork',[p(left,z,size*5.2),p(right_x,z,size*5.2)],width*.00325,6)
+        tube('Brightwork',[enamel(u,z,.69) for u in seq(24,left,right_x)],width*.00325,6)
 
 
 def grille():

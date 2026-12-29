@@ -43,6 +43,7 @@ export function PhotoMatch({ photo, children, close }: Props) {
   const [zoom, setZoom] = useState(false)
   const [point, setPoint] = useState(center)
   const drag = useRef<{ x: number; y: number; start: typeof center } | null>(null)
+  const panned = useRef(false)
   const split = mode === 'split'
   const align = mode === 'align' && amount > 0 && amount < 100
   const choose = (next: Mode) => {
@@ -132,7 +133,8 @@ export function PhotoMatch({ photo, children, close }: Props) {
       )}
       <div
         className={photo ? 'photo-space' : 'camera-field'}
-        onClick={clean ? () => setClean(false) : undefined}
+        onPointerDownCapture={photo ? () => { panned.current = false } : undefined}
+        onClick={clean ? () => { if (!panned.current) setClean(false) } : undefined}
       >
         <div
           className={
@@ -174,6 +176,7 @@ export function PhotoMatch({ photo, children, close }: Props) {
                   const d = drag.current
                   if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return
                   const { width, height } = e.currentTarget.getBoundingClientRect()
+                  if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3) panned.current = true
                   const limit = (v: number) => Math.min(100, Math.max(0, v))
                   setPoint({
                     x: limit(d.start.x + ((d.x - e.clientX) * 100) / width),

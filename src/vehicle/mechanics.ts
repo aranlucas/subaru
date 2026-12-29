@@ -57,8 +57,8 @@ export class Assembly {
     if(this.data.slide)this.slide.fromArray(this.data.slide)
     object.matrixAutoUpdate=false
   }
-  articulation(progress:number){
-    const m=this.rotation.identity()
+  articulation(progress:number,m=this.rotation){
+    m.identity()
     if(this.data.hinge){
       // Translate by p - Rp so the hinge stays fixed even when glTF
       // quantization has introduced a different local origin and scale.
@@ -68,6 +68,7 @@ export class Assembly {
     }else if(this.data.slide){
       m.makeTranslation(this.slide.x*progress,this.slide.y*progress,this.slide.z*progress)
     }
+    return m
   }
   position(mount?:Assembly){
     const m=this.transform.makeTranslation(this.offset)

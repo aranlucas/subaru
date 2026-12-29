@@ -99,9 +99,9 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             float softshade=smoothstep(.04,.38,ray.y)*(1.-smoothstep(.48,.86,ray.y));
             float corner=smoothstep(.75,1.61,worldPoint.x);
             float haze=.007+.01*gradient+.01*skyStrip+.009*softshade;
-            float windowCard=band*(.46+.54*side)*(.034+.077*side);
+            float windowCard=band*(.46+.54*side)*(.035+.136*side);
             float sweep=1.-smoothstep(.06,.74,abs(worldPoint.z+.52));
-            float reflection=(haze+windowCard)*(.84-.48*rear)+.024*sweep*gradient*rear;
+            float reflection=(haze+windowCard)*(.84-.233*rear)+.024*sweep*gradient*rear;
             outgoingLight=vec3(reflection,reflection*.98,reflection*1.022);
             diffuseColor.a=clamp(a+.074+.132*f+.13*side+.057*corner,.47,.803);
           }

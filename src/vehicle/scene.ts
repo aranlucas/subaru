@@ -1,5 +1,5 @@
 import {
-  Box3, MathUtils, Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
+  Box3, MathUtils, Matrix4, Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
   type Material, type Object3D, type BufferGeometry,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -56,7 +56,7 @@ const release=(root:Object3D)=>{
   for(const m of materials)m.dispose()
 }
 
-function frameBounds(box:Box3,view:Vector3,groups:Assembly[],fov:number,aspect:number,rest=false){
+function frameBounds(box:Box3,view:Vector3,groups:Assembly[],fov:number,aspect:number,rest=false,panels?:Map<Assembly,Matrix4>){
   const center=box.getCenter(new Vector3())
   const right=view.clone().cross(new Vector3(0,1,0)).normalize()
   const up=right.clone().cross(view)
@@ -65,12 +65,15 @@ function frameBounds(box:Box3,view:Vector3,groups:Assembly[],fov:number,aspect:n
   // component boxes so empty corners do not push the camera too far back.
   let l=-Infinity,r=-Infinity,top=-Infinity,bottom=-Infinity
   const point=new Vector3()
-  const horizontal=aspect*.912*tangent, vertical=.678*tangent
+  const horizontal=aspect*.912*tangent, vertical=(panels?.size ? .773 : .678)*tangent
   for(const g of groups){
     if(!g.visible&&!rest)continue
     const {min,max}=g.box
+    const transform=panels?.get(g)
     for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
-      point.set(x,y,z).add(rest?origin:g.target).sub(center)
+      point.set(x,y,z)
+      if(transform)point.applyMatrix4(transform)
+      point.add(rest?origin:g.target).sub(center)
       const depth=point.dot(view)
       const px=point.dot(right),py=point.dot(up)
       l=Math.max(l,-px+horizontal*depth)
@@ -170,12 +173,20 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     return dir.normalize()
   }
   function frameOverview(view:Vector3){
-    const wide=pose.open.some(id=>['frontL','frontR','rearL','rearR'].includes(id))
-    const tall=pose.open.includes('hatch')||pose.open.includes('hood')
-    const center=controlTarget.clone()
-    if(tall)center.y+=.12
-    if(pose.open.includes('hatch'))center.x+=.28
-    return {center,view,distance:defaultDistance*(wide?1.205:tall?1.12:1)}
+    if(!pose.open.length||carBounds.isEmpty())return {center:controlTarget.clone(),view,distance:defaultDistance}
+    // Project the final pose, including attached windows and gate lamps.
+    // Measuring into fresh matrices leaves the in-flight opening untouched.
+    const panels=new Map<Assembly,Matrix4>()
+    for(const g of assemblies){
+      if(!g.visible)continue
+      const {motion,mount}=g.data
+      const transform=motion&&pose.open.includes(motion)?g.articulation(1,new Matrix4()):undefined
+      const parent=mount&&pose.open.includes(mount)?moving.get(mount):undefined
+      if(parent)panels.set(g,parent.articulation(1,new Matrix4()).multiply(transform??new Matrix4()))
+      else if(transform)panels.set(g,transform)
+    }
+    const {center,dist}=frameBounds(carBounds,view,assemblies,camera.fov,camera.aspect,false,panels)
+    return {center,view,distance:dist}
   }
   function shot(keepAngle=false):Shot{
     const view=keepAngle?currentShot().view:
@@ -227,7 +238,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       case 'seatL':case 'seatR':target(new Vector3(.89,.945,.3*side),new Vector3(.33,.42,side),3.91);break
       case 'fuseLid':target(new Vector3(-1.56,.961,.566),new Vector3(-.48,1,.32),2.23);break
       case 'airbox':target(new Vector3(-1.61,.9,-.455),new Vector3(-.37,1,-.69),2.49);break
-      case 'hatch':case 'cargoFloor':target(new Vector3(1.953,.985,0),new Vector3(1,.42,.104),4.29);break
+      case 'hatch':target(new Vector3(1.946,1.115,0),new Vector3(1,.3,.24),5.38);break
+      case 'cargoFloor':target(new Vector3(1.96,.903,0),new Vector3(1,.464,.104),4.21);break
       case 'fuel':target(group.center,new Vector3(.135,.13,-1),1.441);break
       case 'glovebox':target(new Vector3(-.61,.815,-.33),new Vector3(.605,.14,-.64),1.59);break
       case 'console':target(new Vector3(-.113,.751,0),new Vector3(.21,.56,.16),1.31);break
@@ -611,7 +623,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       const previous=pose
       const refit=next.exploded!==pose.exploded||next.part!==pose.part||!!settings.rails!==!!finish.rails||settings.wheelDesign!==finish.wheelDesign
       const scrub=next.exploded&&!refit&&pose.amount!==next.amount
-      const reframe=!!next.open.length!==!!pose.open.length
+      const reframe=next.open.length!==pose.open.length
+      const openingAll=reframe&&next.open.length===moving.size&&moving.size>0
       const closing=detailView&&!next.open.includes(detailView)
       pose=next
       if(previous.photo!==next.photo){lens();lights?.studio(!!next.photo)}
@@ -627,7 +640,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
         if(!next.photo)fit(true)
       }
       else if(refit||scrub)relocate(previous,scrub)
-      else if(closing)fit()
+      else if(closing||openingAll)fit()
       else if(reframe&&!detailView)fit(false,true)
       request()
     },

@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import bpy
 from geometry import sections
+import dimensions
 from coachwork import body, cabin
 from lamps import grille, headlamps, chin, tail
 from rolling import wheels
@@ -14,6 +15,7 @@ from impact import reinforcements
 
 out = ROOT / 'build'
 out.mkdir(exist_ok=True)
+dimensions.validate()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.unit_settings.system = 'METRIC'
 steps = [body, cabin, grille, headlamps, chin, tail, reinforcements, wheels, bay, block_and_heads, accessories, air_intake, electrical, cooling, driveline]

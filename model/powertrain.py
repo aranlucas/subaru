@@ -55,21 +55,32 @@ def bay():
         block('Crystal White Pearl',(865,sg*769,994),(788,78,58),17)
         block('Satin',(620,sg*561,661),(537,320,71),23)
         block('Crystal White Pearl',(1069,sg*577,844),(398,332,107),42)
-        lathe('Crystal White Pearl',(984,sg*552,870),UP,[(157,-125),(139,-50),(132,20),
-              (114,42),(101,53),(88,54),(83,47),(58,44)],42,False,True)
-        ring('Handle',(984,sg*552,916),UP,91,3,32,6)
-        disc('Rubber',(984,sg*552,918),UP,47,18,30,4)
-        disc('Satin',(984,sg*552,927),UP,31,7,24,3)
-        bolt_circle((984,sg*552,925),UP,78,3,8)
+        top = V(spec.tower(True,sg))
+        lathe('Crystal White Pearl',top,UP,[(157,-154),(139,-79),(132,-33),
+              (114,-12),(101,-2),(88,0),(83,-4),(58,-7)],42,False,True)
+        ring('Handle',top-UP*7,UP,91,3,32,6)
+        disc('Rubber',top-UP,UP,47,18,30,4)
+        disc('Satin',top+UP*7,UP,31,7,24,3)
+        for point in spec.TOWER_BOLTS[0]:
+            stud=V(spec.handed(point,sg))
+            ring('Steel',stud,UP,10,1.5,20,6)
+            bolt(stud,UP,8)
         for x in range(497,1231,123):
             bolt((x,sg*773,1023),UP,6)
         block('Gunmetal',(802,sg*426,516),(965,111,182),25)
+        for i in [74,75]:
+            foot=V(spec.handed(spec.CROSS[i],sg))
+            disc('Rubber',foot-UP*62,UP,39,54,32,6)
+            cylinder('Steel',foot-UP*96,foot,14,16)
+            bolt(foot-UP*96,-UP,12)
         block('Satin',(725,sg*379,345),(511,89,94),24)
         block('Rubber',(696,sg*324,396),(142,144,84),19)
         bolt((694,sg*358,442),UP,13)
         tube('Rubber',[(575,sg*729,1007),(906,sg*727,1031),(1238,sg*711,1063)],9)
         block('Steel',(320,sg*522,696),(77,82,496),14)
         pipe('Trim',[(280,sg*535,899),(446,sg*648,947),(746,sg*709,904),(1120,sg*699,927)],10)
+    disc('Steel',spec.COWL_GAUGE,UP,16,12,18,2)
+    disc('Gap',spec.COWL_GAUGE,UP,8,14,20)
     block('Liner',(1215,0,828),(79,1397,471),31)
     block('Satin',(1144,0,1032),(90,1327,74),19)
     block('Trim',(1125,0,1054),(96,1343,67),22)
@@ -570,7 +581,8 @@ def driveline():
         for s in [-1,1]:
             disc('Gunmetal',(x+length*.41*s,y,z),BACK,r+2,11,24,4)
             disc('Cast',(x+length*.61*s,y,z),BACK,43,13,24,3)
-    cylinder('Steel',(4341,522,311),(4461,522,323),31,18)
-    for x in [3821,4294]:
-        block('Gunmetal',(x,522,313),(18,257,143),8,segs=2)
+    # The rounded can and tailpipe are built together with the rear valance.
+    # Clamps follow the oval end caps without protruding beneath the shell.
+    for x in [3817,4282]:
+        tube('Gunmetal',[(x,522+y,354+z) for y,z in circle(114,40,76)],4.2,8,True)
 

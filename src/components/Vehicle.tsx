@@ -222,7 +222,7 @@ export default function Vehicle(props:Props){
         }}/>
       </PhotoMatch>
       <div className="callouts" ref={callouts} hidden/>
-      <div className="stage-heading" key={part??'car'}>
+      <div className="stage-heading" key={part??'car'} hidden={!part&&pose.open.length>0}>
         {focus?<><button className="back" onClick={()=>piece?scene.current?.piece():actions.goto('vehicle')}><ArrowLeft/>{piece?focus.name:'2020 Subaru Forester'}</button>
         <h1>{piece?(fasciaPieces[part!]?.find(([name])=>name===piece)?.[1]??piece.replace(/ (?:[FR])?[LR]$/,'')):focus.name}</h1></>:<>
           <h1>2020 Subaru Forester</h1>

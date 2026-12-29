@@ -12,8 +12,9 @@ def build_rear(skin, strip, badge):
             # The forward end of the outer lens climbs the quarter,
             # while its inboard edge stays level with the gate lamp.
             a=ease((w-883)/138)
-            return (w-50*ease((w-970)/180),z+a*(37-15*ease((z-967)/137))
-                    +19*ease((w-917)/189)*ease((1086-z)/123))
+            rise=ease((w-894)/173)
+            return (w-34*ease((w-970)/180),z+a*(26-8*ease((z-967)/137))
+                    +rise*31*ease((1086-z)/123) + 15*ease((w-845)/98)*ease((1004-z)/84))
         def face_on(mat,points,depth,radius=7,lip=None):
             if min(p[1] for p in points)>890:points=[wrap(*p) for p in points]
             return skin(mat,points,depth,sign,True,radius,lip,9)
@@ -106,14 +107,14 @@ def build_rear(skin, strip, badge):
         rail('Chrome',[(871,1005),(1112,1005)],18,3.0)
         rail('Gloss',[(861,917),(871,1020),(866,1165)],18,2.55)
         section('Rear reflectors','body',(1100,0,0),'rearBumper')
-        edge=[(718,457),(752,461),(973,471),(987,459),(975,389),(765,375)]
+        edge=[(709,448),(744,452),(958,467),(972,455),(960,389),(756,369)]
         face_on('Gap',edge,26,15,'Trim')
-        optic=[(739,445),(960,458),(950,399),(777,385)]
+        optic=[(730,436),(945,454),(935,399),(768,379)]
         red=face_on('Red lens',optic,29,11)
         tube('Red lens',red,2.8,8,True)
-        face_on('Ruby',[(742,443),(955,455),(947,402),(780,388)],31,7)
+        face_on('Ruby',[(733,434),(940,451),(932,402),(771,382)],31,7)
         for k in range(17):
-            rail('Ruby',[(781+k*10,392+k*.9),(751+k*12,440+k*.65)],31.6,.86)
+            rail('Ruby',[(772+k*9,386+k*.9),(742+k*12,431+k*.89)],31.6,.86)
     section('Rear bumper')
     def strip_rear(mat,coords,depth,radius,closed=False):
         strip(mat,coords,depth,radius,1,True,closed)
@@ -122,15 +123,15 @@ def build_rear(skin, strip, badge):
     # Keep a real opening around the exhaust. Each row terminates on
     # the same rim and the lower face folds inward under the vehicle.
     def panel(w,t):
-        cap=curve([(0,569),(605,568),(665,561),(697,535),(755,508),(796,507),(1010,502),(1100,508),(1212,505),(1270,497)],abs(w))
+        cap=curve([(0,569),(605,568),(665,561),(697,535),(755,508),(796,506),(1010,516),(1100,507),(1212,502),(1270,497)],abs(w))
         z=mix(bumper_base(w,True)-10,cap,t)
         depth=11-6*ease((.115-t)/.115)+6*ease((.94-t)/.15)
         return fascia(w,z,depth,True)
     wlist=seq(355,-1255,1255)
     valance=[[panel(w,t) for w in wlist] for t in seq(26)]
     grid('Trim',valance,outside=BACK)
-    grid('Trim',[valance[-1],[p-BACK*21-UP*2 for p in valance[-1]]])
-    grid('Satin',[valance[0],[p-BACK*93+UP*2 for p in valance[0]]])
+    grid('Trim',[valance[-1],[fascia(w,p.z-2,-5,True) for w,p in zip(wlist,valance[-1])]])
+    grid('Satin',[valance[0],[fascia(w,p.z+2,-58,True) for w,p in zip(wlist,valance[0])]])
     tube('Rubber',valance[-1],2.8,8)
     lip=[panel(w,0) for w in seq(68,446,626)]
     tube('Satin',lip,3.2,9)
@@ -149,7 +150,7 @@ def build_rear(skin, strip, badge):
     grid('Trim',[relief[0],[p-BACK*43 for p in relief[0]]])
     # Each reflector sits in a recess, exposing the rim upon removal.
     for sg in [-1,1]:
-        shape=[(716,459),(750,463),(974,473),(989,461),(977,387),(763,373)]
+        shape=[(707,450),(742,454),(959,469),(974,457),(962,387),(754,367)]
         skin('Air guide',shape,21,sg,True,13,'Satin',10)
     for hand in [-1,1]:
         strip_rear('Gap',[(hand*428,401),(hand*425,314)],23,1.2)
@@ -192,7 +193,7 @@ def build_rear(skin, strip, badge):
     lathe('Steel',(4511,522,342),BACK,[(33,-67),(33,27),(34,53),(32,56),(30,54),(29,-57)],48)
     ring('Gunmetal',(4567,522,342),BACK,31.4,2.3,48,9)
     disc('Gap',(4549,522,342),BACK,30,5)
-    cylinder('Steel',(4368,522,326),(4464,522,338),31,24)
+    cylinder('Steel',(4292,522,343),(4464,522,342),31,24)
     block('Gunmetal',(4051,522,355),(607,231,148),73)
     for x in (3817,4282):
         disc('Steel',(x,522,354),BACK,77,13,28,5)

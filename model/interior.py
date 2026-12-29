@@ -266,6 +266,12 @@ def dash():
         block('Rubber',(1591,y,573),(27,117 if j<0 else 55,85 if j<0 else 134),12,(0,.28,0))
         for i in range(-3,4):
             block('Satin',(1607+i*3,y,573+i*10),(5,79 if j<0 else 39,4))
+    # Steel mounting plate below the front roof crossmember.
+    plate=V(spec.CAMERA_BACK)
+    block('Steel',plate+V((33,0,5)),(153,253,7),3,rot=(0,-.08,0))
+    for mount in (spec.CAMERA_FRONT,spec.handed(spec.CAMERA_FRONT,-1),spec.CAMERA_BACK):
+        disc('Trim',mount,UP,13,7,19,2)
+        bolt(mount,-UP,5)
     # Each EyeSight lens sits behind its own clear band below the headliner.
     # The tips follow the raked glass, with clearance above the mirror.
     for s in [-1,1]:
@@ -356,7 +362,8 @@ def luggage():
             ring('Machined',(x,494*s,727),BACK,18,4,17,6)
             bolt((x+23,494*s,731),UP,4)
         p=V(spec.handed(spec.STAY_BRACKET,s))
-        block('Handle',p+RIGHT*s*21,(63,46,73),12)
+        block('Trim',p+RIGHT*s*21,(46,41,67),10)
+        pipe('Steel',[p+RIGHT*s*27,p-BACK*26+RIGHT*s*25,p-BACK*36-RIGHT*s*3],8,12)
         disc('Cast',p,RIGHT,13,46,17)
         bolt(p-RIGHT*s*23,-RIGHT*s,7)
         disc('Cast',(3540,421*s,725),RIGHT,15,111,15)

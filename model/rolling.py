@@ -258,20 +258,24 @@ def suspension(c,n,side,sg):
     # Coil and damper share a centerline and both spring seats.
     section('Strut '+side,'suspension',(0,sg*389,492),'struts')
     bottom = c-n*129+UP*67 if front else c-n*198-UP*43+BACK*63
-    axis = (UP-n*(.205 if front else .15)+BACK*(.04 if front else -.076)).normalized()
-    travel=486 if front else 539
-    cylinder('Gunmetal',bottom,bottom+axis*293,29,28,4)
-    cylinder('Chrome',bottom+axis*269,bottom+axis*travel,14,22)
-    for h,r in [(0,35),(47,37),(215,85),(travel-31,84),(travel,69)]:
+    top = V(spec.tower(front,sg))-UP*15
+    axis = (top-bottom).normalized()
+    travel = (top-bottom).length
+    spring_base = travel*.427
+    cylinder('Gunmetal',bottom,bottom+axis*(travel*.61),29,28,4)
+    cylinder('Chrome',bottom+axis*(travel*.56),top,14,22)
+    for h,r in [(0,35),(47,37),(spring_base,85),(travel-31,84),(travel,69)]:
         disc('Steel',bottom+axis*h,axis,r,16,28,3)
     for i in range(8):
         ring('Liner',bottom+axis*(travel-82-i*12),axis,25,6.9,20,5)
-    for a in seq(3,0,tau)[:-1]:
-        bolt(bottom+axis*(travel+12)+V((cos(a)*52,sin(a)*52,0)),axis,9)
+    for mount in spec.TOWER_BOLTS[0 if front else 1]:
+        stud = V(spec.handed(mount,sg))
+        cylinder('Steel',stud-UP*23,stud+UP*6,5.4,14)
+        disc('Steel',stud-UP*14,UP,15,9,20,2)
     section('Spring '+side,'suspension',(32,sg*568,540),'springs')
     u,v,_=basis(axis)
-    start=bottom+axis*230
-    path = [start+axis*((travel-277)*t)+(u*sin(t*tau*6.4)+v*cos(t*tau*6.4))*63 for t in seq(145)]
+    start=bottom+axis*(spring_base+16)
+    path = [start+axis*((travel-spring_base-63)*t)+(u*sin(t*tau*6.4)+v*cos(t*tau*6.4))*63 for t in seq(145)]
     tube('Satin',path,9,9)
     section('Control arm '+side,'suspension',(0,sg*366,-94),'controlArms')
     def joint(p,z=UP):
@@ -317,7 +321,7 @@ def suspension(c,n,side,sg):
         # The apron tucks into the rear corner, just behind the tire.
         lip=[]
         for t in seq(12):
-            lip.append([c+V((411-23*t-9*u*u,109*u,-112+175*t+12*u*u)) for u in seq(18,-1,1)])
+            lip.append([c+V((396+26*t-12*u*u,107*u,-69+173*t+10*u*u)) for u in seq(18,-1,1)])
         grid('Liner',lip,outside=BACK)
         grid('Liner',[[p-BACK*12 for p in row] for row in lip],outside=-BACK)
         for edge in (lip[0],lip[-1],[r[0] for r in lip],[r[-1] for r in lip]):
