@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useAgent } from 'agents/react'
 import { useAgentChat } from '@cloudflare/ai-chat/react'
 import {
@@ -30,6 +30,7 @@ type ConversationProps = Context & {
   waiting?: boolean
   error?: string
   send: (text: string) => void
+  retry?: () => void
   cancel?: () => void
   reset: () => void
   status: string
@@ -90,16 +91,18 @@ function LocalChat(props: Context) {
 }
 
 function CloudChat({ session, ...props }: Context & { session: Session }) {
-  const [connection, setConnection] = useState<'opening' | 'connected' | 'offline'>('opening')
-  const agent = useAgent({
-    agent: 'RoadbookChat',
-    name: session.room,
-    onOpen: useCallback(() => setConnection('connected'), []),
-    onClose: useCallback(() => setConnection('offline'), []),
-    onError: useCallback(() => setConnection('offline'), []),
-  })
-  const { messages, sendMessage, clearHistory, stop, isStreaming, status, error, isRecovering } =
-    useAgentChat({ agent, experimental_throttle: 32 })
+  const agent = useAgent({ agent: 'RoadbookChat', name: session.room })
+  const {
+    messages,
+    sendMessage,
+    regenerate,
+    clearHistory,
+    stop,
+    isStreaming,
+    status,
+    error,
+    isRecovering,
+  } = useAgentChat({ agent })
   const turns: Turn[] = messages.map((m) => {
     const found = m.parts.find((p) => p.type === 'tool-lookupServiceHistory' && 'output' in p)
     return {
@@ -109,15 +112,14 @@ function CloudChat({ session, ...props }: Context & { session: Session }) {
       findings: found && 'output' in found ? (found.output as Findings) : undefined,
     }
   })
-  const active = isStreaming || isRecovering || status === 'submitted' || status === 'streaming'
-  const info =
-    connection === 'connected'
-      ? session.inference
-        ? 'Workers AI · Service history'
-        : 'SQLite · Record search'
-      : connection === 'offline'
-        ? 'Reconnecting…'
-        : 'Connecting…'
+  const active = status === 'submitted' || isStreaming || isRecovering
+  const info = !agent.identified
+    ? agent.connectionError
+      ? 'Unable to connect'
+      : 'Connecting…'
+    : session.inference
+      ? 'Workers AI · Service history'
+      : 'SQLite · Record search'
   const [local, setLocal] = useState(false)
   if (local) return <LocalChat {...props} />
   return (
@@ -127,13 +129,14 @@ function CloudChat({ session, ...props }: Context & { session: Session }) {
         turns={turns}
         isBusy={active}
         status={info}
-        waiting={connection !== 'connected'}
+        waiting={!agent.identified}
+        retry={() => void regenerate()}
         error={error ? 'The answer was interrupted. You can retry your question.' : undefined}
         send={(text) => void sendMessage({ text })}
         reset={clearHistory}
         cancel={() => void stop()}
       />
-      {connection === 'offline' && (
+      {(!agent.identified || error) && (
         <button className="offline-chat" onClick={() => setLocal(true)}>
           Search the loaded records instead
         </button>
@@ -200,6 +203,7 @@ function Conversation({
   send,
   reset,
   cancel,
+  retry,
   waiting,
   isBusy,
   error,
@@ -246,7 +250,7 @@ function Conversation({
               <button onClick={() => confirm(false)}>Cancel</button>
             </span>
           ) : (
-            <button disabled={isBusy} onClick={() => confirm(true)}>
+            <button disabled={isBusy || waiting} onClick={() => confirm(true)}>
               <RotateCcw />
               Clear
             </button>
@@ -275,16 +279,17 @@ function Conversation({
           turn.text || turn.findings ? (
             <div key={turn.id} className={'turn ' + turn.role}>
               {turn.text ? (
-                <p className={isBusy && i === turns.length - 1 ? 'writing' : ''}>{turn.text}</p>
+                <p
+                  className={
+                    isBusy && turn.role === 'assistant' && i === turns.length - 1 ? 'writing' : ''
+                  }
+                >
+                  {turn.text}
+                </p>
               ) : (
                 <p className="lookup-preview">{turn.findings?.answer}</p>
               )}
               {turn.findings && <AnswerSources result={turn.findings} book={book} actions={actions} />}
-              {turn.role === 'user' && i === turns.length - 1 && !isBusy && (
-                <button className="link retry" onClick={() => submit(turn.text)}>
-                  Try again
-                </button>
-              )}
             </div>
           ) : null,
         )}
@@ -295,6 +300,15 @@ function Conversation({
           </div>
         )}
         {error && <p className="error-copy">{error}</p>}
+        {retry &&
+          !isBusy &&
+          !waiting &&
+          turns.length > 0 &&
+          (error || turns.at(-1)?.role === 'user') && (
+            <button className="link retry" onClick={retry}>
+              Try again
+            </button>
+          )}
         <div ref={bottom} />
       </div>
       <form
