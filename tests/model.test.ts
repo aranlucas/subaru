@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { overviewOffset } from '../src/vehicle/explosion'
-import { Assembly, detailLayout, motionIds } from '../src/vehicle/mechanics'
+import { Assembly, detailLayout, motionIds, steerFront } from '../src/vehicle/mechanics'
 import { makeLinkages } from '../src/vehicle/linkages'
 import { references } from '../src/vehicle/reference'
 
@@ -111,27 +111,28 @@ test('liftgate struts meet the fixed body and moving eye through the full swing'
   }
 })
 
-// Measured image coordinates at the original 1024 × 676 gallery resolution.
+// Gallery coordinates at 1024 × 676. Wheel centres are fitted to the visible
+// wheel-cover lip, which sits 107 mm outboard of the wheel centre plane.
 // These fixed anchors constrain the camera independently of body styling.
 test('registered cameras put hubs and emblems within five pixels of the photographs', () => {
-  const f = [-1.3475, 0.351, 0.885],
-    r = [1.3225, 0.351, 0.888]
+  const f = [-1.3475, 0.351, 0.7825 + 0.107],
+    r = [1.3225, 0.351, 0.785 + 0.107]
   const front = [-2.306, 0.892, 0],
     rear = [2.295, 1.061, 0]
   const opposite = ([x, y, z]: number[]) => [x, y, -z]
   const points: Record<string, [number[], number, number][]> = {
     'front-angle': [
-      [f, 595, 478],
-      [r, 931, 409],
+      [f, 594.67, 479.84],
+      [r, 940.69, 415.15],
       [front, 196, 319],
     ],
     side: [
-      [f, 213, 448],
-      [r, 798, 448],
+      [f, 211.93, 448.72],
+      [r, 799.51, 447.16],
     ],
     'rear-angle': [
-      [opposite(f), 942, 435],
-      [opposite(r), 600, 493],
+      [opposite(f), 941.2, 435.84],
+      [opposite(r), 601.41, 493.02],
       [rear, 196, 258],
     ],
     front: [[front, 512, 346]],
@@ -145,9 +146,36 @@ test('registered cameras put hubs and emblems within five pixels of the photogra
     camera.rotateZ(view.roll)
     camera.updateMatrixWorld()
     for (const [xyz, x, y] of points[view.id]) {
-      const p = new Vector3().fromArray(xyz).project(camera)
+      const p = new Vector3().fromArray(xyz)
+      const turn = steerFront(view)
+      if (xyz === f && turn) p.applyMatrix4(turn.FL)
+      p.project(camera)
       const error = Math.hypot(((1 + p.x) * width) / 2 - x, ((1 - p.y) * height) / 2 - y)
       assert(error < 5, view.id + ' at ' + x + ',' + y + ' missed by ' + error.toFixed(1) + ' pixels')
     }
   }
+})
+test('gallery steering turns each front stack rigidly about its own kingpin', () => {
+  assert.equal(steerFront(), undefined)
+  for (const view of references.filter((v) => v.id !== 'front-angle')) assert.equal(steerFront(view), undefined)
+  const turn = steerFront(references.find((v) => v.id === 'front-angle'))
+  assert(turn)
+  const angles = []
+  for (const key of ['FL', 'FR'] as const) {
+    const pivot = new Vector3(-1.3475, 0.351, key === 'FL' ? 0.734 : -0.734)
+    assert(pivot.clone().applyMatrix4(turn[key]).distanceTo(pivot) < 1e-8)
+    const axle = pivot
+      .clone()
+      .add(new Vector3(0, 0, 0.225))
+      .applyMatrix4(turn[key])
+      .sub(pivot)
+    assert(Math.abs(axle.length() - 0.225) < 1e-8)
+    angles.push(Math.atan2(-axle.x, axle.z))
+    for (const part of ['Wheel cover', 'Steel wheel', 'Rim', 'Tire', 'Hub', 'Disc', 'Caliper']) {
+      assert.equal(get(part + ' ' + key).steeringSide, key)
+    }
+  }
+  const [inner, outer] = angles
+  assert(inner > outer && outer > 0)
+  assert(Math.abs(2.67 / Math.tan(outer) - 2.67 / Math.tan(inner) - 1.468) < 1e-8)
 })

@@ -1,5 +1,7 @@
 """Native inspection scene. Keep lights and keyframes out of the web asset."""
 from math import radians, tan
+from pathlib import Path
+import json
 import bpy
 from mathutils import Vector, Quaternion
 from motion import HINGES, ATTACHED
@@ -41,10 +43,23 @@ def prepare():
     scene.render.film_transparent = True
     scene.world = bpy.data.worlds.new('Ambient')
     scene.world.color = (.32,.32,.32)
-    camera = bpy.data.cameras.new('Front three-quarter')
-    camera.lens = camera.sensor_width * (1024/676) * .5 / tan(radians(13.26114)*.5)
-    scene.camera = aim(camera, (-9.478357,-5.624731,1.482163), (-.122329,.196607,.69025))
-    scene.camera.rotation_euler.rotate_axis('Z', -.0002013)
+    # Share all five registered inspection cameras with Three.js.
+    # Web Y-up maps to Blender Z-up and positive Z points to the driver.
+    poses=Path(__file__).resolve().parents[1]/'src'/'vehicle'/'cameras.json'
+    def to_blender(xyz):
+        x,y,z=xyz
+        return x,-z,y
+    for key,view in json.loads(poses.read_text()).items():
+        camera=bpy.data.cameras.new(view['label'])
+        aspect=view['width']/view['height']
+        camera.sensor_fit='HORIZONTAL'
+        # Three.js specifies a vertical FOV. Convert the horizontal
+        # film gate to its height before computing focal length.
+        camera.lens=camera.sensor_width/(2*aspect*tan(radians(view['fov'])*.5))
+        obj=aim(camera,to_blender(view['eye']),to_blender(view['target']))
+        obj.rotation_euler.rotate_axis('Z',view['roll'])
+        if key=='front-angle':
+            scene.camera=obj
     for name, point, width, height, energy in [
             ('Softbox', (-3,-3,5), 5.4, 2.3, 460),
             ('Fill', (-2,3,3), 4, 3, 270),
@@ -53,7 +68,9 @@ def prepare():
         light.shape = 'RECTANGLE'
         light.size, light.size_y, light.energy = width, height, energy
         aim(light, point, (0,0,.7))
-    rig.hide_viewport = True
+    # Keep the camera transforms evaluated when switching the active view.
+    # The initial workspace hides overlays, so wires stay out of the way.
+    bpy.context.view_layer.update()
     for area in bpy.context.screen.areas if bpy.context.screen else []:
         if area.type == 'VIEW_3D':
             view = area.spaces.active

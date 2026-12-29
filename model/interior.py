@@ -54,19 +54,7 @@ def armrests(sg,hand):
             a=p+inward*21+UP*dz
             cylinder('Trim',a-BACK*extent,a+BACK*extent,1.75,5)
     section('Cabin')
-    # Inertia reel, upper anchor, belt webbing and lower fastener.
-    for x in [2512,3510]:
-        block('Satin',(x,sg*662,957),(98,86,637),32)
-        block('Headliner',(x,sg*621,1336),(89,86,311),32)
-        disc('Trim',(x,sg*566,1361),RIGHT,29,37,17,4)
-        block('Rubber',(x,sg*558,1350),(53,16,53),6)
-        bolt((x,sg*544,1364),inward,8)
-        pipe('Brushed',[(x-23,sg*548,1353),(x-28,sg*539,1324),(x+32,sg*540,1324),(x+20,sg*550,1353)],4,7)
-        pts=[V((x,sg*y,z)) for y,z in [(544,1324),(583,1099),(606,885),(618,614),(633,487)]]
-        grid('Rubber',[[p-BACK*22,p+BACK*22] for p in pts],outside=inward)
-        block('Trim',(x,sg*606,905),(68,23,49),6)
-        block('Steel',(x-33,sg*600,906),(34,7,22),3)
-        block('Trim',(x,sg*627,492),(69,53,89),16)
+    # Belt hardware is attached to the fixed B and C pillars in coachwork.
     for x,w in [(2083,713),(2965,665)]:
         block('Gunmetal',(x,sg*678,455),(w,66,23),10)
         for j in range(3):block('Steel',(x,sg*(658+j*15),468),(w-36,5,3))
@@ -131,17 +119,32 @@ def chair(row,sg):
         back.vertices=[(px,py,pz-79*ease((pz-801)/460)) for px,py,pz in back.vertices]
     for v in ([sg*364] if front else ([-370,-9] if sg<0 else [370])):
         center=abs(v)<30
-        width,height = (194,116) if center else ((220,192) if front else (263,203))
-        top=1287 if center else (1451 if front else 1416)
+        width,height = (194,114) if center else ((235,205) if front else (253,193))
+        top=1274 if center else (1451 if front else 1395)
         base=top-height
         join=1290 if front else 1210
         for offset in [-64,64]:
             cylinder('Chrome',(seat_x+112,v+offset,join-51),(seat_x+120,v+offset,base+87),7,14)
             disc('Trim',(seat_x+117,v+offset,join),UP,15,18,12,4)
-        block('Upholstery',(seat_x+91,v,top-height*.5),(134,width,height),min(59,height*.43),(0,.125,0),6)
-        block('Leather',(seat_x+63,v,base+38),(112,width-17,height*.65),min(42,height*.23),(0,.218,0),5)
-        seam=[(19,-.35,106),(24,-.3,23),(28,0,11),(24,.3,23),(19,.35,106)]
-        pipe('Thread',[(seat_x+u,v+d*width,top-w*height/184) for u,d,w in seam],1.5,6)
+        # Taper the padded wings inward toward the crown. The front
+        # face has a gentle bow instead of a flat bevelled end cap.
+        def head_section(t,half,depth):
+            z=base+t*height
+            center=seat_x+82+25*(t-.38)
+            def rounded_axis(n):
+                return (-1 if n<0 else 1)*abs(n)**.72
+            return [V((center+rounded_axis(u)*depth,
+                       v+rounded_axis(w)*width*half,z)) for u,w in circle(1,40)]
+        levels=[(.002,.361,42),(.025,.429,59),(.078,.478,69),(.162,.499,73),
+                (.31,.492,74),(.51,.457,72),(.72,.397,67),(.843,.342,59),
+                (.929,.279,48),(.972,.206,34),(.996,.099,17)]
+        rings=[head_section(*values) for values in levels]
+        grid('Upholstery',rings,True)
+        face('Leather',rings[0],-UP)
+        face('Upholstery',rings[-1],UP)
+        for j in (13,27):
+            tube('Thread',[p[j] for p in rings],1.12,6)
+        tube('Thread',rings[2],.93,5,True)
 
 
 def console():
@@ -272,22 +275,29 @@ def dash():
     for mount in (spec.CAMERA_FRONT,spec.handed(spec.CAMERA_FRONT,-1),spec.CAMERA_BACK):
         disc('Trim',mount,UP,13,7,19,2)
         bolt(mount,-UP,5)
-    # Each EyeSight lens sits behind its own clear band below the headliner.
-    # The tips follow the raked glass, with clearance above the mirror.
+    # A continuous tapered shroud rises into the roof console behind
+    # each clear aperture. Keep the stereo pair on the common carrier.
     for s in [-1,1]:
-        block('Trim',(2030,s*158,1562),(184,123,82),29,(0,-.12,0))
-        block('Satin',(1956,s*158,1553),(68,106,76),19,(0,-.24,0))
-        block('Gloss',(1921,s*158,1551),(17,73,48),8,(0,-.22,0))
-        disc('Trim',(1915,s*158,1552),BACK,19.6,14,28,3)
-        disc('Optic',(1908,s*158,1552),BACK,15.8,5,26,1)
-        ring('Steel',(1905,s*158,1552),BACK,16,1.25,24,6)
-        disc('Dark Glass',(1904,s*158,1552),BACK,11,4,23,1)
+        rows=[]
+        for x,w,top,low,r in [(1888,31,1544,1499,9),(1893,36,1551,1495,10),
+                (1921,42,1575,1494,12),(1978,56,1606,1500,15),
+                (2051,59,1610,1526,18),(2099,51,1606,1550,16)]:
+            rows.append([V((x,s*158+y,z)) for y,z in rounded(
+                [(-w,low),(w,low),(w,top),(-w,top)],r,5)])
+        grid('Satin',rows,True)
+        face('Trim',rows[0],-BACK)
+        face('Trim',rows[-1],BACK)
+        block('Trim',(1890,s*158,1522),(21,55,41),8,(0,-.24,0))
+        disc('Gloss',(1881,s*158,1522),BACK,16.7,6,28,2)
+        disc('Optic',(1879,s*158,1522),BACK,13.2,5,26,1)
+        ring('Steel',(1876,s*158,1522),BACK,13.3,.93,24,6)
+        disc('Dark Glass',(1875,s*158,1522),BACK,10,4,23,1)
     block('Headliner',(2067,0,1571),(181,246,65),23)
     block('Pearl',(2087,0,1534),(48,146,8),4)
     block('Satin',(1824,0,1519),(39,62,47),12,(0,-.51,0))
-    pipe('Trim',[(1829,0,1518),(1904,0,1444),(1966,0,1436)],11,10)
-    block('Gloss',(1979,0,1437),(42,233,74),20,(0,.112,.063))
-    block('Reflector',(2001,1,1437),(8,206,56),3,(0,.112,.063))
+    pipe('Trim',[(1829,0,1518),(1868,0,1460),(1891,0,1449)],10.6,12)
+    block('Gloss',(1904,0,1451),(36,226,66),16,(0,.11,.06))
+    block('Mirror glass',(1922,1,1451),(9,208,56),4,(0,.11,.06))
 
 
 def steering():
@@ -437,9 +447,13 @@ def interior():
                 block('Polymer',(x,387*s+23*j,469),(w-46,5,3),1,segs=1)
         block('Headliner',(2001,s*373,1568),(196,363,29),13,(0,-.083,0))
         block('Filter',(2001,s*373,1552),(107,247,4),1,(0,-.083,0))
-        for x in [2164,3135]:
-            pipe('Headliner',[(x-101,612*s,1548),(x-79,567*s,1522),
-                              (x+77,567*s,1522),(x+106,611*s,1548)],11,10)
+        # Stowed assist grips nest against the cant rail. End bosses
+        # tie into the lining instead of hanging down into the opening.
+        for x in (2178,3160):
+            for j in (-1,1):
+                block('Headliner',(x+j*91,574*s,1578),(45,57,47),14)
+            pipe('Headliner',[(x-95,584*s,1575),(x-76,536*s,1561),
+                              (x+76,536*s,1561),(x+95,584*s,1575)],10,12)
         armrests(s,hand)
         for row in [0,1]:chair(row,s)
     console()

@@ -23,6 +23,24 @@ export function toggleMotion(open:Motion[],id:Motion):Motion[]{
   return [...new Set([...open,...(parent[id]?[parent[id]]:[]),id])]
 }
 
+// The studio front three-quarter shot has the wheels turned toward the
+// camera. Rotate each complete hub assembly around its own steering axis.
+// Ackermann geometry gives the outer wheel a smaller angle.
+export function steerFront(view?:Reference){
+  if(!view||!('steering' in view))return
+  const inner=view.steering*Math.PI/180
+  const pivot=.734
+  const outer=Math.atan2(2.67,2.67/Math.tan(inner)+2*pivot)
+  function turn(angle:number,z:number) {
+    const origin=new Vector3(-1.3475,.351,z)
+    const m=new Matrix4().makeRotationY(-angle)
+    return m.setPosition(origin.clone().sub(origin.clone().applyMatrix4(m)))
+  }
+  return { FL:turn(inner,pivot), FR:turn(outer,-pivot) }
+}
+
+const steerable=/^(?:Tire|Rim|Steel wheel|Wheel cover|Lug nuts|Hub|Knuckle|Disc|Caliper|Inner pad|Outer pad) (F[LR])$/
+
 type Triple = [number,number,number]
 type Metadata = {
   component:string, system:System|'body', explode:Triple,
@@ -32,6 +50,7 @@ type Metadata = {
 }
 export class Assembly {
   readonly data:Metadata
+  readonly steeringSide?:'FL'|'FR'
   readonly home:Matrix4
   readonly center:Vector3
   readonly box:Box3
@@ -49,6 +68,7 @@ export class Assembly {
   visible=true
   constructor(readonly object:Object3D){
     this.data=object.userData as Metadata
+    this.steeringSide=steerable.exec(this.data.component)?.[1] as 'FL'|'FR'|undefined
     this.home=object.matrix.clone()
     this.box=new Box3().setFromObject(object)
     this.center=this.box.getCenter(new Vector3())
@@ -70,8 +90,9 @@ export class Assembly {
     }
     return m
   }
-  position(mount?:Assembly){
+  position(mount?:Assembly,steering?:ReturnType<typeof steerFront>){
     const m=this.transform.makeTranslation(this.offset)
+    if(steering&&this.steeringSide)m.multiply(steering[this.steeringSide])
     if(mount)m.multiply(mount.rotation)
     m.multiply(this.rotation)
     this.object.matrix.multiplyMatrices(m,this.home)

@@ -412,10 +412,10 @@ def cooling():
     for sg in [-1,1]:
         cylinder('Liner',(218,sg*415,388),(218,sg*415,886),16,20,4)
         block('Blackout',(199,sg*444,713),(63,44,337),9)
-        block('Air guide',(162,sg*408,419),(119,40,105),7)
+        block('Air guide',(174,sg*408,419),(95,40,105),7)
     # Full depth air dam and undertray seal the lower opening to the
     # condenser. A stepped floor keeps the underside edge below the vanes.
-    block('Air guide',(151,0,351),(198,865,53),7)
+    block('Air guide',(176,0,351),(148,865,53),7)
     block('Air guide',(209,0,379),(45,865,56),5)
     block('Liner',(345,0,325),(363,959,23),9)
     block('Blackout',(200,0,912),(42,861,70),9)

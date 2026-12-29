@@ -151,6 +151,8 @@ FINISH = {
     'Wheel Black': ('15171c', .64, .23),
     'Dark Glass': ('232b35', .68, .14),
     'Reflector': ('c5d0db', .87, .15),
+    'Mirror glass': ('d1d3d5', .97, .062),
+    'Mirror cap': ('1d1e21', .23, .214),
     'Optic': ('374150', .74, .10),
     'Lamp': ('f3f9ff', .15, .19, 2.1),
     'DRL': ('eef6ff', .19, .20, 1.36),
@@ -265,7 +267,11 @@ def mesh(mat, pts, faces, smooth=True, outside=None, normals=None):
     if outside is not None:
         f = faces[len(faces)//2]
         a, b, c = [V(pts[i]) for i in f[:3]]
-        if (b-a).cross(c-a).dot(V(outside)) < 0:
+        # On a wraparound panel the local outward direction can be
+        # perpendicular to (or turn past) the original projection axis.
+        # Use the surface tangent frame that also supplies the split normals.
+        outward = normals[f[0]] if normals is not None else outside
+        if (b-a).cross(c-a).dot(V(outward)) < 0:
             faces = [f[::-1] for f in faces]
     if normals is not None:
         for i, vec in enumerate(normals):

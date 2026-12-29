@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Layers2,
   ScanLine,
+  Spline,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
@@ -15,8 +16,36 @@ import './photo-match.css'
 
 type Props = { photo?: Reference; children: ReactNode; close: () => void }
 
-type Mode = 'align' | 'overlay' | 'split'
+type Mode = 'align' | 'trace' | 'overlay' | 'split'
 const center = { x: 50, y: 50 }
+
+// Compute a local contrast trace directly on each live layer. Compositing
+// over white first keeps the edge of the transparent photograph in the
+// same luminance range as the WebGL canvas. No cross-origin readback.
+function EdgeFilter({ model }: { model: boolean }) {
+  return (
+    <filter
+      id={model ? 'edge-model' : 'edge-photo'}
+      colorInterpolationFilters="sRGB"
+      x="0" y="0" width="100%" height="100%"
+    >
+      <feFlood floodColor="#fff" result="white" />
+      <feComposite in="SourceGraphic" in2="white" operator="over" />
+      <feColorMatrix type="saturate" values="0" />
+      <feGaussianBlur stdDeviation=".52" result="gray" />
+      <feMorphology in="gray" operator="dilate" radius="1" result="high" />
+      <feMorphology in="gray" operator="erode" radius="1" result="low" />
+      <feBlend mode="difference" in="high" in2="low" />
+      <feColorMatrix
+        values={
+          model
+            ? '.16 0 0 0 0  1.94 0 0 0 -.02  2.1 0 0 0 -.02  0 0 0 1 0'
+            : '2.1 0 0 0 -.02  .39 0 0 0 0  .28 0 0 0 0  0 0 0 1 0'
+        }
+      />
+    </filter>
+  )
+}
 
 // The red channel carries the model luminance, green and blue carry the
 // photograph. Multiplied over white, coincident edges return to neutral.
@@ -24,6 +53,8 @@ function RegistrationFilters() {
   return (
     <svg className="match-filters" aria-hidden="true" width="0" height="0">
       <defs>
+        <EdgeFilter model />
+        <EdgeFilter model={false} />
         <filter id="match-model" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
           <feColorMatrix values=".2126 .7152 .0722 0 0  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" />
         </filter>
@@ -38,6 +69,7 @@ function RegistrationFilters() {
 // The live WebGL canvas stays mounted on both sides of the comparison.
 // A fixed-aspect matte keeps the image and camera in pixel registration.
 export function PhotoMatch({ photo, children, close }: Props) {
+  const [error, setError] = useState(false)
   const [amount, setAmount] = useState(50)
   const [mode, setMode] = useState<Mode>('align')
   const [zoom, setZoom] = useState(false)
@@ -46,12 +78,12 @@ export function PhotoMatch({ photo, children, close }: Props) {
   const panned = useRef(false)
   const split = mode === 'split'
   const align = mode === 'align' && amount > 0 && amount < 100
+  const trace = mode === 'trace' && !error
   const choose = (next: Mode) => {
     setMode(next)
     if (amount === 0 || amount === 100) setAmount(50)
   }
   const [clean, setClean] = useState(false)
-  const [error, setError] = useState(false)
   useEffect(() => {
     setError(false)
     setPoint(center)
@@ -139,7 +171,7 @@ export function PhotoMatch({ photo, children, close }: Props) {
         <div
           className={
             photo
-              ? 'registered' + (align && !error ? ' align' : '') + (zoom ? ' magnified' : '')
+              ? 'registered' + (trace ? ' trace' : align && !error ? ' align' : '') + (zoom ? ' magnified' : '')
               : 'camera-frame'
           }
           style={
@@ -205,7 +237,7 @@ export function PhotoMatch({ photo, children, close }: Props) {
                       clipPath:
                         'inset(0 0 0 ' + (zoom ? (100 - amount + point.x) / 2 : 100 - amount) + '%)',
                     }
-                  : { opacity: align ? Math.min(1, amount / 50) : amount / 100 }
+                  : { opacity: align || trace ? Math.min(1, amount / 50) : amount / 100 }
               }
             />
           )}
@@ -232,6 +264,14 @@ export function PhotoMatch({ photo, children, close }: Props) {
                   <ScanLine />
                   Align
                 </button>
+                <button
+                  onClick={() => choose('trace')}
+                  aria-pressed={trace}
+                  title="Cyan model edges · Red photo edges · White overlap"
+                >
+                  <Spline />
+                  Trace
+                </button>
                 <button onClick={() => choose('overlay')} aria-pressed={mode === 'overlay'}>
                   <Layers2 />
                   Overlay
@@ -241,7 +281,7 @@ export function PhotoMatch({ photo, children, close }: Props) {
                   Split
                 </button>
               </div>
-              <div className={'photo-slider' + (mode === 'align' ? ' color-key' : '')}>
+              <div className={'photo-slider' + (mode === 'align' || trace ? ' color-key' : '')}>
                 <button onClick={() => setAmount(0)}>Model</button>
                 <input
                   type="range"

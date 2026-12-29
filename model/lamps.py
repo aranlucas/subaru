@@ -1,5 +1,6 @@
 """Wrapped fascias, trim, grille, lighting and emblems."""
 from geometry import *
+from coachwork import bezel_path, bezel_point, fasteners
 from coachwork import fascia, tail_top, nose_top, lamp_edge, LAMP_WS, side, side_path, gate_half
 
 
@@ -66,8 +67,8 @@ def badge(center, normal, width, height, scale=1):
 
 def grille():
     section('Grille','body',(-1025,0,52),'frontBumper')
-    outer = [(-490,910),(-440,990),(0,997),(440,990),(490,910),(387,674),
-             (346,648),(0,638),(-346,648),(-389,672)]
+    outer = [(-478,913),(-427,990),(0,997),(427,990),(478,913),(388,674),
+             (345,648),(0,638),(-345,648),(-388,674)]
     # Extrude a hollow grille frame. The louvres have a front edge and
     # a shadowed return, so the fins behind them are visible at grazing angles.
     profile=densify(rounded(outer,42,8),11,True)
@@ -117,12 +118,16 @@ def grille():
             block('Satin',p,(32,19,15),3)
             block('Gloss',p-UP*9+BACK*4,(9,15,17),2)
     for sg in [-1,1]:
-        wing = [(12,916),(87,930),(396,942),(423,930),(443,898),(120,867),(85,839),(26,841)]
+        wing = [(64,919),(91,937),(397,950),(419,940),(431,899),(128,867),
+                (98,841),(57,830),(29,843)]
         skin('Steel',wing,36,sg,r=12,lip='Satin')
-        skin('Chrome',[(58,919),(411,934),(428,911),(93,873)],43,sg,r=7)
-        strip('Alloy',[(79,900),(425,920)],46,3,sg)
-        strip('Gloss',[(0,824),(78,832),(122,863),(422,893)],47,5,sg)
-    badge((28,0,892),-BACK,173,89)
+        skin('Chrome',[(112,931),(401,943),(419,908),(115,875),(101,881)],42,sg,r=8)
+        strip('Alloy',[(114,879),(258,895),(419,912)],44,2.1,sg)
+        strip('Gloss',[(0,824),(78,832),(126,861),(419,893)],46,5,sg)
+    # A moulded plinth joins the emblem to the angled centre bars.
+    grid('Gloss',[[V((x,y,892+z)) for y,z in circle(r,64,r*.542)]
+                  for x,r in [(95,106),(79,114),(47,114),(34,109),(24,97),(23,82)]],True)
+    badge((26.72,0,892),-BACK,165,84)
 
 
 def headlamps():
@@ -144,8 +149,8 @@ def headlamps():
         grid('Trim',[outline(t) for t in [1,-6,-58,-87]],True)
         grid('Liner',[[f(w,mix(lamp_edge(w,False),lamp_edge(w,True),v),-84)
                        for w in LAMP_WS] for v in seq(15)],outside=-BACK)
-        tube('Gap',outline(.1),3.7,9,True)
-        tube('Gloss',outline(3.6),3,8,True)
+        tube('Gap',outline(.1),2.7,9,True)
+        tube('Gloss',outline(3.2),2.2,8,True)
         tube('Rubber',outline(-15),7.3,7,True)
         # Rear service cover, aim adjusters, wiring connector and brackets.
         ctr=f(751,871,-62)
@@ -173,7 +178,7 @@ def headlamps():
         inner=[(519,906),(577,937),(710,953),(1044,1001),(1058,991),
                (961,851),(893,819),(734,797),(692,800),(664,815),(563,815),(543,889)]
         lens('Gloss',inner,-73,13)
-        bin=[(558,819),(577,899),(678,914),(711,902),(688,824),(650,814)]
+        bin=[(570,825),(602,898),(678,914),(711,902),(688,824),(650,823)]
         glossy=lens('Smoked chrome',bin,-31)
         grid('Steel',[glossy,[p+BACK*39 for p in glossy]],True)
         for j in range(11):
@@ -186,16 +191,17 @@ def headlamps():
         for i in range(11):
             z=852+i*2.3
             line('Brushed' if i%3 else 'Alloy',[(576,z-1),(661,z),(690,z-2)],-10,.62)
-        lens('Gloss',[(531,894),(551,900),(581,900),(557,821),(543,832)],-2)
+        lens('Gloss',[(536,899),(564,898),(597,901),(570,825),(560,835)],-2)
         # Amber bulb, fluted reflector and prismatic inner turn-signal face.
-        bulb=f(623,866,-8)
-        oval('Amber',bulb,(10,18,21),23,14)
+        bulb=f(633,879,-18)
+        oval('Amber',bulb,(10,16,14),23,14)
+        lens('Prism',[(584,839),(607,864),(666,867),(689,857),(665,841)],-3,8)
         for i in range(17):
-            w=563+i*7.3
+            w=575+i*6.6
             base=818+3*sin(i*.43)
             peak=895+i*1.16
             rail=[f(w+(z-base)*.226,z,-1-i%2) for z in seq(10,base,peak)]
-            tube('Copper' if i%4==1 else ('Amber' if i in [4,5,11] else 'Prism'),rail,1.15,6)
+            tube('Smoked chrome' if i%4==1 else 'Prism',rail,.95,6)
         for j in range(8):
             z=827+9.32*j
             line('Smoked chrome',[(570+j*2,z),(669+j*3,z+4)],-.2,.87)
@@ -203,47 +209,76 @@ def headlamps():
         section('Projector '+hand,'electrical',(-535,sg*297,238),'headlights')
         # Sculpted, layered projector bowl. The inner glass is convex with a
         # dark pupil when off. Switching on illuminates the source inside it.
-        deep=[(673,863),(681,914),(843,934),(866,919),(845,858),
-              (816,818),(711,810),(690,820)]
+        deep=[(670,863),(681,928),(849,948),(867,919),(855,842),
+              (816,812),(711,804),(688,815)]
         rim=[f(x,y,-13.5) for x,y in densify(rounded(deep,21,5),8,True)]
-        c=f(775,875,-38)
-        normal=V((-1,sg*.109,.012)).normalized()
+        c=f(779,873,-31)
+        normal=V((-1,sg*.156,.009)).normalized()
+        # Cut the stepped reflector back around the circular projector.
+        # The housing is raked quite steeply, so projecting the shelf
+        # straight onto the cover used to obscure the lower glass rim.
+        def clear_optic(p):
+            along=(p-c).dot(normal)
+            across=p-c-normal*along
+            if across.length<56:
+                return c+across.normalized()*56+normal*min(along,-5)
+            return p
+        rim=[clear_optic(p) for p in rim]
         for k,mat in [(1,'Smoked chrome'),(.891,'Reflector')]:
             outer=[mix(c,p,k) for p in rim]
-            inner=[mix(c,p,k-.109) + BACK*6 for p in rim]
+            inner=[clear_optic(mix(c,p,k-.109)+BACK*6) for p in rim]
+            outer=[clear_optic(p) for p in outer]
             grid(mat,[outer,inner],True)
         tube('Prism',rim,3.5,8,True)
-        disc('Gloss',c-normal*15,normal,60,41,55,4)
-        lathe('Chrome',c,normal,[(58,-4),(57,3),(54,5),(50,1),(45,-7),(40,-11)],60)
-        lathe('Optic',c,normal,[(46,-5),(44,11),(41,14),(38,11),(36,-6)],58)
-        for r,h,t,mat in [(53,4,2,'Brushed'),(44,10,1.6,'Satin'),(38,12,2.3,'Alloy'),(35,10,1.5,'Gloss')]:
-            ring(mat,c+normal*h,normal,r,t,58,7)
-        for j in range(20):
-            a=tau*j/20
-            q=c+normal+V((0,49*cos(a),49*sin(a)))
-            block('Gunmetal',q,(9,10,2.1),.7,rot=(a,0,0),segs=1)
-        disc('Lamp',c+normal*7,normal,34,2.6,48,1)
-        lathe('Lamp lens',c,normal,[(35,8),(34,12),(30,16),(24,19.5),(17,22),(8,23),(1,23.65)],52,False,True)
+        disc('Gloss',c-normal*12,normal,58,29,64,4)
+        lathe('Smoked chrome',c,normal,[(56,-5),(55,2),(52,4),(48,1),(44,-7),(38,-11)],72)
+        lathe('Optic',c,normal,[(46,-5),(43,8),(39,12),(36,12),(32,-6)],72)
+        for r,h,t,mat in [(53,3,2.25,'Chrome'),(49,4,2.2,'Satin'),(45,6,1.5,'Brushed'),
+                           (41,10,1.6,'Machined'),(36,12,2.1,'Chrome'),(33,11,1.2,'Gloss')]:
+            ring(mat,c+normal*h,normal,r,t,72,8)
+        u=UP.cross(normal).normalized()
+        v=normal.cross(u).normalized()
+        for j in range(32):
+            a=tau*j/32
+            q=c+normal*5.4+(u*cos(a)+v*sin(a))*48
+            tube('Brushed' if j%4 else 'Chrome',[q+u*2.6,q-u*2.6],.96,6)
+        # The scallop remains visible below the polished rings.
+        turn=[(691,844),(702,827),(722,813),(749,808),(799,815),(825,836)]
+        grid('Chrome',[[clear_optic(f(w,z+h,t)) for w,z in turn] for h,t in
+                       [(0,-10),(2,-6),(9,-12),(18,-58)]],outside=UP)
+        disc('Lamp',c+normal*7,normal,31,2.6,48,1)
+        lathe('Lamp lens',c,normal,[(33,8),(32,13),(30,16),(27,19.8),(22,23.2),
+              (17,25.8),(11,27.6),(5,28.5),(.7,28.7)],72,False,True)
         section('Light guide '+hand,'electrical',(-603,sg*323,254),'headlights')
         # Copper-colored corner retroreflector and striated amber cells.
-        lens('Gloss',[(831,826),(894,942),(1055,982),(988,892),(917,834)],-12,9)
-        lens('Slat',[(867,837),(916,919),(1031,955),(969,883),(920,849)],-7,9)
-        lens('Copper',[(902,856),(942,914),(1009,937),(957,888),(923,861)],-5,5)
-        for j in range(8):
-            w=888+8.7*j
-            z=851+4.25*j
-            line('Amber' if j%2==0 else 'Smoked chrome',[(w,z),(w+42,z+59)],-3.7,1.2)
-        line('Smoked chrome',[(902,882),(964,902),(993,913)],-2.9,3.3)
+        lens('Gloss',[(834,820),(893,940),(1047,986),(1004,907),(929,842)],-12,9)
+        lens('Slat',[(863,831),(912,925),(1041,966),(992,895),(923,846)],-7,9)
+        lens('Copper',[(892,839),(924,915),(1022,955),(994,913),(952,863)],-5,6)
+        for j in range(17):
+            v=j/16
+            w=898+49*v
+            z=845+21*v
+            line('Amber' if j%3 else 'Copper',[(w,z),(924+95*v,915+37*v)],-3.7,1.55)
+        line('Smoked chrome',[(906,881),(941,896),(1006,922)],-1.4,2.5)
         # Signature folded guide, pale top eyebrow, corner prisms and a
         # finely ribbed return. The strip has width and flat facets.
-        upper=[(502,903),(561,936),(629,948),(860,982),(1062,1011),
-                (1042,979),(1022,969),(854,943),(681,917),(546,901)]
-        lens('Chrome',upper,-5,7)
-        lens('Prism',[(520,906),(582,929),(781,959),(1058,1003),(1035,974),
-                      (838,937),(712,923),(581,905)],-2,8)
-        lens('DRL',[(534,909),(656,934),(838,962),(1050,998),(1032,979),
-                    (839,945),(692,923),(584,909)],.1,6)
-        line('Brushed',[(512,903),(590,906),(770,929),(825,935)],1,1.8)
+        # The light pipe has a satin upper face and a narrow chrome return
+        # beneath it. Each rail follows the curved edge of the outer lens.
+        def brow(w,k,d):
+            start=lamp_edge(w,True)
+            width=min(32+4*ease((w-818)/103),(w-523)*.59,(1061-w)*.92)
+            offset=min(11,8*ease((w-761)/146))*ease((1061-w)/49)
+            return f(w,start-2-offset-width*k,d)
+        brow_stations=seq(96,526,1059)
+        grid('Gloss',[edge(True,-2),[brow(w,0,-3) for w in LAMP_WS]],outside=-BACK)
+        for mat,profile in [('Gloss',[(0,-4),(.12,-1.1)]),
+                            ('Chrome',[(.12,-1.1),(.23,1.3)]),
+                            ('DRL',[(.23,1.3),(.61,1.8)]),
+                            ('Prism',[(.61,1.8),(.93,.38)]),
+                            ('Smoked chrome',[(.93,.38),(1.04,.12),(1.08,-15)])]:
+            grid(mat,[[brow(w,k,d) for w in brow_stations] for k,d in profile],outside=-BACK)
+        for t in [.32,.51,.82]:
+            tube('Prism',[brow(w,t,2.05) for w in brow_stations],.78,5)
         turn=[(651,810),(686,796),(714,791),(798,800),(839,809),(858,831),
               (900,921),(921,947),(952,956),(861,951),(840,928),(807,839),
               (791,823),(722,812),(695,810)]
@@ -263,10 +298,10 @@ def headlamps():
             z=799+max(0,w-724)*.102
             line('Prism',[(w,z),(w+6,z+7)],1.7,1.2)
         lettering('Smoked chrome','FORESTER',lambda u,v,h:f(979+u*76,980+u*13+v*7,.89+h*.36),.005)
-        line('Steel',[(609,946),(808,978),(1031,1013)],-1,2.1)
+        tube('Steel',[brow(w,.122,1.25) for w in brow_stations],1.9,7)
         # Thin diffusing prism on the inside of the light-pipe, outside the
         # active reflector. The shallow blades return a cool highlight.
-        line('Prism',[(577,910),(667,923),(840,948),(1022,981)],2.45,1.85)
+        tube('Prism',[brow(w,.926,2.25) for w in brow_stations],1.48,6)
         for i in range(36):
             w=873+i*3.6
             z=862+(w-873)*.46
@@ -276,10 +311,72 @@ def headlamps():
         # Curved outer lens retains a continuous specular highlight.
         def cover(w,v):
             z=mix(lamp_edge(w,False),lamp_edge(w,True),v)
-            bulge=sin(pi*v)**.69*max(0,sin(pi*(w-500)/590))**.48
-            return f(w,z,4.3+13*bulge)
+            bulge=sin(pi*v)**.78*max(0,sin(pi*(w-523)/538))**.61
+            return f(w,z,4.1+12*bulge)
         patch('Cover lens',cover,LAMP_WS,24,-BACK)
         tube('Smoked chrome',edge(False,4),2.1,6)
+
+
+def front_insert(sg):
+    # A formed one-piece bezel. Its tapered lower dish turns into a
+    # circular collar behind the painted opening. This trim has blanks.
+    points=bezel_path()
+    def rim(scale,d):
+        return [bezel_point(sg,p,scale,d) for p in points]
+    rings=[rim(k,d) for k,d in [(.908,-18),(.936,-9),(.958,1),(.951,3.5),
+                                (.931,5.3),(.905,5.9),(.889,5.3)]]
+    grid('Satin',rings,True,outside=-BACK)
+    tube('Gap',rings[1],2.1,7,True)
+    # Slope the upper band into the mouth and round the lower corners.
+    normal=V((-1,sg*.49,-.025)).normalized()
+    right=V((.49,sg,0)).normalized()
+    up=right.cross(normal)*sg
+    p=fascia(sg*808,451,-16)
+    def mouth(q):
+        a=atan2(q.y-451,q.x-808)
+        return p+44*(right*cos(a)+up*sin(a))
+    collar=[mouth(q) for q in points]
+    def shell(t):
+        row=[]
+        for i,(a,b) in enumerate(zip(rings[-1],collar)):
+            accent=ease((points[i].y-509)/99)
+            crest=accent*exp(-((t-.331)/.196)**2)
+            z=sin(pi*t)*(10+9*accent)+crest*6
+            row.append(mix(a,b,t)+normal*z)
+        return row
+    grid('Trim',[shell(t) for t in seq(19)],True,outside=-BACK)
+    grid('Satin',[collar,[p+(q-p)*.91-normal*6 for q in collar],
+                  [p+(q-p)*.86-normal*22 for q in collar]],True)
+    ring('Trim',p,normal,43.7,2.1,44,8)
+    ring('Gunmetal',p-normal*5,normal,38,1.6,44,6)
+    disc('Liner',p-normal*21,normal,39,5,45,1.2)
+    lathe('Satin',p,normal,[(18,-19),(15,-9),(12,-5),(8,-3),(3,-2)],32,False,True)
+    for k in range(5):
+        a=tau*k/5
+        radial=right*cos(a)+up*sin(a)
+        tangent=up*cos(a)-right*sin(a)
+        q=p-normal*17
+        grid('Trim',[[q+radial*r+tangent*offset+normal*depth for r in (14,38)]
+                    for offset,depth in [(-2,0),(-1,6),(1,6),(2,0)]])
+    # The catches project through the openings in the painted return.
+    clips,guides=fasteners(points)
+    for idx in clips+guides:
+        post=idx in guides
+        base=bezel_point(sg,points[idx],.844,-25)
+        side=(rings[1][idx+1]-rings[1][idx-1]).normalized()
+        out=(rings[1][idx]-base).normalized()
+        axis=(bezel_point(sg,points[idx],.844,0)-base).normalized()
+        radial=side.cross(axis).normalized()
+        if radial.dot(out)<0: radial.negate()
+        width=3.6 if post else 6.5
+        rows=[]
+        for depth,h in [(20,2.2),(5,1.3),(-4,1.3),(-5,4.5 if not post else 1.3),
+                        (-12,1.6),(-16,1.2)]:
+            rows.append([base+axis*depth+side*u+radial*v for u,v in
+                         [(-width,-1.8),(width,-1.8),(width,h),(-width,h)]])
+        grid('Satin',rows,True,smooth=False)
+        face('Trim',rows[-1],-axis)
+        grid('Trim',[rows[0],[q.lerp(rings[-1][idx],.94) for q in rows[0]]],True,smooth=False)
 
 
 def chin():
@@ -289,11 +386,12 @@ def chin():
     def apron(w,z,depth):
         return fascia(w,z,depth)
     def cap(w):
-        return curve([(0,579),(321,579),(365,594),(509,594),(558,572),(634,435),(685,358),(706,317)],abs(w))
+        return curve([(0,578),(321,578),(365,595),(513,595),(550,577),
+                      (581,543),(633,441),(677,353),(696,334)],abs(w))
     def margin(w):
         return curve([(0,474),(362,474),(424,471),(448,443),(481,358),(487,314)],abs(w))
     for sg in [-1,1]:
-        for a,b in [(0,487),(487,706)]:
+        for a,b in [(0,487),(487,696)]:
             cols=seq(48,sg*a,sg*b)
             surface=[[apron(w,mix(margin(w),cap(w),t),11+3*ease(t)) for w in cols] for t in seq(17)]
             grid('Trim',surface,outside=-BACK)
@@ -318,37 +416,22 @@ def chin():
     skin('Air guide',[(-28,353),(-29,462),(29,462),(28,353)],3,r=5)
     # Neutral US bracket, with recessed top fasteners and no identifying marks.
     section('Front plate bracket','body',(-1115,0,0),'frontBumper')
-    block('Satin',(-5,0,575),(52,330,166),13)
-    block('Blackout',(-31,0,575),(12,306,154),5)
-    block('Liner',(-37,0,575),(3.5,298,141),1.5)
+    block('Satin',(1,0,582),(35,330,166),10)
+    block('Blackout',(-16,0,582),(8,306,154),4)
+    block('Liner',(-20,0,582),(3.5,298,141),1.5)
     for sg in [-1,1]:
-        for h in [512,632]:
-            p=V((-39,sg*91,h))
+        for h in [519,639]:
+            p=V((-22,sg*91,h))
             disc('Gloss',p,-BACK,9,4,16,2)
             bolt(p-BACK*2,-BACK,5.4,'Steel' if h>554 else 'Gunmetal')
     section('Front bumper')
     for sg in [-1,1]:
-        pts=[(0,355),(499,355),(573,328),(724,326),(898,330),(1100,352),
-             (1100,309),(912,281),(732,278),(518,273),(0,274)]
+        pts=[(0,355),(499,355),(573,329),(724,328),(898,339),(1100,362),
+             (1100,307),(912,280),(732,278),(518,273),(0,274)]
         skin('Trim',pts,11,sg,r=11,lip='Liner')
         strip('Satin',pts[:6],12,3.4,sg)
         section('Front insert '+('L' if sg<0 else 'R'),'body',(-1090,sg*116,-44),'frontBumper')
-        recess=[(623,575),(659,611),(868,632),(900,624),(922,592),
-                (901,414),(891,382),(817,371),(747,393)]
-        closed=skin('Trim',recess,4,sg,r=31,lip='Rubber')
-        tube('Satin',closed,4.8,9,True)
-        inner=[(641,572),(673,597),(869,623),(909,588),(885,433),
-               (871,390),(812,384),(755,400)]
-        skin('Liner',inner,7,sg,r=30)
-        hole=[(687,567),(700,582),(891,610),(902,590),(894,471),(851,414),(774,419)]
-        skin('Blackout',hole,9,sg,r=21)
-        strip('Satin',[(655,567),(748,607),(890,620)],8,3.1,sg)
-        p=fascia(sg*806,444,8)
-        d=V((-1,sg*.7,0)).normalized()
-        disc('Air guide',p,d,46,13,38,4)
-        ring('Trim',p+d*6,d,36,2.5,35)
-        disc('Gap',p+d*7,d,32,5,36,1)
-        disc('Liner',p+d*11,d,15,4,26,2)
+        front_insert(sg)
         section('Front bumper')
     skid = [(-538,292),(-509,350),(-466,354),(466,354),(509,350),(538,292)]
     skin('Satin',skid,21,r=15,lip='Gunmetal')

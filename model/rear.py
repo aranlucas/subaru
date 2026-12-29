@@ -107,14 +107,20 @@ def build_rear(skin, strip, badge):
         rail('Chrome',[(871,1005),(1112,1005)],18,3.0)
         rail('Gloss',[(861,917),(871,1020),(866,1165)],18,2.55)
         section('Rear reflectors','body',(1100,0,0),'rearBumper')
-        edge=[(709,448),(744,452),(958,467),(972,455),(960,389),(756,369)]
-        face_on('Gap',edge,26,15,'Trim')
-        optic=[(730,436),(945,454),(935,399),(768,379)]
-        red=face_on('Red lens',optic,29,11)
+        # The red prism sits inside a sloping rim. Narrow vertical
+        # facets are angled alternately to return a high and low glint.
+        edge=[(715,449),(754,452),(931,447),(942,439),(935,348),(766,346)]
+        face_on('Gap',edge,23,14,'Trim')
+        optic=[(738,437),(922,434),(914,359),(778,361)]
+        red=face_on('Red lens',optic,25,11)
         tube('Red lens',red,2.8,8,True)
-        face_on('Ruby',[(733,434),(940,451),(932,402),(771,382)],31,7)
-        for k in range(17):
-            rail('Ruby',[(772+k*9,386+k*.9),(742+k*12,431+k*.89)],31.6,.86)
+        face_on('Ruby',[(742,434),(916,431),(911,362),(781,364)],27,8)
+        for j in range(19):
+            t=j/18
+            a=mix(784,904,t)
+            b=mix(751,908,t)
+            rail('Ruby' if j%4 else 'Red lens',[(a,367),(b,429)],27.9,.86)
+        face_on('Stop',[(795,432),(827,430),(845,364),(815,365)],28.6,5)
     section('Rear bumper')
     def strip_rear(mat,coords,depth,radius,closed=False):
         strip(mat,coords,depth,radius,1,True,closed)
@@ -123,9 +129,10 @@ def build_rear(skin, strip, badge):
     # Keep a real opening around the exhaust. Each row terminates on
     # the same rim and the lower face folds inward under the vehicle.
     def panel(w,t):
-        cap=curve([(0,569),(605,568),(665,561),(697,535),(755,508),(796,506),(1010,516),(1100,507),(1212,502),(1270,497)],abs(w))
+        cap=curve([(0,569),(615,569),(666,566),(700,552),(752,509),
+                   (789,498),(932,493),(1009,492),(1100,491),(1212,487),(1270,481)],abs(w))
         z=mix(bumper_base(w,True)-10,cap,t)
-        depth=11-6*ease((.115-t)/.115)+6*ease((.94-t)/.15)
+        depth=9.5-5*ease((.115-t)/.115)+5.5*ease((.95-t)/.15)
         return fascia(w,z,depth,True)
     wlist=seq(355,-1255,1255)
     valance=[[panel(w,t) for w in wlist] for t in seq(26)]
@@ -140,23 +147,24 @@ def build_rear(skin, strip, badge):
     # reveal. The exhaust scallop is part of the boundary, never bridged by
     # a trim strip or covered by a rectangular plate.
     def contour(w):
-        return curve([(0,407),(407,407),(436,412),(456,429),(480,452),
-                      (501,456),(597,456),(629,442),(694,332)],abs(w))
+        return curve([(0,408),(403,408),(433,414),(457,440),(477,461),
+                      (501,465),(596,465),(633,447),(700,332)],abs(w))
     stations=seq(190,-694,694)
     relief=[]
-    for t,d in [(0,14),(.09,17),(.61,19),(.74,21),(.89,24),(.96,21),(1,13)]:
+    for t,d in [(0,10),(.09,12),(.59,14),(.69,16),(.81,22),(.91,23),(.974,20),(1,13)]:
         relief.append([fascia(w,mix(bumper_base(w,True)-9,contour(w),t),d,True) for w in stations])
     grid('Satin',relief,outside=BACK)
+    grid('Trim',[[p+BACK*1.2 for p in row] for row in relief[3:6]],outside=BACK)
     grid('Trim',[relief[0],[p-BACK*43 for p in relief[0]]])
     # Each reflector sits in a recess, exposing the rim upon removal.
     for sg in [-1,1]:
-        shape=[(707,450),(742,454),(959,469),(974,457),(962,387),(754,367)]
+        shape=[(710,453),(752,456),(934,452),(947,441),(939,344),(762,342)]
         skin('Air guide',shape,21,sg,True,13,'Satin',10)
     for hand in [-1,1]:
         strip_rear('Gap',[(hand*428,401),(hand*425,314)],23,1.2)
     toe=[(-511,519),(-465,519),(-465,478),(-511,478)]
     tube('Gap',skin('Trim',toe,18.5,back=True,r=6),1.2,6,True)
-    sill=[(-621,626),(621,626),(633,578),(-633,578)]
+    sill=[(-631,626),(631,626),(644,578),(-644,578)]
     skin('Satin',sill,8,back=True,r=7,lip='Trim',step=9)
     for j in range(-4,5):
         x=j*135
@@ -191,8 +199,8 @@ def build_rear(skin, strip, badge):
     section('Exhaust','body',(224,0,-175))
     # Slip joint, dark rolled tip and a deeply recessed pipe bore.
     lathe('Steel',(4511,522,342),BACK,[(33,-67),(33,27),(34,53),(32,56),(30,54),(29,-57)],48)
-    ring('Gunmetal',(4567,522,342),BACK,31.4,2.3,48,9)
-    disc('Gap',(4549,522,342),BACK,30,5)
+    ring('Brushed',(4567,522,342),BACK,31.4,1.7,48,9)
+    disc('Shadow',(4513,522,342),BACK,30,5)
     cylinder('Steel',(4292,522,343),(4464,522,342),31,24)
     block('Gunmetal',(4051,522,355),(607,231,148),73)
     for x in (3817,4282):

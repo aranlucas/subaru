@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { parts,partIds, type PartId } from '../data/catalog'
 import { finishCar, lightStage, type Finish } from './lighting'
-import { Assembly, cornerFor, detailLayout, framing, mainPins, type Motion, type Pose, type Corner } from './mechanics'
+import { Assembly, cornerFor, detailLayout, framing, mainPins, steerFront, type Motion, type Pose, type Corner } from './mechanics'
 import { overviewOffset, focusPiece, releaseWheel } from './explosion'
 import { compositor, duration, ease, flight, lane, sequence, travel, visibility, type Cut, type Shot } from './transition'
 import { createCallouts } from './callouts'
@@ -107,6 +107,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   camera.position.copy(framing(null)).multiplyScalar(defaultDistance).add(controlTarget)
   controls.update()
   let pose=initial
+  let steering=steerFront(initial.photo)
   let finish=appearance
   const assemblies:Assembly[]=[]
   const moving=new Map<Motion,Assembly>()
@@ -482,7 +483,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       }else g.offset.copy(g.target)
     }
     for(const g of assemblies){
-      if(g.visible||g.previouslyVisible&&crossfade<1)g.position(g.data.mount?moving.get(g.data.mount):undefined)
+      if(g.visible||g.previouslyVisible&&crossfade<1)g.position(g.data.mount?moving.get(g.data.mount):undefined,steering)
     }
     spread=pose.part?0:Math.abs(tire?.offset.z??0)
     ground=change&&change.blend?MathUtils.lerp(change.previous.part?0:1,pose.part?0:1,crossfade):pose.part?0:1
@@ -627,7 +628,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       const openingAll=reframe&&next.open.length===moving.size&&moving.size>0
       const closing=detailView&&!next.open.includes(detailView)
       pose=next
-      if(previous.photo!==next.photo){lens();lights?.studio(!!next.photo)}
+      if(previous.photo!==next.photo){steering=steerFront(next.photo);lens();lights?.studio(!!next.photo)}
       if(settings!==finish)applyStyle?.(settings)
       finish=settings
       if(!model)return

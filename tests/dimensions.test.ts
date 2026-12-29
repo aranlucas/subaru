@@ -29,10 +29,7 @@ test('assembled body, chassis, stock tire centres and both roof configurations',
     if (!node.getMesh()) continue
     const name = node.getName()
     const { min, max } = getBounds(node)
-    const box = new Box3(
-      new Vector3(...min).multiplyScalar(1000),
-      new Vector3(...max).multiplyScalar(1000),
-    )
+    const box = new Box3(new Vector3(...min).multiplyScalar(1000), new Vector3(...max).multiplyScalar(1000))
     if (name === 'Front plate bracket' || name.startsWith('Rim ')) continue
     if (name.startsWith('Roof rail ')) {
       rails.union(box)
@@ -93,7 +90,10 @@ test('assembled body, chassis, stock tire centres and both roof configurations',
 })
 test('four curved panes travel within the door cavity when lowered', async () => {
   const doc = await asset
-  const panes = doc.getRoot().listNodes().filter((n) => /^(Front|Rear) window [LR]$/.test(n.getName()))
+  const panes = doc
+    .getRoot()
+    .listNodes()
+    .filter((n) => /^(Front|Rear) window [LR]$/.test(n.getName()))
   assert.equal(panes.length, 4)
   for (const pane of panes) {
     const object = new Object3D()
@@ -127,5 +127,70 @@ test('four curved panes travel within the door cavity when lowered', async () =>
     }
     assert(top < (front ? 1.16 : 1.34))
     assert(points.every((p) => Math.abs(v.copy(p).applyMatrix4(glass.rotation).z) > 0.7))
+  }
+})
+async function positionsFor(part: string, material: string) {
+  const node = (await asset)
+    .getRoot()
+    .listNodes()
+    .find((n) => n.getName() === part)
+  const primitive = node
+    ?.getMesh()
+    ?.listPrimitives()
+    .find((p) => p.getMaterial()?.getName() === material)
+  assert(node && primitive, part + ' needs ' + material)
+  const world = new Matrix4().fromArray(node.getWorldMatrix())
+  const buffer = primitive.getAttribute('POSITION')!
+  const xyz: [number, number, number] = [0, 0, 0]
+  const points = Array.from({ length: buffer.getCount() }, (_, i) => {
+    buffer.getElement(i, xyz)
+    return new Vector3(...xyz).applyMatrix4(world).multiplyScalar(1000)
+  })
+  return { points, indices: primitive.getIndices() }
+}
+
+test('both front wings face out around the pointed return behind the headlight', async () => {
+  for (const hand of ['L', 'R']) {
+    const name = 'Fender ' + hand
+    const { points, indices } = await positionsFor(name, 'Crystal White Pearl')
+    assert(indices)
+    let area = 0,
+      reversed = 0
+    const side = hand === 'L' ? 1 : -1
+    for (let j = 0; j < indices.getCount(); j += 3) {
+      const a = points[indices.getScalar(j)]
+      if (a.x < -1940 || a.x > -1700 || a.y < 790 || a.y > 938 || a.z * side < 870) continue
+      const b = points[indices.getScalar(j + 1)]
+      const c = points[indices.getScalar(j + 2)]
+      const signed = side * b.clone().sub(a).cross(c.clone().sub(a)).z * 0.5
+      area += Math.abs(signed)
+      if (signed < 0) reversed -= signed
+    }
+    assert(area > 18000, name + ' has no lamp return')
+    assert(reversed < 0.001 * area, name + ' exposes ' + reversed.toFixed(1) + ' mm² of back faces')
+  }
+})
+
+test('the wheel cover overhangs the 17 × 7 rim and the tire retains its 225/60R17 proportions', async () => {
+  for (const key of ['FL', 'FR', 'RL', 'RR']) {
+    const front = key.startsWith('F')
+    const hubX = front ? -1347.5 : 1322.5
+    const track = front ? 1565 : 1570
+    const hubZ = ((key.endsWith('L') ? 1 : -1) * track) / 2
+    const radius = (p: Vector3) => Math.hypot(p.x - hubX, p.y - 351)
+    const outer = (points: Vector3[]) => points.reduce((hi, p) => Math.max(hi, radius(p)), 0)
+    const { points: crown } = await positionsFor('Tire ' + key, 'Tread')
+    const { points: tire } = await positionsFor('Tire ' + key, 'Tire')
+    const { points: face } = await positionsFor('Wheel cover ' + key, 'Wheel cover')
+    assert(Math.abs(outer(crown) * 2 - (17 * 25.4 + 2 * 225 * 0.6)) < 0.5)
+    assert(Math.abs(new Box3().setFromPoints(tire).getSize(new Vector3()).z - 225) < 0.5)
+    assert(Math.abs(outer(face) - 241.4) < 0.5)
+    for (const type of ['Rim ', 'Steel wheel ']) {
+      const { points } = await positionsFor(type + key, 'Wheel Black')
+      for (const sign of [1, -1]) {
+        const seat = points.filter((p) => Math.abs(p.z - hubZ - (sign * 7 * 25.4) / 2) < 0.06)
+        assert(seat.length >= 90 && Math.abs(outer(seat) * 2 - 17 * 25.4) < 0.5, type + key + ' bead seat')
+      }
+    }
   }
 })

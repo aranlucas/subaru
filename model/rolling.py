@@ -6,6 +6,10 @@ from mathutils.geometry import tessellate_polygon
 
 PITCH_RADIUS = 114.3/2
 WHEEL_SEAT = 48
+BEAD_RADIUS = 17 * 25.4 / 2
+HALF_WIDTH = 7 * 25.4 / 2
+SIDEWALL = 225 * .60
+TREAD_RADIUS = BEAD_RADIUS + SIDEWALL
 STUD_ANGLES = [tau*j/5-pi/2 for j in range(5)]
 
 
@@ -16,7 +20,8 @@ def radial(a,r):
 def tire(c,n):
     # 431.8 mm bead seats, 135 mm nominal sidewall. Outer tread radius
     # 350.9 mm. The material under the chevrons forms the groove floor.
-    profile = [(214,-86),(214,-96),(225,-100),(233,-103),(240,-105),
+    profile = [(BEAD_RADIUS-1,-74),(BEAD_RADIUS,-HALF_WIDTH),
+               (223,-95),(226,-100),(233,-103),(240,-105),
                (258,-109),(274,-112),(296,-112.5),(313,-111),
                (324,-107),(334,-101),(340,-93),(342,-80)]
     crown = [(342,-64),(342.7,-29),(343,0),(342.7,29),(342,64)]
@@ -29,7 +34,7 @@ def tire(c,n):
     # Each half inclines gently near the shoulder and steepens at the center.
     def at(a,w,r):
         return c+n*w+radial(a,r)
-    roll=[(0,350.9),(21,350.8),(53,350.1),(73,349.3),(85,347.4),
+    roll=[(0,TREAD_RADIUS),(21,350.8),(53,350.1),(73,349.3),(85,347.4),
           (96,343.2),(102,336),(107,327),(110,319)]
     angle=[(0,0),(11,.039),(26,.083),(47,.136),(64,.164),
            (77,.181),(89,.189),(99,.197),(110,.214)]
@@ -112,10 +117,20 @@ def flange(mat,c,n,r,start,end,bore,stud_radius):
         grid(mat,[[c+V((x,0,z))+n*y for x,z in loop] for y in [start,end]],True)
 
 
+def barrel(c,n):
+    # A 7J drop centre with two tapered bead seats. Width and diameter
+    # are measured where the tire sits, inside the rolled flange.
+    seat=[(195,-88),(208,-96),(219,-97),(223,-94),(222,-91),
+          (BEAD_RADIUS,-HALF_WIDTH),(BEAD_RADIUS-1,-74),
+          (217,-69),(214,-65),(201,-52),(198,42),(204,60),
+          (214,65),(217,69),(BEAD_RADIUS-1,74),(BEAD_RADIUS,HALF_WIDTH),
+          (222,91),(223,94),(220,98),(211,97),(206,89),(199,67),(191,18)]
+    lathe('Wheel Black',c,n,seat,112)
+
+
 def wheel(c,n):
     # 17 x 7J, ET48. Six Y branches and five lugs are independent patterns.
-    lathe('Wheel Black',c,n,[(199,-95),(218,-95),(221,-93),(219,-87),(213,-78),
-          (209,88),(219,92),(223,97),(223,102),(208,102),(201,94)], 96)
+    barrel(c,n)
     lathe('Alloy',c,n,[(207,98),(219,98),(221,101),(220,104),(212,106),(205,106),(202,103)],96)
     ring('Machined',c+n*106,n,219,1.25,96,6)
     flange('Wheel Black',c,n,86,WHEEL_SEAT,80,28.05,8)
