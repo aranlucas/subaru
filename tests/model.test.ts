@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { overviewOffset } from '../src/vehicle/explosion'
-import { pieceLabel } from '../src/vehicle/callouts'
+import { frontLamps, pieceLabel } from '../src/vehicle/callouts'
 import { lane, travel, visibility } from '../src/vehicle/transition'
 import { Assembly, detailLayout, motionIds, steerFront } from '../src/vehicle/mechanics'
 import { makeLinkages } from '../src/vehicle/linkages'
@@ -91,6 +91,24 @@ test('each rear lamp stays on its panel at every separation and only splits in i
     assert(a && b)
     assert(a.distanceTo(b) > 0.05)
     assert(hand === 'L' ? a.z < b.z : a.z > b.z)
+  }
+})
+
+test('each headlight moves as one unit and exposes five distinct pieces in its own view', () => {
+  for (const hand of ['L', 'R'] as const) {
+    const housing = get('LED headlight ' + hand)
+    const positions = new Set<string>()
+    for (const [name, label] of frontLamps) {
+      const piece = get(name + ' ' + hand)
+      assert(overviewOffset(piece).equals(overviewOffset(housing)))
+      assert.equal(lane(piece, true), lane(housing, true))
+      assert.equal(pieceLabel('headlights', piece.data.component), label)
+      assert.equal(detailLayout('headlights', piece, hand === 'L' ? 'FR' : 'FL'), null)
+      const offset = detailLayout('headlights', piece, hand === 'L' ? 'FL' : 'FR')
+      assert(offset)
+      positions.add(offset.toArray().join(','))
+    }
+    assert.equal(positions.size, 5)
   }
 })
 

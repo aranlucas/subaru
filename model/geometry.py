@@ -439,14 +439,17 @@ def bolt(center, axis, radius=5, mat='Aluminum'):
 _legends = {}
 
 
-def lettering(mat,text,fn,bold=.008):
-    key=text,bold
+def lettering(mat,text,fn,bold=.008,bevel=0.):
+    key=text,bold,bevel
     if key not in _legends:
         font=bpy.data.curves.new('Legend','FONT')
         font.body=text
         font.size=1
         font.offset=bold
         font.extrude=.018
+        if bevel:
+            font.bevel_depth=bevel
+            font.bevel_resolution=2
         font.resolution_u=3
         font.space_character=1.07
         obj=bpy.data.objects.new('Legend',font)

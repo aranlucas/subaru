@@ -75,8 +75,10 @@ def build_rear(skin, strip, badge):
         tube('Gloss',edge,2.1,8,True)
         face_on('Ruby',[(628,1122),(823,1152),(840,1149),(841,1028),
                         (616,1010),(529,1017),(751,1051),(761,1114)],17,8)
-        outline=[(609,1110),(647,1123),(838,1149),(840,1021),(565,1013),
-                 (552,1019),(744,1050),(761,1061),(766,1095),(758,1107),(611,1108)]
+        sill=[(840,1021),(565,1013)]
+        return_edge=[(552,1019),(744,1050)]
+        outline=[(609,1110),(647,1123),(838,1149),*sill,*return_edge,
+                 (761,1061),(766,1095),(758,1107),(611,1108)]
         rail('Stop',rounded(outline,[0,10,12,10,4,4,13,9,10,10,0]),20,2.5)
         # Deep red internal baffle and clear secondary surface of the light guide.
         face_on('Red lens',[(754,1105),(795,1110),(792,1055),(755,1045)],20.8,9)
@@ -85,9 +87,17 @@ def build_rear(skin, strip, badge):
         for j in range(11):
             w=793+j*4.9
             rail('Red lens',[(w,1029),(w+5,1140)],17.9,.8)
-        for j in range(23):
-            w=582+j*7.6
-            rail('Ruby',[(w,1011+.021*(w-582)),(w,1013+.126*(w-582))],17.5,.85)
+        # Interpolate the two actual wrapped edges of the light pipe.
+        # Wrapping individual flutes independently pulls their feet down
+        # into the clear reversing lens where the garnish arches away.
+        def arm(segment,w):
+            x0,z0=wrap(*segment[0])
+            x1,z1=wrap(*segment[1])
+            return mix(z0,z1,(w-x0)/(x1-x0))
+        for w in seq(21,597,761):
+            low=arm(sill,w)+3.4
+            high=arm(return_edge,w)-3.4
+            tube('Ruby',[fascia(sign*w,z,17.6,True) for z in seq(3,low,high)],.82,6)
         # Moulded split wall behind the edge seal, continuous to the case.
         def parting_wall(path,depth,seal):
             wall=[wrap(*p) for p in densify(path,6)]
@@ -107,33 +117,37 @@ def build_rear(skin, strip, badge):
                (1160,1051),(1120,1012),(872,1014)]
         edge=face_on('Red lens',shell,14,13,'Red lens')
         tube('Red lens',edge,3.2,8,True)
-        face_on('Ruby',[(875,1163),(938,1173),(1110,1167),(1194,1149),(1180,1132),
-                        (1093,1137),(1020,1026),(879,1021)],16,10)
+        face_on('Ruby',[(875,1163),(938,1173),(1110,1167),(1194,1149),(1182,1124),
+                        (1093,1125),(1020,1026),(879,1021)],16,10)
         rail('Stop',spline([(878,1156),(920,1165),(1051,1163),(1152,1152),(1181,1146)],5),19,2.4)
         for w in [886,901,916,929,946,961]:
             rail('Red lens',[(w,1033),(w+7,1154)],17.8,3.5)
             rail('Ruby',[(w+4,1035),(w+10,1153)],17.6,1.8)
-        rail('Red lens',rounded([(883,1023),(1017,1024),(1086,1127),(1180,1121)],[0,18,24,0]),19.7,5.2)
+        rail('Red lens',rounded([(883,1023),(1017,1024),(1086,1127),(1184,1122)],[0,18,24,0]),18.7,4.15)
         reflector=[(1056,1029),(1104,1115),(1181,1112),(1151,1054),(1118,1029)]
         face_on('Red lens',reflector,18)
-        for j in range(7):
-            z=1039+j*10
-            rail('Ruby',[(1065+j*6,z),(1116+j*6,z)],19.3,1.7)
+        for j in range(12):
+            z=1035+j*6.5
+            rail('Ruby',[(1066+j*3.9,z),(1112+j*5.2,z)],19.2,1.1)
         turn=[(870,1002),(1115,1002),(1012,938),(934,931),(862,925)]
         edge=face_on('Prism',turn,15,9)
         tube('Brushed',edge,2.35,7,True)
         optical_rows(lambda t:875,lambda t:974+44*t,934,996,17,19)
         # The bulb is amber, the fluted cover in front of it is clear.
-        for i in range(9):
-            v=i/8
-            start=879+3.5*sin(v*15)
-            stop=939+4*cos(v*10)
-            h=951+4.8*i
-            rail('Amber' if i%3 else 'Smoked chrome',[(start,h),(stop,h+.6)],19.2,2.1)
-        for w in range(880,957,6):
-            rail('Prism' if w%4 else 'Reflector',[(w,933),(w+1,996)],20.6,1.24)
+        # Recess the amber optic between the silver lower sill and
+        # upper rail, then lay the finer clear flutes across its face.
+        face_on('Copper',[(880,984),(887,992),(936,992),(943,975),
+                          (940,950),(926,939),(883,938)],19.4,6)
+        for i in range(10):
+            v=i/9
+            start=879+9*(2*v-1)**2
+            stop=942-11*(2*v-1)**2
+            h=942+5.1*i
+            rail('Amber',[(start,h),(907,h+1.3*sin(v*14)),(stop,h+.6)],20.2,2.25)
+        for i,w in enumerate(range(881,957,6)):
+            rail('Prism' if i%3 else 'Reflector',[(w,935),(w+1,996)],21.5,.78)
         for z in range(940,995,10):
-            rail('Chrome',[(877,z),(968,z)],21.1,1.29)
+            rail('Chrome',[(877,z),(968,z)],22.4,.73)
         rail('Chrome',[(871,1005),(1112,1005)],18,2.55)
         parting_wall([(861,917),(871,1020),(866,1165)],18,2.55)
         section('Rear reflectors','body',(1100,0,0),'rearBumper')
@@ -226,9 +240,14 @@ def build_rear(skin, strip, badge):
     ring('Steel',(4586,-62,1003),V((1,0,-.34)),8.6,1.1,23,6)
     for word,center,z,width,height in [('SUBARU',-651,839,207,22),
                       ('AWD',-624,808,107,14),('FORESTER',623,838,265,22)]:
+        # The chrome sits on a narrow dark bonding pad. Roll the outer
+        # edge so the badge catches the studio lights at oblique angles.
         def legend(x,y,d):
-            return fascia(center+width*x+height*.14*y,z+height*y,6+8*d,True)
-        lettering('Chrome',word,legend,.016)
+            return fascia(center+width*x+height*.14*y,z+height*y,5.6+6.4*d,True)
+        def backing(x,y,d):
+            return fascia(center+width*x+height*.14*y,z+height*y-1.35,1.6+2.8*d,True)
+        lettering('Rubber',word,backing,.033)
+        lettering('Chrome',word,legend,.010,bevel=.012)
     strip_rear('Chrome',[(-710,806),(-656,806)],7,2.1)
     section('Exhaust','body',(224,0,-175))
     # Slip joint, dark rolled tip and a deeply recessed pipe bore.

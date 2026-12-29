@@ -10,7 +10,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { finishes, type Finish } from '../data/finish'
 export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
-type FinishType = 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens'
+type FinishType = 'lampCase' | 'lightPipe' | 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens'
 const vertex = /* glsl */ `
   varying vec2 vXZ;
   void main(){
@@ -35,20 +35,52 @@ function contactPatch(tire: boolean) {
         ${tire ? `
           float d = rect(vXZ,vec2(.107,.108),.062);
           float a = .68*exp(-max(0.,d)*8.) + .31*(1.-smoothstep(-.016,.062,d));
+          float tread = rect(vXZ,vec2(.087,.092),.044);
+          a=mix(a,.67*(1.-smoothstep(-.047,.103,tread)),studio);
         ` : `
           vec2 p=vXZ-vec2(.02,0.);
           float d=rect(p,vec2(1.97,.719),.31);
           float a = .61*exp(-pow(max(0.,d+.02)*2.9,2.))
                  + .33*exp(-pow(max(0.,d+.035)*1.56,2.));
-          float soft=rect(p,vec2(2.025,.734),.586);
-          float core=.51*exp(-pow(max(0.,soft+.028)*5.31,2.));
-          float penumbra=.48*exp(-pow(max(0.,soft+.132)*3.68,2.));
-          a=mix(a,core+penumbra,studio);
+          if(studio>.5){
+            // The catalogue angles use different studio light positions.
+            // Work in the ground plane. Soften the far penumbra and keep
+            // the near edge narrow where it touches the front tread.
+            vec2 view=normalize(cameraPosition.xz);
+            float rear=step(0.,view.x);
+            float side=abs(view.y);
+            vec2 ground=vec2(vXZ.x,-vXZ.y);
+            if(side<.18){
+              ground.x-=.103;
+              ground.x-=rear*.122*ground.y;
+              if(ground.x<0.)ground.x*=1.-.44*rear;
+              float soft=rect(ground,vec2(1.614,.86),.14);
+              float width=mix(.083,.181,rear);
+              a=.991*(1.-smoothstep(-width,width,soft));
+            }else if(side<.86){
+              float nearSide=ground.y*sign(view.y);
+              ground.x+=sign(view.x)*.443*max(0.,nearSide-.081)-.069;
+              float soft=rect(ground,vec2(1.841,.831),.237);
+              float width=.308*clamp(1.-.857*nearSide,.61,1.32);
+              a=.991*(1.-smoothstep(-width,width,soft));
+            }else{
+              // In profile a low, broad bank casts the shadow across
+              // the floor beyond the rocker panel.
+              vec2 floorPoint=ground/(1.-ground.y/abs(cameraPosition.z));
+              floorPoint.y+=1.78;
+              float soft=rect(floorPoint,vec2(1.995,2.146),1.25);
+              float lateral=smoothstep(1.41,2.14,abs(floorPoint.x));
+              float softness=mix(.515,.39,lateral);
+              float width=.36*pow(min(1.,abs(floorPoint.y)*.461),2.21);
+              a=.985*(1.-width)*(1.-smoothstep(-softness,softness,soft-.14+.16*lateral));
+              a*=1.-smoothstep(1.79,2.342,abs(floorPoint.x));
+            }
+          }
         `}
         gl_FragColor=vec4(vec3(.009,.01,.013),a*strength);
       }`,
   })
-  const mesh = new Mesh(tire ? new PlaneGeometry(1.6,1.6) : new PlaneGeometry(8,5),material)
+  const mesh = new Mesh(tire ? new PlaneGeometry(1.6,1.6) : new PlaneGeometry(8,18),material)
   mesh.rotation.x = -Math.PI/2
   mesh.position.y = .001
   mesh.renderOrder = -5
@@ -62,7 +94,7 @@ function contactPatch(tire: boolean) {
 function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
   m.customProgramCacheKey = () => 'forest-' + kind
   m.onBeforeCompile = (shader) => {
-    if(kind==='rearLens'||kind==='reverseLens'){
+    if(kind==='rearLens'||kind==='reverseLens'||kind==='lightPipe'){
       // Moulded prisms stay fixed to each assembly, even while the gate
       // rotates. Undo the GLB's per-node position quantisation scale.
       shader.vertexShader='varying vec3 lampPoint;\n'+shader.vertexShader.replace(
@@ -145,15 +177,34 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           // The projector is a convex glass element over a dark recess.
           // Retain the source radiance when the lamps are turned on.
           float edge=pow(1.-facing,1.39);
-          float flash=1.-smoothstep(.05,.23,length(ray.xy-vec2(-.81,.37)));
-          float hotspot=1.-smoothstep(.01,.14,length(ray.yz-vec2(.27,.42)));
-          float lower=1.-smoothstep(.0,.085,abs(ray.y+.48));
-          vec3 optic=vec3(.014,.016,.017)+forest*(.055+.43*edge);
-          float ringLight=1.-smoothstep(.014,.081,abs(ray.y-.41));
-          optic+=vec3(.122,.143,.158)*ringLight*edge;
-          outgoingLight=optic+vec3(.67,.70,.75)*(flash*.24+hotspot*.43+lower*.053)
-            +vec3(.035,.031,.042)*smoothstep(.83,.99,ray.y)
+          // Broad fill inside the cup, with a pair of off-axis specular
+          // highlights on the spherical cap. Keep the environment dim
+          // at normal incidence so the studio strip doesn't cut the pupil.
+          float spot=1.-smoothstep(.012,.109,length(ray.yz-vec2(.56,.21)));
+          float glint=1.-smoothstep(.008,.062,length(ray.yz-vec2(.34,-.35)));
+          float arc=1.-smoothstep(.02,.16,abs(ray.y-.53+.15*ray.z));
+          float fill=1.-smoothstep(.18,.94,length(ray.yz-vec2(-.19,.32)));
+          vec3 optic=vec3(.027,.03,.035)+vec3(.036,.035,.032)*fill
+            +forest*(.023+.29*edge)+vec3(.014,.029,.046)*arc;
+          outgoingLight=optic+vec3(.5,.57,.69)*(spot+.74*glint)
             +totalEmissiveRadiance;
+        ` : kind === 'lampCase' ? `
+          // A broad fill card reveals the moulded shapes inside the
+          // detached unit without lighting up the fitted reflector well.
+          float fill=1.-assembled;
+          float keySide=smoothstep(-.94,.68,ray.y);
+          outgoingLight=(.41+.65*fill)*outgoingLight
+            +fill*(vec3(.006+.024*keySide)+.061*forest+vec3(.023)*f);
+        ` : kind === 'lightPipe' ? `
+          // Milky acrylic on the front of the moulded guide. Light is
+          // scattered through the entire section, including its return.
+          float sheen=smoothstep(-.43,.55,ray.y);
+          vec2 pitch=vec2(lampPoint.x+abs(lampPoint.z),lampPoint.y)*vec2(427.,794.);
+          vec2 flute=sin(pitch)*(1.-smoothstep(vec2(1.2),vec2(5.),fwidth(pitch)));
+          float micro=dot(flute,vec2(.022,.017))+.052*flute.x*flute.y;
+          float stripLight=smoothstep(.34,.71,abs(sight.z));
+          outgoingLight=.12*outgoingLight+vec3(.31,.326,.337)*(.83+.46*sheen+.43*stripLight)
+            +forest*(.25+.31*f)+vec3(micro)+totalEmissiveRadiance;
         ` : kind === 'housing' ? `
           outgoingLight = outgoingLight*.25+forest*(.79+f*1.32)+vec3(.012,.052,.091)*pow(facing,7.);
           diffuseColor.a = min(.7, .20+.42*f);
@@ -208,12 +259,14 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           // by the dark baffles surrounding each optical element.
           float bar=1.-smoothstep(.03,.147,abs(ray.y-.332));
           float shape=1.-smoothstep(.022,.139,abs(abs(ray.z)-.59));
-          outgoingLight=outgoingLight*mix(.624,.132+.19*smoothstep(.11,.53,abs(sight.z)),studio)+forest*(.21+.98*f)
+          outgoingLight=outgoingLight*mix(.697,.225+.224*smoothstep(.11,.53,abs(sight.z)),studio)
+            +forest*(.273+.98*f)+vec3(.038+.073*shape)
             +vec3(.84,.84,.86)*bar*(.45+shape*.85);
         ` : kind === 'marker' ? `
           // A smoked side marker returns light along its lateral axis.
           float side=smoothstep(.22,.67,abs(sight.z));
-          outgoingLight=(outgoingLight*vec3(.212,.123,.087)+vec3(.146,.058,.012)*strip)*(.049+side*.59);
+          outgoingLight=(outgoingLight*vec3(.31,.25,.137)+vec3(.23,.087,.028)*strip
+            +vec3(.073,.018,.005))*(.039+side*.64);
         ` : kind === 'indicator' ? `
           outgoingLight=.48*outgoingLight+vec3(.33,.085,.013)*(.34+strip);
         ` : kind === 'blade' ? `
@@ -236,8 +289,10 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         ` : kind === 'plate' ? `
           outgoingLight=vec3(.027,.026,.025)+.107*outgoingLight;
         ` : kind === 'letter' ? `
-          float rim=1.-smoothstep(.02,.165,abs(ray.y-.25));
-          outgoingLight=.376*outgoingLight+vec3(.076)+.95*forest+vec3(.63)*rim;
+          float rim=1.-smoothstep(.01,.081,abs(ray.y-.37));
+          float wall=smoothstep(.09,.39,ray.y);
+          outgoingLight=.181*outgoingLight+vec3(.021)+forest*(.24+.87*f)
+            +vec3(.67)*rim+vec3(.134,.163,.182)*wall;
         ` : kind === 'chrome' ? `
           outgoingLight = outgoingLight*mix(.8,.435,studio) + forest*(.49+1.12*f) + vec3(.0025);
         ` : kind === 'matte' ? `
@@ -261,14 +316,16 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           float facet = .5 + .5*sin(1.86*groove.x + groove.y + ray.x*2.3);
           float rim = 1. - smoothstep(.015,.13,abs(ray.y-.32));
           ${kind==='rearLens'?`
-            vec3 ruby=vec3(.158,.0036,.0023);
+            vec3 ruby=vec3(.13,.0036,.0023);
             float band=smoothstep(.14,.48,ray.y)*(1.-smoothstep(.51,.75,ray.y));
-            outgoingLight = outgoingLight * vec3(.49,.11,.13) + ruby*(.095+.164*facet+.83*band);
-            outgoingLight += forest*(.013+.31*f)+vec3(.093,.019,.018)*rim;
+            float edge=1.-smoothstep(.0,.16,abs(ray.z-.39));
+            outgoingLight = outgoingLight * vec3(.314,.086,.087) + ruby*(.061+.17*facet+.77*band);
+            outgoingLight += forest*(.009+.24*f)+vec3(.113,.013,.009)*rim
+              +vec3(.079,.008,.003)*edge*facet;
           `:`
             float glint = pow(facet, 5.)*(.21+rim);
-            outgoingLight = outgoingLight*vec3(.51,.49,.47)*(.38+.97*facet)
-              + forest*(.38+1.3*f) + vec3(.013+.72*glint);
+            outgoingLight = outgoingLight*vec3(.71,.68,.66)*(.21+1.41*facet)
+              + forest*(.45+1.3*f) + vec3(.003+1.16*glint);
           `}
         ` : kind==='garnet' ? `
           outgoingLight*=vec3(.48,.114,.131);
@@ -414,9 +471,10 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     const rearLamp=/^(?:Gate|Tail) light /.test(part)
     const letter=part==='Liftgate'&&name==='Chrome'
     const plate=(part==='Liftgate'||part==='Front plate bracket')&&['Liner','Blackout'].includes(name)
-    const indicator=part.startsWith('Reflector ')&&name==='Amber'
+    const signal=part.startsWith('Reflector ')
+    const lampCase=part.startsWith('LED headlight ')
     const blade=part==='Grille'&&name==='Chrome'
-    const key=[name,source.vertexColors,rim,headlight,rearLamp,letter,plate,indicator,blade].join('-')
+    const key=[name,source.vertexColors,rim,headlight,rearLamp,letter,plate,signal,lampCase,blade].join('-')
     const cached=materials.get(key)
     if(cached) {object.material=cached;return}
     const m=new MeshPhysicalMaterial({
@@ -471,7 +529,15 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     if(m.name==='Gloss')m.clearcoat=.23
     if(['Upholstery','Headliner','Leather','Stitch','Thread'].includes(name))surface(m,'cloth',panorama)
     if(headlight&&['Chrome','Reflector','Prism','Machined','Smoked chrome','Optic','Brushed','Alloy'].includes(name))surface(m,'reflector',panorama)
-    if(headlight&&['Amber','Copper'].includes(name))surface(m,indicator?'indicator':'marker',panorama)
+    if(headlight&&name==='DRL')surface(m,'lightPipe',panorama)
+    if(lampCase&&['Polymer','Liner','Satin','Trim','Gloss'].includes(name))surface(m,'lampCase',panorama)
+    if(signal&&name==='Prism'){
+      m.transparent=true
+      m.opacity=.61
+      m.depthWrite=false
+      m.forceSinglePass=true
+    }
+    if(headlight&&['Amber','Copper'].includes(name))surface(m,signal?'indicator':'marker',panorama)
     if(blade)surface(m,'blade',panorama)
     if(name==='Mirror glass')surface(m,'mirror',panorama)
     if(name==='Mirror cap')surface(m,'mirrorCap',panorama)
@@ -505,7 +571,7 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
       }
       if(m.name==='DRL')m.emissiveIntensity=prefs.lamps?2.8:.018
       if(m.name==='Lamp')m.emissiveIntensity=prefs.lamps?3.3:0
-      if(m.name==='Stop')m.emissiveIntensity=prefs.lamps?1.9:.039
+      if(m.name==='Stop')m.emissiveIntensity=prefs.lamps?1.9:.022
     }
   }
   apply(settings)

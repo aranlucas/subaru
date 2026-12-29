@@ -21,7 +21,7 @@ import {
   Vector3,
 } from 'three'
 import { references } from '../src/vehicle/reference'
-import { gateLens, tailLens } from '../src/vehicle/callouts'
+import { frontLamps, gateLens, tailLens } from '../src/vehicle/callouts'
 
 const asset = (async () => {
   await MeshoptDecoder.ready
@@ -189,18 +189,42 @@ test('rear light plugs face inwards and the outer lamps land on the body mountin
   assert(Math.abs(bolts[0].distanceTo(bolts[1]) - 1411) < 0.5)
 })
 
-test('rear lamp markers touch the moulded lenses on both sides', async () => {
+test('the red flutes stay above the clear reversing lenses', async () => {
+  // Follow the actual incline of the bottom light guide from the inner
+  // corner to the split. Allow the width of the seam under the guide.
+  const foot = (points: Vector3[], span: number) =>
+    Math.min(...points.filter((p) => Math.abs(Math.abs(p.z) - span) < 5).map((p) => p.y))
+  for (const hand of ['L', 'R']) {
+    const lamp = 'Gate light ' + hand
+    const guide = await positionsFor(lamp, 'Stop')
+    const flutes = await positionsFor(lamp, 'Ruby')
+    for (let span = 635; span <= 750; span += 8) {
+      const protrusion = foot(guide.points, span) - foot(flutes.points, span)
+      assert(Number.isFinite(protrusion) && protrusion < 3, lamp + ' red insert protrudes at ' + span + ' mm')
+    }
+  }
+})
+
+test('lamp markers touch the correct optical piece on both sides', async () => {
+  const optics = new Map([
+    ['Projector', 'Lamp lens'],
+    ['Headlight cover', 'Cover lens'],
+    ['Reflector', 'Prism'],
+    ['Light guide', 'DRL'],
+    ['LED headlight', 'Liner'],
+  ])
   const triangle = new Triangle()
   const closest = new Vector3()
   for (const hand of ['L', 'R']) {
     for (const [name, anchor] of [
       ['Gate light', gateLens],
       ['Tail light', tailLens],
+      ...frontLamps.map(([name, , anchor]) => [name, anchor] as const),
     ] as const) {
       const part = name + ' ' + hand
       const target = new Vector3(...anchor).multiplyScalar(1000)
       if (hand === 'R') target.z *= -1
-      const { points, indices } = await positionsFor(part, 'Red lens')
+      const { points, indices } = await positionsFor(part, optics.get(name) ?? 'Red lens')
       assert(indices)
       let distance = Infinity
       for (let i = 0; i < indices.getCount(); i += 3) {
@@ -211,7 +235,7 @@ test('rear lamp markers touch the moulded lenses on both sides', async () => {
         )
         distance = Math.min(distance, triangle.closestPointToPoint(target, closest).distanceTo(target))
       }
-      assert(distance < 1, part + ' marker misses its lens by ' + distance + ' mm')
+      assert(distance < 1, part + ' marker misses its surface by ' + distance + ' mm')
     }
   }
 })
@@ -294,6 +318,25 @@ test('the rear lamp cases stay behind the painted brow and unbroken upper should
   }
 })
 
+test('the rear indicators show through the clear ribs on both sides', async () => {
+  const rear = sightlines(await surfacesFor(/^Tail light /), 'rear')
+  for (const [hand, x, y] of [['L', 217, 283], ['R', 804, 284]] as const) {
+    // Sample across the flutes, rather than relying on one fortuitous
+    // sightline between them. Both amber and clear surfaces must show.
+    let amber = 0
+    let samples = 0
+    for (let dx = -5; dx <= 5; dx++) {
+      for (let dy = -7; dy <= 7; dy++) {
+        const first = rear(x + dx, y + dy)[0]
+        assert(first?.startsWith('Tail light ' + hand + ' / '))
+        if (first.endsWith(' / Amber')) amber++
+        samples++
+      }
+    }
+    assert(amber > samples * 0.25 && amber < samples * 0.85, hand + ' indicator coverage ' + amber / samples)
+  }
+})
+
 // A good perimeter alone can hide a service cap embedded in the lens.
 test('the cover and projector are visible through both headlamp apertures', async () => {
   const shells = await surfacesFor(
@@ -317,6 +360,13 @@ test('the cover and projector are visible through both headlamp apertures', asyn
       const context = id + ' ' + hand + ' projection at ' + (x + dx) + ', ' + (y + dy)
       assert.equal(layers[0], 'Headlight cover ' + hand + ' / Cover lens', context + ' is missing the cover')
       assert.equal(layers[1], 'Projector ' + hand + ' / Lamp lens', context + ' is blocked by ' + layers[1])
+    }
+  }
+  // The lower mounting foot used to sit in front of the chrome barrel.
+  const front = sightlines(shells, 'front')
+  for (const [x, hand] of [[778, 'L'], [245, 'R']] as const) {
+    for (const y of [353, 354, 355]) {
+      assert(front(x, y)[1]?.startsWith('Projector ' + hand + ' / '), 'bracket in front of ' + hand + ' optic')
     }
   }
 })

@@ -182,11 +182,14 @@ export function detailLayout(part:PartId,group:Assembly,corner:Corner='FL'): Vec
   if(chosen==='electrical'){
     if(part==='headlights'){
       if(id!==part||!name.endsWith(' '+hand))return null
-      if(name.startsWith('LED'))return at(.383,0,-.122)
-      if(name.startsWith('Reflector'))return at(.087,0,-.045)
-      if(name.startsWith('Projector'))return at(-.212,.096,.06)
-      if(name.startsWith('Light guide'))return at(-.527,0,.158)
-      return at(-.96,0,.302)
+      // The two optical modules live side by side inside the housing.
+      // Stagger them vertically in the inspection view so the light pipe
+      // and cover can't mask the smaller signal bowl.
+      if(name.startsWith('LED'))return at(.566,.014,-.132)
+      if(name.startsWith('Reflector'))return at(.145,-.209,.024)
+      if(name.startsWith('Projector'))return at(-.076,.127,.046)
+      if(name.startsWith('Light guide'))return at(-.775,.154,.103)
+      return at(-.995,-.16,.238)
     }
     if(part==='tailLights'){
       if(id!==part||!name.endsWith(' '+hand))return null
@@ -214,7 +217,7 @@ export function framing(part:PartId|null){
     case 'engine':return new Vector3(-1,.725,.52).normalize()
     case 'body':return new Vector3(part==='frontBumper'?-.773:.773,.51,.985).normalize()
     case 'cooling':return new Vector3(-1,.48,.65).normalize()
-    case 'electrical':return part==='headlights'?new Vector3(-.46,.315,.996).normalize():new Vector3(part==='tailLights'?1:-1,.427,.69).normalize()
+    case 'electrical':return part==='headlights'?new Vector3(-.65,.245,.996).normalize():new Vector3(part==='tailLights'?1:-1,.427,.69).normalize()
     default:return new Vector3(-.72,.8,.75).normalize()
   }
 }

@@ -403,6 +403,9 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       hooks.pin(id,x,y)
     }
     if(pose.part){
+      // An assembled lamp has no other selectable part. Keep its glass
+      // unobstructed. Clicking it or using Zoom still moves in closer.
+      if(pose.part==='headlights'||pose.part==='tailLights')return
       for(const id of [pose.part,...partIds.filter(p=>p!==pose.part)]){
         if(pinned.size>=6)break
         const g=focusPiece(id,assemblies)
@@ -566,7 +569,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     if(panel&&!pose.exploded&&!pose.part)hooks.open(panel)
     else if(part&&part in parts){
       if(pose.part===part){
-        if((parts[part].system==='body'||part==='tailLights')&&pose.exploded){piece(solo?undefined:g.data.component);return}
+        if((parts[part].system==='body'||part==='tailLights'||part==='headlights')&&pose.exploded){piece(solo?undefined:g.data.component);return}
         target(getPos(new Vector3(),g),currentShot().view,Math.max(.185,currentShot().distance*.66))
       }else{
         selectedSource=g.data.component
