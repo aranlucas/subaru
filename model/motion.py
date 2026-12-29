@@ -10,7 +10,7 @@ import dimensions as spec
 HINGES = {
     'Bonnet': ('hood', (spec.HOOD_BRACKET[0],0,1110), (0,0,-1), 61),
     'Liftgate': ('hatch', (4107,0,1583), (0,0,1), 95),
-    'Fuel door': ('fuel', (3812,874,983), (0,1,0), 101),
+    'Fuel door': ('fuel', (3829,874,977), (0,1,0), 101),
     'Glove box': ('glovebox', (1709,375,715), (0,0,-1), 36),
     'Console lid': ('console', (2390,0,745), (0,0,-1), 68),
     'Air box lid': ('airbox', (712,548,882), (0,0,-1), 52),
@@ -21,7 +21,7 @@ HINGES = {
 }
 ATTACHED = { 'Rear wiper':'Liftgate','Gate light L':'Liftgate','Gate light R':'Liftgate' }
 for hand, sign in [('L',-1),('R',1)]:
-    for pos,x,angle in [('Front',1457,68),('Rear',2587,84)]:
+    for pos,x,angle in [('Front',1441,68),('Rear',2558,84)]:
         door = f'{pos} door {hand}'
         HINGES[door] = (f'{pos.lower()}{hand}',(x,sign*829,777),(0,1,0),sign*angle)
         pane = f'{pos} window {hand}'

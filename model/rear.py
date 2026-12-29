@@ -13,8 +13,14 @@ def build_rear(skin, strip, badge):
             # while its inboard edge stays level with the gate lamp.
             a=ease((w-883)/138)
             rise=ease((w-894)/173)
-            return (w-34*ease((w-970)/180),z+a*(26-8*ease((z-967)/137))
-                    +rise*31*ease((1086-z)/123) + 15*ease((w-845)/98)*ease((1004-z)/84))
+            shoulder=ease((z-1015)/146)
+            front=ease((w-1076)/124)
+            # A rounded cap meets the gate at the top of its C. The
+            # reflector then pitches down and wraps into the quarter.
+            height=z+a*(22-45*shoulder)-15*(1-a)*shoulder*ease((w-859)/12)
+            height+=front*20*shoulder+rise*28*ease((1086-z)/123)
+            height+=17*ease((w-845)/98)*ease((1004-z)/84)
+            return (w-60*ease((w-969)/205),height)
         def face_on(mat,points,depth,radius=7,lip=None):
             if min(p[1] for p in points)>890:points=[wrap(*p) for p in points]
             return skin(mat,points,depth,sign,True,radius,lip,9)
@@ -120,7 +126,7 @@ def build_rear(skin, strip, badge):
             a=mix(784,904,t)
             b=mix(751,908,t)
             rail('Ruby' if j%4 else 'Red lens',[(a,367),(b,429)],27.9,.86)
-        face_on('Stop',[(795,432),(827,430),(845,364),(815,365)],28.6,5)
+        face_on('Red prism',[(798,432),(831,430),(844,364),(816,365)],28.6,5)
     section('Rear bumper')
     def strip_rear(mat,coords,depth,radius,closed=False):
         strip(mat,coords,depth,radius,1,True,closed)
@@ -129,17 +135,21 @@ def build_rear(skin, strip, badge):
     # Keep a real opening around the exhaust. Each row terminates on
     # the same rim and the lower face folds inward under the vehicle.
     def panel(w,t):
-        cap=curve([(0,569),(615,569),(666,566),(700,552),(752,509),
-                   (789,498),(932,493),(1009,492),(1100,491),(1212,487),(1270,481)],abs(w))
+        # The painted corner rolls down into a dogleg above the
+        # reflector. Past the crown it sweeps up the side of the cover.
+        cap=curve([(0,570),(623,570),(672,569),(702,557),(747,512),
+                   (781,497),(843,496),(919,497),(1001,501),(1098,500),
+                   (1180,494),(1255,491)],abs(w))
         z=mix(bumper_base(w,True)-10,cap,t)
         depth=9.5-5*ease((.115-t)/.115)+5.5*ease((.95-t)/.15)
+        depth-=ease((abs(w)-933)/64)*2.2
         return fascia(w,z,depth,True)
     wlist=seq(355,-1255,1255)
     valance=[[panel(w,t) for w in wlist] for t in seq(26)]
     grid('Trim',valance,outside=BACK)
     grid('Trim',[valance[-1],[fascia(w,p.z-2,-5,True) for w,p in zip(wlist,valance[-1])]])
     grid('Satin',[valance[0],[fascia(w,p.z+2,-58,True) for w,p in zip(wlist,valance[0])]])
-    tube('Rubber',valance[-1],2.8,8)
+    tube('Rubber',valance[-1],2.15,8)
     lip=[panel(w,0) for w in seq(68,446,626)]
     tube('Satin',lip,3.2,9)
     grid('Brushed',[[p-BACK*39+UP*1 for p in lip],[p-BACK*130-UP*37 for p in lip]])
@@ -164,7 +174,7 @@ def build_rear(skin, strip, badge):
         strip_rear('Gap',[(hand*428,401),(hand*425,314)],23,1.2)
     toe=[(-511,519),(-465,519),(-465,478),(-511,478)]
     tube('Gap',skin('Trim',toe,18.5,back=True,r=6),1.2,6,True)
-    sill=[(-631,626),(631,626),(644,578),(-644,578)]
+    sill=[(-631,633),(631,633),(644,581),(-644,581)]
     skin('Satin',sill,8,back=True,r=7,lip='Trim',step=9)
     for j in range(-4,5):
         x=j*135
@@ -190,20 +200,19 @@ def build_rear(skin, strip, badge):
     block('Gloss',(4564,-62,1006),(39,34,27),9)
     disc('Optic',(4582,-62,1004),V((1,0,-.34)),10,7,25,1.1)
     ring('Steel',(4586,-62,1003),V((1,0,-.34)),8.6,1.1,23,6)
-    for word,center,z,width,height in [('SUBARU',-642,837,209,22),
-                      ('AWD',-617,807,107,14),('FORESTER',625,830,268,22)]:
+    for word,center,z,width,height in [('SUBARU',-651,839,207,22),
+                      ('AWD',-624,808,107,14),('FORESTER',623,838,265,22)]:
         def legend(x,y,d):
             return fascia(center+width*x+height*.14*y,z+height*y,6+8*d,True)
         lettering('Chrome',word,legend,.016)
     strip_rear('Chrome',[(-710,806),(-656,806)],7,2.1)
     section('Exhaust','body',(224,0,-175))
     # Slip joint, dark rolled tip and a deeply recessed pipe bore.
-    lathe('Steel',(4511,522,342),BACK,[(33,-67),(33,27),(34,53),(32,56),(30,54),(29,-57)],48)
-    ring('Brushed',(4567,522,342),BACK,31.4,1.7,48,9)
-    disc('Shadow',(4513,522,342),BACK,30,5)
-    cylinder('Steel',(4292,522,343),(4464,522,342),31,24)
+    lathe('Steel',(4476,528,343),BACK,[(33,-88),(33,27),(34,53),(32,56),(30,54),(29,-57)],48)
+    ring('Brushed',(4532,528,343),BACK,31.4,1.9,48,9)
+    disc('Shadow',(4480,528,343),BACK,30,5)
+    cylinder('Steel',(4292,528,343),(4416,528,343),31,24)
     block('Gunmetal',(4051,522,355),(607,231,148),73)
     for x in (3817,4282):
         disc('Steel',(x,522,354),BACK,77,13,28,5)
-    ring('Liner',(4559,522,342),BACK,25.6,3.5,44)
-    disc('Shadow',(4557,522,342),BACK,23,4,44)
+    ring('Liner',(4531,528,343),BACK,28.7,2.1,44)

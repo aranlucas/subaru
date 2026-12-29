@@ -5,7 +5,21 @@ import { NodeIO, getBounds } from '@gltf-transform/core'
 import { Assembly } from '../src/vehicle/mechanics'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
-import { Box3, Matrix4, Object3D, Vector3 } from 'three'
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  PerspectiveCamera,
+  Raycaster,
+  Vector2,
+  Vector3,
+} from 'three'
+import { references } from '../src/vehicle/reference'
 
 const asset = (async () => {
   await MeshoptDecoder.ready
@@ -148,6 +162,61 @@ async function positionsFor(part: string, material: string) {
   })
   return { points, indices: primitive.getIndices() }
 }
+
+// A good perimeter alone can hide a service cap embedded in the lens.
+test('the cover and projector are visible through both headlamp apertures', async () => {
+  const shells: Mesh[] = []
+  const material = new MeshBasicMaterial({ side: DoubleSide })
+  for (const node of (await asset).getRoot().listNodes()) {
+    const name = node.getName()
+    if (
+      !/^(LED headlight|Projector|Light guide|Reflector|Headlight cover|Fender|Front bumper|Grille|Bonnet)\b/.test(
+        name,
+      )
+    )
+      continue
+    for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
+      const p = primitive.getAttribute('POSITION')!
+      const geometry = new BufferGeometry()
+      const positions = new Float32Array(3 * p.getCount())
+      const xyz = [0, 0, 0]
+      for (let i = 0; i < p.getCount(); i++) positions.set(p.getElement(i, xyz), i * 3)
+      geometry.setAttribute('position', new BufferAttribute(positions, 3))
+      geometry.setIndex(new BufferAttribute(new Uint32Array(primitive.getIndices()!.getArray()!), 1))
+      const mesh = new Mesh(geometry, material)
+      mesh.matrixWorld.fromArray(node.getWorldMatrix())
+      mesh.name = name + ' / ' + primitive.getMaterial()?.getName()
+      shells.push(mesh)
+    }
+  }
+  const ray = new Raycaster()
+  for (const [id, hand, x, y] of [
+    ['front', 'L', 772, 337],
+    ['front', 'R', 253, 337],
+    ['front-angle', 'L', 444, 315],
+    ['front-angle', 'R', 68, 310],
+  ] as const) {
+    const view = references.find((v) => v.id === id)!
+    const camera = new PerspectiveCamera(view.fov, view.width / view.height)
+    camera.position.fromArray(view.eye)
+    camera.lookAt(new Vector3().fromArray(view.target))
+    camera.rotateZ(view.roll)
+    camera.updateMatrixWorld()
+    for (const [dx, dy] of [
+      [0, 0],
+      [-4, 0],
+      [4, 0],
+      [0, 5],
+      [0, -5],
+    ]) {
+      ray.setFromCamera(new Vector2(((x + dx) * 2) / view.width - 1, 1 - ((y + dy) * 2) / view.height), camera)
+      const layers = ray.intersectObjects(shells, false).map((hit) => hit.object.name)
+      const context = id + ' ' + hand + ' projection at ' + (x + dx) + ', ' + (y + dy)
+      assert.equal(layers[0], 'Headlight cover ' + hand + ' / Cover lens', context + ' is missing the cover')
+      assert.equal(layers[1], 'Projector ' + hand + ' / Lamp lens', context + ' is blocked by ' + layers[1])
+    }
+  }
+})
 
 test('both front wings face out around the pointed return behind the headlight', async () => {
   for (const hand of ['L', 'R']) {

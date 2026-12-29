@@ -37,8 +37,8 @@ def side_y(x,z):
     y += 4.7*exp(-((radial-484)/94)**2)
     y += rocker_section(z-(438+(x-1510)*.064))*ease((x-1350)/266)*ease((3380-x)/432)
     y += door_fold(waist-153)*ease((x-1120)/620)*ease((3850-x)/522)
-    for hx,hz in [(2401,1009),(3392,1063)]:
-        y -= 8.1*exp(-((x-hx)/86)**2-((z-hz-(x-hx)*.071)/43)**2)
+    for hx,hz in [(2386,1005),(3366,1060)]:
+        y -= 16.7*exp(-((x-hx)/63)**2-((z-hz-(x-hx)*.071)/37)**2)
     y += (12-42*ease((z-705)/470))*ease((x-3990)/284)
     return y
 
@@ -46,7 +46,7 @@ def side_y(x,z):
 def head_sweep(z):
     # Taper the upper lamp tip back over the wheel arch. This surface is
     # shared with the hood shut line and the front fender.
-    return 212*ease((z-826)/241)
+    return 196*ease((z-826)/241)
 
 
 def side(x,z,sg,d=0):
@@ -67,7 +67,9 @@ def fascia(s,z,d=0,back=False):
         return side(edge+(1100-w if back else w-1100),z,sg,d)
     if back:
         dx, y = rear_run(w,z), rear_span(w,z)
-        dx += 47*ease((z-595)/57)*ease((993-w)/232)
+        # The step extends just aft of the gate. The shallow return
+        # belongs at sill height, below the recess around the plate.
+        dx += 47*ease((z-652)/126)*ease((993-w)/232)
         # Stamped recess. The horizontal reveal casts an actual shadow
         # on the mounting bosses, with a rolled 3D return at each end.
         surround=curve([(777,265),(792,308),(811,338),(852,368),(904,392),
@@ -80,8 +82,8 @@ def fascia(s,z,d=0,back=False):
         indentation=51*ease(corner)
         dx+=indentation
         # Embossed rib over the load sill and the chamfer under the crest.
-        line=706-77*ease((w-460)/166)
-        dx+=15*ease((line+16-z)/39)*ease((z-631)/21)*ease((657-w)/77)
+        line=703-74*ease((w-462)/154)
+        dx+=18*ease((line+19-z)/39)*ease((z-631)/21)*ease((657-w)/77)
         dx-=5.8*ease((z-1014)/14)*ease((1128-z)/22)*ease((825-w)/105)
     else:
         # Taper the upper frame and lift the sill underneath the projector.
@@ -128,8 +130,8 @@ def nose_top(w):
 
 def tail_top(w):
     # Sill of the backlight, shared with the moving liftgate pressing.
-    return curve([(0,1143),(232,1144),(356,1149),(485,1160),(610,1179),
-                  (680,1194),(710,1201),(722,1205),(827,1192),(959,1195),
+    return curve([(0,1143),(232,1144),(356,1149),(485,1160),(610,1178),
+                  (680,1191),(710,1199),(722,1202),(827,1190),(959,1192),
                   (1100,belt(4230))],abs(w))
 
 
@@ -260,9 +262,10 @@ def bumper_base(w,back):
         return curve([(0,303),(610,293),(920,297),(1100,317)],abs(w))
     # The tailpipe passes through a scallop in the right-hand corner.
     # The heat shield, cover and moulded valance share its edge.
-    base=curve([(0,312),(493,316),(700,318),(932,321),(1100,356),(1248,374)],abs(w))
+    base=curve([(0,314),(493,319),(696,337),(813,354),(935,383),(1036,390),
+                (1100,383),(1187,370),(1248,353)],abs(w))
     gap=abs(w-536)
-    return base + curve([(0,102),(41,90),(65,64),(77,21),(88,0)],gap)
+    return base + curve([(0,104),(41,92),(65,71),(86,24),(96,0)],gap)
 
 
 # Cut lines on the wrapped nose. Use one continuous set of samples for
@@ -271,22 +274,23 @@ def lamp_edge(w,upper):
     if upper:
         # The upper lens turns toward the wheel before the painted
         # shoulder. The loft controls the setback as well as the height.
-        return curve([(523,903),(532,911),(568,936),(602,953),(661,971),
-                      (715,983),(798,999),(870,1012),(936,1022),(1008,1032),
-                      (1046,1036),(1055,1037),(1061,1033)],w)
-    return curve([(523,903),(532,903),(549,898),(555,853),(557,813),
-                  (564,807),(670,805),(702,791),(736,787),(847,800),
-                  (923,824),(981,862),(1035,939),(1057,999),(1061,1033)],w)
+        return curve([(523,903),(532,914),(568,936),(602,952),(661,972),
+                      (715,986),(798,1003),(870,1014),(936,1022),(1008,1029),
+                      (1046,1035),(1055,1036),(1061,1033)],w)
+    return curve([(523,903),(542,903),(553,900),(555,854),(557,812),
+                  (564,807),(670,805),(700,798),(736,786),(827,793),
+                  (909,813),(975,852),(1023,919),(1046,973),(1057,1009),(1061,1033)],w)
 
 
-LAMP_WS = [523,526,530,532,537,543,547,550,553,555,557,559,561,565]+seq(81,570,1026)+[1030,1035,1040,1045,1050,1053,1056,1058,1060,1061]
+LAMP_WS = [523,526,530,532,537,543,547,550,553,555,557,559,561,565]+seq(73,570,988)+[992,998,1004,1010,1016,1022,1026,1030,1035,1040,1045,1050,1053,1056,1058,1060,1061]
 
 
 # Coordinates on the developed (unwrapped) fascia. The same cut is used by
 # the painted edge, the return, and the adjacent steel fender. Beyond station
 # 1100 the wrap is tangent to the side at x=510 or x=4230 respectively.
 def front_joint(w):
-    return curve([(979,lamp_edge(979,False)),(1059,806),(1100,776),(1160,711),(1214,645),(1260,586)],w)
+    return curve([(992,lamp_edge(992,False)),(1036,843),(1078,827),
+                  (1100,819),(1160,784),(1228,734),(1260,704)],w)
 
 
 def rear_joint(w):
@@ -389,7 +393,7 @@ def front_face(band,hem):
         hem(shoulder[0],BACK*100,'Liner')
         hem(shoulder[-1],BACK*39-RIGHT*sg*13,'Satin')
         def edge(w):
-            return lamp_edge(w,False) if w<=979 else front_joint(w)
+            return lamp_edge(w,False) if w<=992 else front_joint(w)
         def stations(start,end):
             return [sg*w for w in [start]+[s for s in LAMP_WS if start<s<end]+[end]]
         for start,end in [(523,631),(631,906.5),(906.5,1100)]:
@@ -413,7 +417,7 @@ def front_face(band,hem):
             p=fascia(w*sg,grille_lip(w),-22)-UP*6
             block('Trim',p,(25,36,5),2)
             block('Gap',p+UP*2.6,(9,22,2),.9)
-        tube('Gap',[fascia(w*sg,front_joint(w),1) for w in seq(32,979,1100)],1.72,7)
+        tube('Gap',[fascia(w*sg,front_joint(w),1) for w in seq(32,992,1100)],1.72,7)
         tube('Gap',[fascia(w*sg,grille_lip(w),1) for w in seq(9,466,523)],2,7)
         # The leading edge above each headlight opens with the hood. The
         # pointed corner extending behind each lamp stays on the fender.
@@ -429,7 +433,7 @@ def front_face(band,hem):
         blade=band(terminal,tail,nose_top,6)
         tube('Gap',blade[0],spec.HOOD_FENDER/2,7)
         section('Fender '+hand,'body',(0,sg*326,155))
-        tip=band(stations(979,1061),front_joint,lambda w:max(front_joint(w),lamp_edge(w,False)),25)
+        tip=band(stations(992,1061),front_joint,lambda w:max(front_joint(w),lamp_edge(w,False)),25)
         end=band(terminal,front_joint,tail,25)
         hem(tip[-1],BACK*14-RIGHT*sg*33,'Trim')
         hem(end[-1],-RIGHT*sg*44,'Handle')
@@ -563,6 +567,13 @@ def bottom_line(x):
     return sill(x)
 
 
+def door_x(x,z):
+    # Slight rearward rake at the belt, blending into a straight lower
+    # return. Both door skins and rocker garnishes use the same station.
+    r=1-ease((z-552)/593)
+    return x-r*(57*exp(-((x-2564)/309)**2)+31*exp(-((x-1433)/139)**2))
+
+
 def outer_skin(xs,sg,lo=bottom_line,hi=belt,divs=56):
     # Keep the upper loops parallel to the swage line. Parametric normals
     # preserve the tangent right across independent swinging panel surfaces.
@@ -571,8 +582,9 @@ def outer_skin(xs,sg,lo=bottom_line,hi=belt,divs=56):
         row = []
         for x in xs:
             z = mix(lo(x),hi(x),t*(1.39-.39*t))
-            row.append(side(x,z,sg))
-            normals.append(shell_norm(x,z,sg))
+            sx=door_x(x,z)
+            row.append(side(sx,z,sg))
+            normals.append(shell_norm(sx,z,sg))
         rows.append(row)
     grid('Crystal White Pearl',rows,outside=RIGHT*sg,normals=normals)
     return rows
@@ -580,10 +592,11 @@ def outer_skin(xs,sg,lo=bottom_line,hi=belt,divs=56):
 
 def fuel_aperture(lo,stop):
     # Passenger side filler neck with an inset bay, tether, cap, and latch.
-    cx,cz=3904,983
+    cx,cz=3932,977
+    rx,rz=104,88
     def dz(x):
-        return sqrt(max(.01,93**2-(x-cx)**2))
-    left,right = cx-93,cx+93
+        return rz*sqrt(max(0,1-((x-cx)/rx)**2))
+    left,right = cx-rx,cx+rx
     xs=sorted(set(seq(32,left,right)+[left+k for k in [.3,1,3,6,9]]+[right-k for k in [.3,1,3,6,9]]))
     outer_skin(seq(18,3538,left),1)
     outer_skin(sorted(seq(39,right,4230)+([stop] if stop>right else [])),1,lo=lo)
@@ -610,7 +623,7 @@ def fuel_aperture(lo,stop):
     grid('Handle',[rim,[p-RIGHT*8 for p in rim]],True)
     grid('Handle',[[p-RIGHT*8 for p in row] for row in rows],outside=-RIGHT)
     block('Satin',c-RIGHT*13,(83,6,45),2)
-    pipe('Steel',[(cx-86,864,cz),(cx-75,837,cz),(cx-53,850,cz),(cx-53,881,cz)],9)
+    pipe('Steel',[(cx-102,864,cz),(cx-90,837,cz),(cx-73,850,cz),(cx-73,881,cz)],9)
 
 
 def side_panels(sg,hand):
@@ -649,12 +662,17 @@ def side_panels(sg,hand):
             for j,edge in enumerate(corners):
                 grid('Satin' if j==0 else 'Crystal White Pearl',[edge,[inner(p) for p in edge]])
                 tube('Rubber',[inner(p)+sg*RIGHT*9 for p in edge],7)
-            x = x1-(163 if name=='Front door' else 146)
-            z = belt(x)-(128 if name=='Front door' else 144)
+            x,z = (2386,1005) if name=='Front door' else (3366,1060)
             # Recess stamped into the skin by side_y. The grip bridges
             # the well and meets the pressing only at its two feet.
-            pos=side(x,z,sg,-7 if name=='Rear door' else -1)
-            shape=rounded([(-12,-11),(7,-14),(14,-7),(14,8),(7,14),(-12,11)],6,5)
+            pos=side(x,z,sg,1 if name=='Rear door' else 6)
+            shape=rounded([(-12,-12),(7,-16),(14,-9),(14,8),(7,15),(-12,10)],6,5)
+            # A rubber gasket follows the two feet, with an actual gap
+            # behind the grip and a separate key cylinder on the driver's side.
+            for dx,w in [(-89,19),(79,23)]:
+                rim=[side(x+dx+u,z+(dx+u)*.071+h,sg,1.1) for u,h in circle(w,28,13)]
+                tube('Rubber',rim,1.8,6,True)
+                face('Gloss',rim,RIGHT*sg)
             def grip(dx,dy,r):
                 center=V((x+dx,sg*(abs(pos.y)+dy),z+dx*.071))
                 return [center+V((0,sg*y*r,h*r)) for y,h in shape]
@@ -676,10 +694,11 @@ def side_panels(sg,hand):
                 disc('Steel',j,UP,14,73,16,2)
                 disc('Machined',j,UP,9,96,14)
                 block('Handle',j+BACK*34-RIGHT*sg*18,(72,46,30),7)
-            block('Gloss',(x1,sg*791,939),(7,65,66),3)
-            disc('Steel',(x1+4,sg*790,942),BACK,17,9,18,2)
+            catch=door_x(x1,942)
+            block('Gloss',(catch,sg*791,939),(7,65,66),3)
+            disc('Steel',(catch+4,sg*790,942),BACK,17,9,18,2)
             for h in [-22,22]:
-                bolt((x1+5,sg*813,942+h),BACK,4)
+                bolt((catch+5,sg*813,942+h),BACK,4)
         else:
             for edge in [rows[0],rows[-1]]:
                 grid('Trim',[edge,[p-V((0,sg*40,8)) for p in edge]])
@@ -694,7 +713,8 @@ def side_panels(sg,hand):
         z0 = sill(x)
         z1 = 397 + (x-1400)*.034 + 33*ease((x-1565)/125) - 34*ease((x-2765)/162)
         dy = curve([(0,-55),(.09,6),(.2,25),(.55,28),(.72,17),(.8,9),(.98,9),(1,0)],t)
-        return side(x,mix(z0-21,z1,t),sg,dy)
+        z=mix(z0-23,z1,t)
+        return side(door_x(x,z),z,sg,dy)
     for a,b in [(1414,2564),(2564,3206)]:
         section(('Front' if a<1500 else 'Rear')+' door '+hand)
         patch('Trim',rocker,seq(53,a,b),[0,.06,.09,.2,.47,.55,.68,.76,.82,.94,.99,1],RIGHT*sg)
@@ -716,7 +736,7 @@ def side_panels(sg,hand):
                 section('Arch '+where+hand,'body',(0,sg*379,125))
             # Nearly flat textured face, a narrow rolled edge and a deep
             # return following the wheelhouse. Avoid a round tube highlight.
-            moulding=[(61,-68),(61,-6),(60,4),(58,9),(55,10),(48,10.2),
+            moulding=[(70,-68),(70,-6),(69,4),(67,9),(64,10),(53,10.2),
                       (23,7.8),(10,5.4),(4,4.1),(1,2.7),(0,1),(.4,-3)]
             bevels=[arch(depth,d,portion) for depth,d in moulding]
             grid('Trim',bevels,outside=RIGHT*sg)
@@ -726,7 +746,7 @@ def side_panels(sg,hand):
             if portion==1:
                 tube('Gap',[row[0]-RIGHT*sg*1.41 for row in bevels[1:]],1.6,7)
         section('Wheelhouse '+where+hand,'body')
-        a = arch(64,-30)
+        a = arch(70,-30)
         b = [V((p.x,sg*543,p.z)) for p in a]
         grid('Liner',[a,b])
         face('Shadow',b,RIGHT*sg)
@@ -782,7 +802,7 @@ def glass_y(x,z):
     belt_radius=mix(y,810-14*ease((x-3465)/775),ease(t/.47))
     station=ease((x-3370)/547)
     return (mix(belt_radius,609,t) + 10*sin(t*pi) - 28*t**4 -
-            (20*t+19*sin(t*pi))*station)
+            (22*t+38*sin(t*pi))*station)
 
 
 def wind(u,t):
@@ -821,18 +841,18 @@ def rear_window(u,t):
     w = 722*b
     start = fascia(w,tail_top(w),0,True)
     z = mix(start.z,1616-22*b*b,t)+6*sin(t*pi)+174*t**8*(1-t)
-    y = mix(start.y,520*b,t)+6*b*sin(t*pi)
-    x = mix(start.x,4142-52*b*b,t)+16*sin(t*pi)
+    y = mix(start.y,515*b,t)+8*b*sin(t*pi)
+    x = mix(start.x,4167-50*b*b,t)+17*sin(t*pi)
     if a>.85:
         v=clamp((a-.85)/.15)
         outer=fascia(mix(722,1100,v),tail_top(mix(722,1100,v)),0,True)
         edge_x=mix(4230,4036,t)+22*sin(pi*t)
         edge_z=mix(1213,1543,t)+7*sin(t*pi)+123*t**8*(1-t)
         yt=glass_y(4036,1543)
-        x=mix(outer.x,mix(4090,4036,v),t)+mix(16,22,v)*sin(t*pi)
+        x=mix(outer.x,mix(4117,4036,v),t)+mix(17,22,v)*sin(t*pi)
         z=mix(outer.z,1594-29*v-22*v*v,t)+mix(6,7,v)*sin(t*pi)+mix(174,123,v)*t**8*(1-t)
-        y=mix(outer.y,mix(520,yt,1-(1-v)**1.55),t)
-        y+=mix(6*sin(t*pi),glass_y(edge_x,edge_z)-mix(glass_y(4230,1213),yt,t),v)
+        y=mix(outer.y,mix(515,yt,1-(1-v)**1.55),t)
+        y+=mix(8*sin(t*pi),glass_y(edge_x,edge_z)-mix(glass_y(4230,1213),yt,t),v)
     return V((x,h*y,z))
 
 
@@ -840,9 +860,9 @@ def roof(u,t):
     p = mix(wind(u,1),rear_window(u,1),t)
     # Convex cross-bow, rounded cant rails and a slightly falling rear.
     arch=pow(max(0,sin(t*pi)),.82)
-    p.z+=(54+17*u*u-8*abs(u)**7)*arch
+    p.z+=(61+14*u*u-7*abs(u)**7)*arch
     edge=mix(wind(1,1),rear_window(1,1),t)
-    edge.z+=63*arch
+    edge.z+=68*arch
     p.y+=(glass_y(edge.x,edge.z)-edge.y)*u
     return p
 
@@ -877,7 +897,7 @@ def glazing():
         def foot(t):
             p = roof(sg*.871,t)
             lift = min(ease((t-.071)/.128),ease((.965-t)/.113))
-            return p + UP*(-8+lift*61.75)
+            return p + UP*(-8+lift*56.66)
         rails = [foot(t) for t in seq(68,.071,.965)]
         # Low oval extrusions with shaped, tapered end feet.
         rail_rows=[[p+V((0,y,z)) for y,z in circle(24,21,13)] for p in rails]
@@ -958,7 +978,7 @@ def glazing():
             a=rear_window(u,0).z
             b=rear_window(u,1).z
             return rear_window(u,clamp((mix(1143,1614,t)-a)/(b-a)))+inset*.58
-        tube('Copper',[conductor(u) for u in seq(53,-.783,.783)],.54,5)
+        tube('Copper',[conductor(u) for u in seq(53,-.783,.783)],.365,5)
     for t0,t1 in [(0,.052),(.795,.873)]:
         patch('Blackout',lambda u,t:rear_window(u,t)+BACK*1.4,seq(84,-.85,.85),seq(7,t0,t1),BACK)
     tube('Rubber',[rear_window(u,0) for u in seq(96,-.85,.85)],3.3,8)
@@ -1102,12 +1122,12 @@ def windows(sg,hand):
         return side_glass(k,mix(belt(k),topline(k),v),sg,d)
     def upper(x):
         z = curve([(1442,1116),(1510,1181),(1739,1366),(1944,1498),(2066,1553),
-                   (2270,1594),(2577,1610),(2929,1617),(3469,1610),(3710,1584),(3826,1543),
-                   (3917,1480),(4007,1405),(4029,1385),(4034,1371),(4036,1361)],x)
+                   (2270,1594),(2577,1610),(2929,1617),(3469,1610),(3710,1597),(3826,1561),
+                   (3917,1505),(4007,1434),(4029,1410),(4034,1395),(4036,1381)],x)
         return min(topline(x)-23,z)
     def lower(x):
-        return belt(x)+9+curve([(1442,2),(1550,0),(3370,0),(3510,2),(3710,18),
-                                (3954,78),(4012,95),(4033,108),(4036,113)],x)
+        return belt(x)+9+curve([(1442,2),(1550,0),(3370,0),(3510,2),(3710,25),
+                                (3954,88),(4012,110),(4033,127),(4036,133)],x)
     def zfrac(x,fn):
         t=.5
         for _ in range(3):

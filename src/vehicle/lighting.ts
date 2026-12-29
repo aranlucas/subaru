@@ -10,7 +10,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { finishes, type Finish } from '../data/finish'
 export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
-type FinishType = 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter'
+type FinishType = 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade'
 const vertex = /* glsl */ `
   varying vec2 vXZ;
   void main(){
@@ -140,15 +140,17 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           float flash=1.-smoothstep(.05,.23,length(ray.xy-vec2(-.81,.37)));
           float hotspot=1.-smoothstep(.01,.14,length(ray.yz-vec2(.27,.42)));
           float lower=1.-smoothstep(.0,.085,abs(ray.y+.48));
-          vec3 optic=vec3(.008,.009,.013)+forest*(.046+.32*edge);
-          outgoingLight=optic+vec3(.67,.70,.75)*(flash*.312+hotspot*.49+lower*.045)
+          vec3 optic=vec3(.014,.016,.017)+forest*(.055+.43*edge);
+          float ringLight=1.-smoothstep(.014,.081,abs(ray.y-.41));
+          optic+=vec3(.122,.143,.158)*ringLight*edge;
+          outgoingLight=optic+vec3(.67,.70,.75)*(flash*.24+hotspot*.43+lower*.053)
             +vec3(.035,.031,.042)*smoothstep(.83,.99,ray.y)
             +totalEmissiveRadiance;
         ` : kind === 'housing' ? `
           outgoingLight = outgoingLight*.25+forest*(.79+f*1.32)+vec3(.012,.052,.091)*pow(facing,7.);
           diffuseColor.a = min(.7, .20+.42*f);
           if(studio>.5){
-            diffuseColor.a=.061+.31*f;
+            diffuseColor.a=.05+.413*f;
             outgoingLight=vec3(.012)+.19*softbox+.147*outgoingLight;
           }
         ` : kind === 'pearl' ? `
@@ -201,7 +203,14 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           outgoingLight=outgoingLight*mix(.624,.132+.19*smoothstep(.11,.53,abs(sight.z)),studio)+forest*(.21+.98*f)
             +vec3(.84,.84,.86)*bar*(.45+shape*.85);
         ` : kind === 'marker' ? `
-          outgoingLight=outgoingLight*vec3(.296,.136,.07)+vec3(.286,.074,.007)*strip;
+          // A smoked side marker returns light along its lateral axis.
+          float side=smoothstep(.22,.67,abs(sight.z));
+          outgoingLight=(outgoingLight*vec3(.212,.123,.087)+vec3(.146,.058,.012)*strip)*(.049+side*.59);
+        ` : kind === 'indicator' ? `
+          outgoingLight=.48*outgoingLight+vec3(.33,.085,.013)*(.34+strip);
+        ` : kind === 'blade' ? `
+          float stripe=smoothstep(-.52,.56,ray.y);
+          outgoingLight=.35*outgoingLight+forest*(.41+.34*f)+vec3(.135+.25*stripe);
         ` : kind === 'mirror' ? `
           float tilt=smoothstep(-.36,.76,ray.y);
           outgoingLight=mix(.45*forest+.17*outgoingLight,vec3(.216+.109*tilt),studio);
@@ -378,8 +387,9 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     const headlight=/^(?:Reflector|Projector|Light guide) /.test(part)
     const letter=part==='Liftgate'&&name==='Chrome'
     const plate=(part==='Liftgate'||part==='Front plate bracket')&&['Liner','Blackout'].includes(name)
-    const mirror=name==='Mirror glass'
-    const key=[name,source.vertexColors,rim,headlight,letter,plate].join('-')
+    const indicator=part.startsWith('Reflector ')&&name==='Amber'
+    const blade=part==='Grille'&&name==='Chrome'
+    const key=[name,source.vertexColors,rim,headlight,letter,plate,indicator,blade].join('-')
     const cached=materials.get(key)
     if(cached) {object.material=cached;return}
     const m=new MeshPhysicalMaterial({
@@ -434,8 +444,9 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     if(m.name==='Gloss')m.clearcoat=.23
     if(['Upholstery','Headliner','Leather','Stitch','Thread'].includes(name))surface(m,'cloth',panorama)
     if(headlight&&['Chrome','Reflector','Prism','Machined','Smoked chrome','Optic','Brushed','Alloy'].includes(name))surface(m,'reflector',panorama)
-    if(headlight&&['Amber','Copper'].includes(name))surface(m,'marker',panorama)
-    if(mirror)surface(m,'mirror',panorama)
+    if(headlight&&['Amber','Copper'].includes(name))surface(m,indicator?'indicator':'marker',panorama)
+    if(blade)surface(m,'blade',panorama)
+    if(name==='Mirror glass')surface(m,'mirror',panorama)
     if(name==='Mirror cap')surface(m,'mirrorCap',panorama)
     if(name==='Blue')surface(m,'enamel',panorama)
     if(plate)surface(m,'plate',panorama)

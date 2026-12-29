@@ -30,9 +30,17 @@ Mirror width converts Subaru's rounded 80.9 inches to millimetres. The model use
 
 ## Compare with the photographs
 
-Open [the comparison viewer](https://subaru.lucasarango.space/#vehicle/compare/rear-angle) and choose one of five [Cars.com gallery](https://www.cars.com/research/subaru-forester-2020/) angles. The [camera presets](../src/vehicle/reference.ts) preserve the full 1024 × 676 frame. In **Align**, cyan marks the model and red marks the photograph. Use **Overlay** for natural colors or **Split** to move the dividing line. Double-click to magnify, drag to pan and press Space to hide the controls.
+Open [the comparison viewer](https://subaru.lucasarango.space/#vehicle/compare/rear-angle) and choose one of five [Cars.com gallery](https://www.cars.com/research/subaru-forester-2020/) angles. Blender and Three.js read the same [camera presets](../src/vehicle/cameras.json) and preserve the full 1024 × 676 frame. In **Align**, cyan marks the model and red marks the photograph. **Trace** isolates edges in the live render and photo. Bright white marks coincident edges. Use **Overlay** for natural colors or **Split** to move the dividing line. Double-click to magnify, drag to pan and press Space to hide the controls.
 
-[Camera tests](../tests/model.test.ts) check selected hub and emblem anchors within five pixels. They do not measure every outline. Local differences remain in the bumper and wheel opening contours, lamp optics, glass reflections and interior details. The photographs use different tires.
+[Camera tests](../tests/model.test.ts) check selected hub and emblem anchors within five pixels. [Geometry tests](../tests/dimensions.test.ts) cast rays through the exported lamp assemblies. The cover must be the first surface hit and the projector lens the second, including on the far side in the oblique view.
+
+For numerical comparison, save the five unscaled photographs in one folder and viewer captures in another. Select **Model** and hide controls before capturing at 1024 × 676. Name each set `front-angle.png`, `side.png`, `rear-angle.png`, `front.png` and `rear.png`. Use a Python environment with NumPy, SciPy and Pillow installed.
+
+```sh
+python model/compare.py --reference /path/to/photos --model /path/to/captures
+```
+
+The [comparison script](../model/compare.py) finds intensity crossings on local probes, then measures nearest visible contour distances in pixels. It reports sampling coverage, the mean and the 95th percentile. Glare, occlusion and shadows can shift or hide a crossing. The sampled curves cover only part of the car. Differences remain in the bumper returns, lamp optics, glass reflections and cabin details. The photographs use different tires.
 
 ## Rebuild the 3D model
 
