@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { overviewOffset } from '../src/vehicle/explosion'
-import { lane, travel } from '../src/vehicle/transition'
+import { pieceLabel } from '../src/vehicle/callouts'
+import { lane, travel, visibility } from '../src/vehicle/transition'
 import { Assembly, detailLayout, motionIds, steerFront } from '../src/vehicle/mechanics'
 import { makeLinkages } from '../src/vehicle/linkages'
 import { references } from '../src/vehicle/reference'
@@ -56,17 +57,34 @@ test('each rear lamp stays on its panel at every separation and only splits in i
   for (const hand of ['L', 'R'] as const) {
     const inner = get('Gate light ' + hand)
     const outer = get('Tail light ' + hand)
-    for (const [lamp, panel] of [[inner, get('Liftgate')], [outer, get('Quarter ' + hand)]]) {
+    for (const [lamp, panel] of [
+      [inner, get('Liftgate')],
+      [outer, get('Quarter ' + hand)],
+    ]) {
       for (const kind of ['explode', 'assemble'] as const) {
         const motion = (piece: Assembly, t: number) =>
-          overviewOffset(piece).multiplyScalar(1.4 * travel(kind, t, lane(piece, true)))
+          overviewOffset(piece).multiplyScalar(1.4 * travel(kind, t, lane(piece, true), piece.data.component))
         for (let frame = 0; frame <= 50; frame++) {
           assert(motion(lamp, frame / 50).equals(motion(panel, frame / 50)))
+        }
+      }
+      for (const kind of ['enter', 'exit'] as const) {
+        for (let frame = 0; frame <= 100; frame++) {
+          const t = frame / 100
+          const carVisible = kind === 'enter' ? visibility(kind, t) < 1 : visibility(kind, t) > 0
+          if (carVisible) {
+            for (const piece of [lamp, panel]) {
+              const amount = travel(kind, t, lane(piece), piece.data.component)
+              assert.equal(amount, kind === 'enter' ? 0 : 1)
+            }
+          }
         }
       }
       assert.equal(detailLayout('rearBumper', lamp), null)
       assert.equal(detailLayout('tailLights', lamp, hand === 'L' ? 'RR' : 'RL'), null)
     }
+    assert.equal(pieceLabel('tailLights', inner.data.component), 'Liftgate lamp')
+    assert.equal(pieceLabel('tailLights', outer.data.component), 'Outer lamp')
     const corner = hand === 'L' ? 'RL' : 'RR'
     const a = detailLayout('tailLights', inner, corner)
     const b = detailLayout('tailLights', outer, corner)
@@ -143,7 +161,7 @@ test('registered cameras put hubs and emblems within five pixels of the photogra
   const f = [-1.3475, 0.351, 0.7825 + 0.107],
     r = [1.3225, 0.351, 0.785 + 0.107]
   const front = [-2.306, 0.892, 0],
-    rear = [2.295, 1.061, 0]
+    rear = [2.295, 1.113, 0]
   const opposite = ([x, y, z]: number[]) => [x, y, -z]
   const points: Record<string, [number[], number, number][]> = {
     'front-angle': [

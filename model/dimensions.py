@@ -79,6 +79,55 @@ def tower(front, sign):
 
 
 
+# The rear repair diagram fixes relative distances but doesn't tie its
+# origin to the ground plane. Register its local stations to the axles
+# using the two rear photos, the side elevation and the same rigid mounts.
+REAR_RISE = 52
+AFT_SECTIONS = ('Quarter ', 'Arch R', 'Wheelhouse R', 'Pillars ', 'Roof panel',
+                'Rear bumper', 'Liftgate', 'Rear wiper', 'Underbody', 'Luggage tub',
+                'Rear reinforcement', 'Rear absorber', 'Rear reflectors',
+                'Tail light ', 'Gate light ', 'Exhaust', 'Fuel door')
+
+
+def aft_rise(name, x, z):
+    """Blend the raised tail into the quarter pressing and the roof bow."""
+    def blend(t):
+        if t <= 0: return 0
+        if t >= 1: return 1
+        return t*t*(3-2*t)
+    if name.startswith(('Rear reinforcement','Rear absorber','Rear reflectors',
+                        'Rear wiper','Tail light ','Gate light ')):
+        return REAR_RISE
+    if name=='Exhaust':
+        # The rear silencer stays rigid. Use the upward pipe bend to meet it.
+        return REAR_RISE*blend((x-3560)/225)
+    if name=='Luggage tub':
+        # The support strut foot moves with the rear datum. Leave the
+        # cargo floor, inner wheelhouses and spare wheel at rest.
+        return REAR_RISE*blend((x-3800)/300)*blend((z-855)/300)
+    if x<=3655:return 0
+    # Leave the round filler opening, door, cap and hinge coplanar.
+    high=blend((z-1210)/398)
+    rise=REAR_RISE-30*high
+    # Keep the suspension opening circular. The rise starts beyond its
+    # trailing lip at sill height, sooner at the upper shoulder.
+    upper=blend((z-743)/184)
+    run=blend((x-4005)/276)*(1-upper)+upper*blend((x-3790-92*high)/(384-127*high))
+    if z>1635:
+        # The fin is already at the specified 1715 mm at its apex.
+        rise*=1-blend((z-1635)/(HEIGHT-1635))
+    filler=blend((z-772)/101)*blend((1190-z)/109)
+    around=.235*blend((x-3655)/163)+.765*blend((x-4041)/144)
+    return rise*(run+filler*(around-run))
+
+
+def installed(name, point):
+    x,y,z=point
+    if name.startswith(AFT_SECTIONS):
+        z+=aft_rise(name,x,z)
+    return x,y,z
+
+
 STAY_EYE = (4429, 585, 1094)
 STAY_BRACKET = (4156, 565.5, 1448)
 # Solve the stay, lamp and gauge-hole triangle in the longitudinal plane.
@@ -100,6 +149,8 @@ def handed(point, sign):
 def validate():
     # Check the assembly distances in the repair diagrams independently of
     # how the coordinates above were obtained, before generating geometry.
+    assert aft_rise('Luggage tub', STAY_BRACKET[0], STAY_BRACKET[2]) == REAR_RISE
+    assert aft_rise('Liftgate', STAY_EYE[0], STAY_EYE[2]) == REAR_RISE
     span = {FRONT_UPPER:1050, FRONT_LOWER:1034, LAMP_TAB:733, HOOD_BRACKET:1503,
             TOWER_F:1163, TOWER_OUT:1285, TOWER_R:1087, TOWER_AFT:1088,
             STAY_BRACKET:1131, TAIL_TAB:1411, GAUGE:1590, REAR_BEAM:889}

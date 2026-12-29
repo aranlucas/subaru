@@ -16,10 +16,12 @@ import {
   Object3D,
   PerspectiveCamera,
   Raycaster,
+  Triangle,
   Vector2,
   Vector3,
 } from 'three'
 import { references } from '../src/vehicle/reference'
+import { gateLens, tailLens } from '../src/vehicle/callouts'
 
 const asset = (async () => {
   await MeshoptDecoder.ready
@@ -163,18 +165,84 @@ async function positionsFor(part: string, material: string) {
   return { points, indices: primitive.getIndices() }
 }
 
-// A good perimeter alone can hide a service cap embedded in the lens.
-test('the cover and projector are visible through both headlamp apertures', async () => {
+test('rear light plugs face inwards and the outer lamps land on the body mounting span', async () => {
+  // SK repair diagram BS-41. Use the steel bosses, not the optical centres.
+  const bolts: Vector3[] = []
+  for (const hand of ['L', 'R']) {
+    const sign = hand === 'L' ? 1 : -1
+    const outer = 'Tail light ' + hand
+    const gate = 'Gate light ' + hand
+    const envelope = async (assembly: string, material: string) =>
+      new Box3().setFromPoints((await positionsFor(assembly, material)).points)
+    const bolt = (await envelope(outer, 'Steel')).getCenter(new Vector3())
+    bolts.push(bolt)
+    const outerPlug = (await envelope(outer, 'Brass')).getCenter(new Vector3())
+    const gatePlug = (await envelope(gate, 'Brass')).getCenter(new Vector3())
+    const chamber = (await envelope(outer, 'Prism')).getCenter(new Vector3())
+    const reverse = (await envelope(gate, 'Prism')).getCenter(new Vector3())
+    assert(sign * (chamber.z - outerPlug.z) > 35)
+    assert(reverse.x - gatePlug.x > 35)
+    assert(sign * (chamber.z - reverse.z) > 105)
+    assert(Math.abs(chamber.y - reverse.y) < 16)
+    assert(Math.abs(bolt.y - 1134.73) < 0.5)
+  }
+  assert(Math.abs(bolts[0].distanceTo(bolts[1]) - 1411) < 0.5)
+})
+
+test('rear lamp markers touch the moulded lenses on both sides', async () => {
+  const triangle = new Triangle()
+  const closest = new Vector3()
+  for (const hand of ['L', 'R']) {
+    for (const [name, anchor] of [
+      ['Gate light', gateLens],
+      ['Tail light', tailLens],
+    ] as const) {
+      const part = name + ' ' + hand
+      const target = new Vector3(...anchor).multiplyScalar(1000)
+      if (hand === 'R') target.z *= -1
+      const { points, indices } = await positionsFor(part, 'Red lens')
+      assert(indices)
+      let distance = Infinity
+      for (let i = 0; i < indices.getCount(); i += 3) {
+        triangle.set(
+          points[indices.getScalar(i)],
+          points[indices.getScalar(i + 1)],
+          points[indices.getScalar(i + 2)],
+        )
+        distance = Math.min(distance, triangle.closestPointToPoint(target, closest).distanceTo(target))
+      }
+      assert(distance < 1, part + ' marker misses its lens by ' + distance + ' mm')
+    }
+  }
+})
+
+test('registered rear emblem follows the exported liftgate', async () => {
+  const { points } = await positionsFor('Liftgate', 'Blue')
+  const at = new Box3().setFromPoints(points).getCenter(new Vector3()).multiplyScalar(0.001)
+  for (const [id, x, y] of [
+    ['rear', 510, 248],
+    ['rear-angle', 196, 258],
+  ] as const) {
+    const view = references.find((v) => v.id === id)!
+    const camera = new PerspectiveCamera(view.fov, view.width / view.height)
+    camera.position.fromArray(view.eye)
+    camera.lookAt(new Vector3().fromArray(view.target))
+    camera.rotateZ(view.roll)
+    camera.updateMatrixWorld()
+    const p = at.clone().project(camera)
+    assert(
+      Math.hypot(((1 + p.x) * view.width) / 2 - x, ((1 - p.y) * view.height) / 2 - y) < 5,
+      id + ' misses the blue oval',
+    )
+  }
+})
+
+async function surfacesFor(include: RegExp) {
   const shells: Mesh[] = []
   const material = new MeshBasicMaterial({ side: DoubleSide })
   for (const node of (await asset).getRoot().listNodes()) {
     const name = node.getName()
-    if (
-      !/^(LED headlight|Projector|Light guide|Reflector|Headlight cover|Fender|Front bumper|Grille|Bonnet)\b/.test(
-        name,
-      )
-    )
-      continue
+    if (!include.test(name)) continue
     for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
       const p = primitive.getAttribute('POSITION')!
       const geometry = new BufferGeometry()
@@ -189,19 +257,55 @@ test('the cover and projector are visible through both headlamp apertures', asyn
       shells.push(mesh)
     }
   }
+  return shells
+}
+
+function sightlines(shells: Mesh[], id: string) {
+  const view = references.find((v) => v.id === id)!
+  const camera = new PerspectiveCamera(view.fov, view.width / view.height)
+  camera.position.fromArray(view.eye)
+  camera.lookAt(new Vector3().fromArray(view.target))
+  camera.rotateZ(view.roll)
+  camera.updateMatrixWorld()
   const ray = new Raycaster()
+  return (x: number, y: number) => {
+    ray.setFromCamera(new Vector2((x * 2) / view.width - 1, 1 - (y * 2) / view.height), camera)
+    return ray.intersectObjects(shells, false).map((hit) => hit.object.name)
+  }
+}
+
+test('the rear lamp cases stay behind the painted brow and unbroken upper shoulders', async () => {
+  const lookup = sightlines(await surfacesFor(/^(Gate light|Tail light|Liftgate|Quarter)\b/), 'rear')
+  for (const [x, y] of [
+    [717, 233],
+    [305, 232], // Inner ends of the upper red guides
+    [763, 201],
+    [259, 199], // Body colour between glass and lamp
+    [763, 245],
+    [259, 244], // Painted tips inside the C-shaped cutouts
+  ]) {
+    assert.equal(lookup(x, y)[0], 'Liftgate / Crystal White Pearl', 'exposed hardware at ' + x + ', ' + y)
+  }
+  for (const [x, y, hand] of [
+    [771, 235, 'R'],
+    [251, 233, 'L'],
+  ] as const) {
+    assert(lookup(x, y)[0].startsWith('Gate light ' + hand + ' / '))
+  }
+})
+
+// A good perimeter alone can hide a service cap embedded in the lens.
+test('the cover and projector are visible through both headlamp apertures', async () => {
+  const shells = await surfacesFor(
+    /^(LED headlight|Projector|Light guide|Reflector|Headlight cover|Fender|Front bumper|Grille|Bonnet)\b/,
+  )
   for (const [id, hand, x, y] of [
     ['front', 'L', 772, 337],
     ['front', 'R', 253, 337],
     ['front-angle', 'L', 444, 315],
     ['front-angle', 'R', 68, 310],
   ] as const) {
-    const view = references.find((v) => v.id === id)!
-    const camera = new PerspectiveCamera(view.fov, view.width / view.height)
-    camera.position.fromArray(view.eye)
-    camera.lookAt(new Vector3().fromArray(view.target))
-    camera.rotateZ(view.roll)
-    camera.updateMatrixWorld()
+    const lookup = sightlines(shells, id)
     for (const [dx, dy] of [
       [0, 0],
       [-4, 0],
@@ -209,8 +313,7 @@ test('the cover and projector are visible through both headlamp apertures', asyn
       [0, 5],
       [0, -5],
     ]) {
-      ray.setFromCamera(new Vector2(((x + dx) * 2) / view.width - 1, 1 - ((y + dy) * 2) / view.height), camera)
-      const layers = ray.intersectObjects(shells, false).map((hit) => hit.object.name)
+      const layers = lookup(x + dx, y + dy)
       const context = id + ' ' + hand + ' projection at ' + (x + dx) + ', ' + (y + dy)
       assert.equal(layers[0], 'Headlight cover ' + hand + ' / Cover lens', context + ' is missing the cover')
       assert.equal(layers[1], 'Projector ' + hand + ' / Lamp lens', context + ' is blocked by ' + layers[1])

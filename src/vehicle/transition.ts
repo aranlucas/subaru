@@ -33,9 +33,10 @@ export function ease(at:number,from=0,to=1){
   const t=MathUtils.clamp((at-from)/(to-from),0,1)
   return t*t*t*(t*(t*6-15)+10)
 }
+const isolatedAt=.51
 export function visibility(kind:Cut,t:number){
-  if(kind==='enter')return ease(t,.215,.51)
-  if(kind==='exit')return 1-ease(1-t,.215,.51)
+  if(kind==='enter')return ease(t,.215,isolatedAt)
+  if(kind==='exit')return 1-ease(1-t,.215,isolatedAt)
   return ease(t,.135,.78)
 }
 
@@ -60,10 +61,16 @@ export function lane(g:Assembly,whole=false){
   if(system==='drivetrain')return .87
   return .72
 }
-export function travel(kind:Cut,t:number,order:number){
+export function travel(kind:Cut,t:number,order:number,component?:string){
   const reverse=kind==='exit'||kind==='assemble'
   const at=reverse?1-t:t
   const depart=kind==='enter'||kind==='exit'
+  // Don't pull either half free while its panel can still be seen through
+  // the dissolve. Re-seat both before the car becomes visible on return.
+  if(depart&&component&&rearCarrier(component)){
+    const amount=ease(at,isolatedAt,.965)
+    return reverse?1-amount:amount
+  }
   const amount=depart?ease(at,.36+order*.19,.817+order*.183):
     kind==='switch'?ease(at,.08+order*.12,.85+order*.15):
     ease(at,.043+order*.275,.742+order*.258)

@@ -10,7 +10,7 @@ import { finishCar, lightStage, type Finish } from './lighting'
 import { Assembly, cornerFor, detailLayout, framing, mainPins, steerFront, type Motion, type Pose, type Corner } from './mechanics'
 import { overviewOffset, focusPiece, releaseWheel } from './explosion'
 import { compositor, duration, ease, flight, lane, sequence, travel, visibility, type Cut, type Shot } from './transition'
-import { createCallouts } from './callouts'
+import { createCallouts,tailLens } from './callouts'
 import { makeLinkages } from './linkages'
 
 export type Hooks={
@@ -423,7 +423,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
         switch(id){
           case 'oil':if(direction.x<.22)at=pinPosition.set(-1.61,1.098,side*.165);break
           case 'headlights':if(!rear)at=pinPosition.set(-2.038,.883,side*.681);break
-          case 'tailLights':if(rear)at=pinPosition.set(2.066,.989,side*.826);break
+          case 'tailLights':if(rear)at=pinPosition.set(tailLens[0],tailLens[1],side*tailLens[2]);break
           case 'frontPads':if(Math.abs(direction.z)>.36)at=pinPosition.set(-1.3475,.361,side*.902);break
           case 'cvt':if(Math.abs(direction.z)>.32)at=pinPosition.set(.159,.543,side*.89);break
           case 'tires':if(Math.abs(direction.z)>.28)at=pinPosition.set(1.3225,.353,side*.908);break
@@ -477,7 +477,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
         g.articulation(g.angle)
       }
       if(change){
-        const offset=travel(change.kind,progress,g.order)
+        const offset=travel(change.kind,progress,g.order,g.data.component)
         g.offset.lerpVectors(g.start,g.target,offset)
         if(behindWheel)releaseWheel(g,corner,ease(approach,.071,.558))
       }else g.offset.copy(g.target)
@@ -565,7 +565,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     if(panel&&!pose.exploded&&!pose.part)hooks.open(panel)
     else if(part&&part in parts){
       if(pose.part===part){
-        if(parts[part].system==='body'&&pose.exploded){piece(solo?undefined:g.data.component);return}
+        if((parts[part].system==='body'||part==='tailLights')&&pose.exploded){piece(solo?undefined:g.data.component);return}
         target(getPos(new Vector3(),g),currentShot().view,Math.max(.185,currentShot().distance*.66))
       }else{
         selectedSource=g.data.component

@@ -218,8 +218,13 @@ class Section:
         if not self.vertices:
             return
         mesh = bpy.data.meshes.new(self.name)
-        origin = V(motion.pivot(self.name) or tuple((min(axis)+max(axis))/2 for axis in zip(*self.vertices)))
-        mesh.from_pydata([(V(p)-origin)*.001 for p in self.vertices], [], self.polygons)
+        pivot = motion.pivot(self.name)
+        points = self.vertices
+        if self.name.startswith(spec.AFT_SECTIONS):
+            points = [spec.installed(self.name,p) for p in points]
+            if pivot:pivot = spec.installed(self.name,pivot)
+        origin = V(pivot or tuple((min(axis)+max(axis))/2 for axis in zip(*points)))
+        mesh.from_pydata([(V(p)-origin)*.001 for p in points], [], self.polygons)
         ids = {}
         for name, _ in self.settings:
             if name not in ids:
@@ -233,7 +238,17 @@ class Section:
         if self.custom_normals:
             normals = [(0.,0.,0.)]*len(mesh.vertices)
             for i,normal in self.custom_normals.items():
-                normals[i] = normal
+                # Transform the analytic surface normal by the inverse
+                # transpose of the quarter-panel section change.
+                if points is self.vertices:
+                    normals[i] = normal
+                    continue
+                x,_,z = self.vertices[i]
+                dx = spec.aft_rise(self.name,x+.5,z)-spec.aft_rise(self.name,x-.5,z)
+                dz = spec.aft_rise(self.name,x,z+.5)-spec.aft_rise(self.name,x,z-.5)
+                nx,ny,nz = normal
+                nz /= (1+dz)
+                normals[i] = tuple(V((nx-dx*nz,ny,nz)).normalized())
             mesh.normals_split_custom_set_from_vertices(normals)
         obj = bpy.data.objects.new(self.name, mesh)
         collection = bpy.data.collections.get(self.system)

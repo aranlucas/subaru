@@ -17,20 +17,30 @@ export const fasciaPieces: Partial<Record<PartId, Marker[]>> = {
     ['Front plate bracket','Plate bracket'],
   ],
   rearBumper: [
-    ['Rear bumper','Bumper cover',[2.139,.713,.831]],
-    ['Rear reinforcement','Reinforcement',[2.147,.585,.369]],
-    ['Rear absorber','Absorber',[2.28,.54,-.276]],
-    ['Rear reflectors','Reflectors',[2.224,.402,.761]],
+    ['Rear bumper','Bumper cover',[2.139,.765,.831]],
+    ['Rear reinforcement','Reinforcement',[2.147,.637,.369]],
+    ['Rear absorber','Absorber',[2.28,.592,-.276]],
+    ['Rear reflectors','Reflectors',[2.224,.454,.761]],
   ],
+}
+// Pin the lens faces. The socket, studs and bracket move their box
+// centres far enough inboard for a centre pin to miss the lamp entirely.
+export const tailLens:[number,number,number]=[2.145,1.126,.834]
+export const gateLens:[number,number,number]=[2.179,1.137,.758]
+const rearLamps:Marker[]=[['Tail light','Outer lamp',tailLens],['Gate light','Liftgate lamp',gateLens]]
+export function pieceLabel(part:PartId,name:string){
+  const base=name.replace(/ (?:[FR])?[LR]$/,'')
+  if(part==='tailLights')return rearLamps.find(([id])=>id===base)?.[1]??base
+  return fasciaPieces[part]?.find(([id])=>id===name)?.[1]??base
 }
 function picks(part: PartId|null,corner: Corner, side: string, rear: boolean): Marker[] {
   const s=side==='L'?1:-1
   if(!part) return [
-    rear?['Rear bumper','Rear bumper',[2.18,.72,s*.789]]:['Front bumper','Front bumper',[-2.178,.693,s*.63]],
+    rear?['Rear bumper','Rear bumper',[2.18,.772,s*.789]]:['Front bumper','Front bumper',[-2.178,.693,s*.63]],
     ['Tire R'+side,'Tires'],
     ['Crankcase','Engine'],
     ['Disc F'+side,'Brakes'],
-    rear?['Tail light '+side,'Tail lights']:['LED headlight '+side,'Headlights'],
+    rear?['Tail light '+side,'Tail lights',[tailLens[0],tailLens[1],tailLens[2]*s]]:['LED headlight '+side,'Headlights'],
     ['Transmission','Drivetrain'],
     ['Radiator core','Radiator'],
   ]
@@ -40,10 +50,8 @@ function picks(part: PartId|null,corner: Corner, side: string, rear: boolean): M
   if(system==='brakes'&&part!=='brakeFluid')return describe(['Caliper','Disc','Inner pad','Outer pad','Hub','Park brake','Brake hose'])
   if(system==='wheels')return describe(['Tire','Wheel cover','Rim','Steel wheel','Hub','Lug nuts'])
   if(system==='suspension')return describe(['Strut','Spring','Hub','Control arm','Knuckle','Tie rod'])
-  if(part==='tailLights')return [
-    ['Tail light '+corner[1],'Outer lamp'],
-    ['Gate light '+corner[1],'Liftgate lamp'],
-  ]
+  if(part==='tailLights')return rearLamps.map(([name,label,at])=>
+    [name+' '+corner[1],label,at&&[at[0],at[1],corner[1]==='L'?at[2]:-at[2]]])
   if(part==='headlights')return ['Projector','Headlight cover','Reflector','Light guide','LED headlight'].map(k=>[k+' '+corner[1],k==='Headlight cover'?'Lens':k])
   return []
 }

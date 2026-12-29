@@ -10,7 +10,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { finishes, type Finish } from '../data/finish'
 export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
-type FinishType = 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade'
+type FinishType = 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens'
 const vertex = /* glsl */ `
   varying vec2 vXZ;
   void main(){
@@ -62,6 +62,14 @@ function contactPatch(tire: boolean) {
 function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
   m.customProgramCacheKey = () => 'forest-' + kind
   m.onBeforeCompile = (shader) => {
+    if(kind==='rearLens'||kind==='reverseLens'){
+      // Moulded prisms stay fixed to each assembly, even while the gate
+      // rotates. Undo the GLB's per-node position quantisation scale.
+      shader.vertexShader='varying vec3 lampPoint;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`#include <begin_vertex>
+        lampPoint = position * length(modelMatrix[0].xyz);`)
+      shader.fragmentShader='varying vec3 lampPoint;\n'+shader.fragmentShader
+    }
     shader.uniforms.treeLine = {value:panorama}
     shader.uniforms.studio = panorama.userData.studio
     shader.uniforms.assembled = panorama.userData.assembled
@@ -244,6 +252,24 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           outgoingLight *= mix(.79,.55,studio);
           outgoingLight = outgoingLight/(vec3(1.)+outgoingLight*5.3);
           outgoingLight+=.0052*softbox+.0018*studio;
+        ` : kind==='rearLens'||kind==='reverseLens' ? `
+          // The ribbed insert sits under a smooth, glossy outer lens.
+          // Average the pitch at a distance to prevent shimmer on orbit.
+          vec2 ribs = vec2(lampPoint.x-abs(lampPoint.z), lampPoint.y);
+          vec2 phase = ribs * vec2(1380., 1610.);
+          vec2 groove = sin(phase) * (1. - smoothstep(vec2(1.57),vec2(5.7),fwidth(phase)));
+          float facet = .5 + .5*sin(1.86*groove.x + groove.y + ray.x*2.3);
+          float rim = 1. - smoothstep(.015,.13,abs(ray.y-.32));
+          ${kind==='rearLens'?`
+            vec3 ruby=vec3(.158,.0036,.0023);
+            float band=smoothstep(.14,.48,ray.y)*(1.-smoothstep(.51,.75,ray.y));
+            outgoingLight = outgoingLight * vec3(.49,.11,.13) + ruby*(.095+.164*facet+.83*band);
+            outgoingLight += forest*(.013+.31*f)+vec3(.093,.019,.018)*rim;
+          `:`
+            float glint = pow(facet, 5.)*(.21+rim);
+            outgoingLight = outgoingLight*vec3(.51,.49,.47)*(.38+.97*facet)
+              + forest*(.38+1.3*f) + vec3(.013+.72*glint);
+          `}
         ` : kind==='garnet' ? `
           outgoingLight*=vec3(.48,.114,.131);
           outgoingLight+=vec3(.172,.094,.083)*pow(smoothstep(.49,.81,ray.y),3.)*(.28+f);
@@ -385,11 +411,12 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     const rim=name==='Alloy'&&owner?.userData.component?.startsWith('Rim ')
     const part:string = owner?.userData.component??''
     const headlight=/^(?:Reflector|Projector|Light guide) /.test(part)
+    const rearLamp=/^(?:Gate|Tail) light /.test(part)
     const letter=part==='Liftgate'&&name==='Chrome'
     const plate=(part==='Liftgate'||part==='Front plate bracket')&&['Liner','Blackout'].includes(name)
     const indicator=part.startsWith('Reflector ')&&name==='Amber'
     const blade=part==='Grille'&&name==='Chrome'
-    const key=[name,source.vertexColors,rim,headlight,letter,plate,indicator,blade].join('-')
+    const key=[name,source.vertexColors,rim,headlight,rearLamp,letter,plate,indicator,blade].join('-')
     const cached=materials.get(key)
     if(cached) {object.material=cached;return}
     const m=new MeshPhysicalMaterial({
@@ -453,7 +480,8 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     if(letter)surface(m,'letter',panorama)
     if(m.name==='Trim'){m.roughness=.63;m.metalness=.04}
     if(['Trim','Satin','Steel','Gunmetal','Brushed','Cast','Upholstery','Headliner'].includes(m.name))m.envMapIntensity=.65
-    if(m.name==='Ruby'||m.name==='Red lens'){m.clearcoat=.68;m.clearcoatRoughness=.074;surface(m,'garnet',panorama)}
+    if(m.name==='Ruby'||m.name==='Red lens'){m.clearcoat=.68;m.clearcoatRoughness=.074;surface(m,rearLamp?'rearLens':'garnet',panorama)}
+    if(rearLamp&&['Reflector','Prism','Machined','Chrome','Brushed'].includes(name))surface(m,'reverseLens',panorama)
     materials.set(key,m)
     object.material=m
   })

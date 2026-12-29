@@ -6,7 +6,7 @@ import {
 import { partInfo,partsOf,systems,systemIds,findParts,parts,partIds,type PartId } from '../data/catalog'
 import { forecast,currentMileage,shortDate,mileage,ruleText,workFor,workLabel,type Entry } from '../data/maintenance'
 import { initialPose,motionIds,movingParts,toggleMotion,type Motion,type Pose } from '../vehicle/mechanics'
-import { fasciaPieces } from '../vehicle/callouts'
+import { fasciaPieces,pieceLabel } from '../vehicle/callouts'
 import { PhotoMatch } from './PhotoMatch'
 import type { Reference } from '../vehicle/reference'
 import { factoryFinish } from '../data/finish'
@@ -132,7 +132,7 @@ export default function Vehicle(props:Props){
   const [piece,setPiece]=useState<string>()
   const [pose,setPose]=useState<Pose>(()=>({...initialPose,part,exploded:!!part}))
   const [full,setFull]=useState(false)
-  const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading')
+  const [status,setStatus]=useState<'loading'|'ready'|'error'|'reload'>('loading')
   const [attempt,setAttempt]=useState(0)
   const [light,setLight]=useState<boolean>()
   const pins=useRef(new Map<PartId,HTMLButtonElement>())
@@ -156,10 +156,18 @@ export default function Vehicle(props:Props){
   },[pose,part,book.settings,actions,photo])
   useEffect(()=>{
     let stopped=false
-    async function load(){
+    let retry:number|undefined
+    async function load(retried=false){
+      // A new deployment can invalidate a lazy chunk before the page
+      // finishes loading. Retry the import once without losing local edits.
+      const module=await import('../vehicle/scene').catch(error=>{
+        if(stopped)return
+        if(!retried)retry=window.setTimeout(()=>void load(true),1500)
+        else{console.error(error);setStatus('reload')}
+      })
+      if(!module||stopped||!canvas.current)return
       try{
-        const {createViewer}=await import('../vehicle/scene')
-        if(stopped||!canvas.current)return
+        const {createViewer}=module
         scene.current=createViewer(canvas.current,ui.current.pose,ui.current.settings,{
           callouts:callouts.current!,
           inspect:setPiece,
@@ -177,7 +185,7 @@ export default function Vehicle(props:Props){
       }catch(error){console.error(error);setStatus('error')}
     }
     void load()
-    return ()=>{stopped=true;scene.current?.dispose();scene.current=null}
+    return ()=>{stopped=true;window.clearTimeout(retry);scene.current?.dispose();scene.current=null}
   },[attempt])
   useEffect(()=>{
     scene.current?.configure(ui.current.pose,photo||light===undefined?ui.current.settings:{...book.settings,lamps:light})
@@ -224,7 +232,7 @@ export default function Vehicle(props:Props){
       <div className="callouts" ref={callouts} hidden/>
       <div className="stage-heading" key={part??'car'} hidden={!part&&pose.open.length>0}>
         {focus?<><button className="back" onClick={()=>piece?scene.current?.piece():actions.goto('vehicle')}><ArrowLeft/>{piece?focus.name:'2020 Subaru Forester'}</button>
-        <h1>{piece?(fasciaPieces[part!]?.find(([name])=>name===piece)?.[1]??piece.replace(/ (?:[FR])?[LR]$/,'')):focus.name}</h1></>:<>
+        <h1>{piece?pieceLabel(part!,piece):focus.name}</h1></>:<>
           <h1>2020 Subaru Forester</h1>
           <div className="spec"><span>2.5L BOXER</span><i/><span>AWD</span><b/>
             <button title={book.settings.mileage===null?'Last recorded odometer · Edit mileage':'Update mileage'} onClick={()=>actions.dialog({name:'settings'})}>
@@ -242,7 +250,8 @@ export default function Vehicle(props:Props){
       {partIds.map(id=><button className={'pin'+(part===id?' selected':'')} key={id} hidden ref={el=>{if(el)pins.current.set(id,el);else pins.current.delete(id)}}
         aria-label={'Explore '+(part?parts[id].name:(pinNames[id]??parts[id].name))} data-name={part?parts[id].name:(pinNames[id]??parts[id].name)} onClick={()=>{if(part===id){scene.current?.inspect(id);return}setFull(false);actions.goto('vehicle',id)}}><Plus/></button>)}
       {status==='loading'&&<span className="loading-model" role="status"><LoaderCircle/>Preparing 3D</span>}
-      {status==='error'&&<button className="loading-model" onClick={()=>{setStatus('loading');setAttempt(a=>a+1)}}><RefreshCw/>Retry 3D · WebGL required</button>}
+      {status==='error'&&<button className="loading-model" onClick={()=>{setStatus('loading');setAttempt(a=>a+1)}}><RefreshCw/>Retry 3D</button>}
+      {status==='reload'&&<button className="loading-model" onClick={()=>location.reload()}><RefreshCw/>Reload page to retry 3D</button>}
       <div className="stage-footer">
         {piece?<button className="return-pieces glass" onClick={()=>scene.current?.piece()}><ArrowLeft/>All parts</button>:pose.exploded?<label className="separation">
           <span>Separation</span>

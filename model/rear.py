@@ -1,6 +1,7 @@
 """US SK liftgate, split combination lamps, step moulding and rear valance."""
 from geometry import *
 from coachwork import bumper_base, fascia
+from taillamps import liftgate_case, quarter_case
 
 
 def build_rear(skin, strip, badge):
@@ -12,22 +13,32 @@ def build_rear(skin, strip, badge):
             # The forward end of the outer lens climbs the quarter,
             # while its inboard edge stays level with the gate lamp.
             a=ease((w-883)/138)
-            rise=ease((w-894)/173)
             shoulder=ease((z-1015)/146)
             front=ease((w-1076)/124)
             # A rounded cap meets the gate at the top of its C. The
             # reflector then pitches down and wraps into the quarter.
-            height=z+a*(22-45*shoulder)-15*(1-a)*shoulder*ease((w-859)/12)
-            height+=front*20*shoulder+rise*28*ease((1086-z)/123)
-            height+=17*ease((w-845)/98)*ease((1004-z)/84)
-            return (w-60*ease((w-969)/205),height)
+            # The reverse and indicator chambers share a nearly level
+            # cut line. Only the forward tip hooks up into the shoulder.
+            height=z-25*a*shoulder-15*(1-a)*shoulder*ease((w-859)/12)
+            height-=front*5*shoulder+6*ease((w-858)/68)*ease((1000-z)/80)
+            height-=14*ease((w-865)/41)*ease((1091-z)/96)*ease((z-920)/66)
+            # The red light pipe is broadest at the hatch opening. Turn
+            # the lower arm under the painted brow, keeping a rounded C.
+            height-=12*ease((w-612)/102)*ease((1128-w)/178)*ease((z-1098)/60)
+            height-=13*ease((w-481)/83)*ease((829-w)/77)*ease((z-978)/36)*ease((1106-z)/51)
+            height-=5*ease((690-w)/130)*ease((1008-z)/41)
+            w+=35*ease((w-537)/134)*ease((849-w)/71)*ease((z-1011)/44)*ease((1142-z)/29)
+            toe=ease((w-895)/171)*ease((1035-z)/102)
+            tip=ease((w-1058)/101)*ease((1146-z)/78)
+            reach=w-40*ease((w-969)/205)-39*toe-32*tip
+            return reach,height+8*ease((w-871)/65)*ease((1017-z)/85)
         def face_on(mat,points,depth,radius=7,lip=None):
             if min(p[1] for p in points)>890:points=[wrap(*p) for p in points]
             return skin(mat,points,depth,sign,True,radius,lip,9)
         def rail(mat,points,depth,radius,loop=False):
             if min(p[1] for p in points)>890:points=[wrap(*p) for p in points]
             strip(mat,points,depth,radius,sign,True,loop)
-        def optical_rows(start,end,z0,z1,depth,n,amber=False):
+        def optical_rows(start,end,z0,z1,depth,n):
             rows=[]
             for u in seq(6):
                 z=mix(z0,z1,u)
@@ -37,18 +48,19 @@ def build_rear(skin, strip, badge):
                     u1,v1=wrap(w,z)
                     row.append(fascia(sign*u1,v1,depth+(j%2)*2.15,True))
                 rows.append(row)
-            grid('Prism' if not amber else 'Amber',rows,smooth=False,outside=BACK)
+            grid('Prism',rows,smooth=False,outside=BACK)
             for v in [.086,.275,.49,.711,.908]:
                 z=mix(z0,z1,v)
                 rail('Reflector',[(start(v),z),(end(v),z)],depth+1.84,.74)
         section('Gate light '+hand,'electrical',(717,sign*252,380),'tailLights')
+        liftgate_case(sign)
         # Inboard C-shaped light guide surrounds the painted garnish.
-        housing=[(598,1105),(614,1125),(638,1136),(795,1164),(851,1165),
-                 (859,1020),(847,911),(725,916),(622,931),(583,942),(505,1021),
+        housing=[(598,1105),(614,1125),(638,1134),(795,1164),(851,1165),
+                 (859,1020),(847,911),(725,916),(622,931),(573,942),(492,1021),
                  (738,1063),(746,1104)]
         surround=face_on('Gloss',housing,7,9,'Trim')
         tube('Gap',surround,3,9,True)
-        clear=[(519,1018),(841,1012),(839,919),(743,921),(621,937),(586,953)]
+        clear=[(508,1018),(841,1012),(839,919),(743,921),(616,937),(572,953)]
         edge=face_on('Prism',clear,11,11)
         tube('Machined',edge,2.4,7,True)
         optical_rows(lambda t:624-74*t,lambda t:733,946,1009,13,19)
@@ -58,14 +70,14 @@ def build_rear(skin, strip, badge):
         for j in range(5):
             rail('Chrome',[(608+j*5,947),(558+j*6,1004)],15,1.2)
         red=[(599,1107),(619,1133),(793,1160),(849,1159),(854,1017),
-             (613,1004),(566,1002),(511,1018),(721,1060),(729,1099)]
+             (613,1004),(566,1002),(501,1018),(721,1060),(729,1099)]
         edge=face_on('Red lens',red,15,10,'Red lens')
         tube('Gloss',edge,2.1,8,True)
         face_on('Ruby',[(628,1122),(823,1152),(840,1149),(841,1028),
-                        (621,1011),(546,1017),(751,1051),(761,1114)],17,8)
+                        (616,1010),(529,1017),(751,1051),(761,1114)],17,8)
         outline=[(609,1110),(647,1123),(838,1149),(840,1021),(565,1013),
                  (552,1019),(744,1050),(761,1061),(766,1095),(758,1107),(611,1108)]
-        rail('Stop',outline,20,3.25)
+        rail('Stop',rounded(outline,[0,10,12,10,4,4,13,9,10,10,0]),20,2.5)
         # Deep red internal baffle and clear secondary surface of the light guide.
         face_on('Red lens',[(754,1105),(795,1110),(792,1055),(755,1045)],20.8,9)
         rail('Ruby',[(774,1116),(796,1106),(795,1062),(780,1046)],22,2.2)
@@ -73,20 +85,22 @@ def build_rear(skin, strip, badge):
         for j in range(11):
             w=793+j*4.9
             rail('Red lens',[(w,1029),(w+5,1140)],17.9,.8)
-        for j in range(11):
-            w=600+j*14
-            rail('Ruby',[(w,1016),(w,1020+j*2.1)],19.4,1.95)
-        rail('Gloss',[(848,914),(859,1022),(852,1163)],20,2.5)
+        for j in range(23):
+            w=582+j*7.6
+            rail('Ruby',[(w,1011+.021*(w-582)),(w,1013+.126*(w-582))],17.5,.85)
+        # Moulded split wall behind the edge seal, continuous to the case.
+        def parting_wall(path,depth,seal):
+            wall=[wrap(*p) for p in densify(path,6)]
+            rows=[[fascia(sign*w,h,k,True) for w,h in wall] for k in [-3,depth-3,depth]]
+            grid('Gloss',rows)
+            tube('Gloss',rows[-1],seal,8)
+        parting_wall([(848,914),(859,1022),(852,1163)],19,2.45)
         # The on-body lens goes around the entire corner with no seam
         # between the rear view and the side reflector.
         section('Tail light '+hand,'electrical',(529,sign*274,230),'tailLights')
-        mount=V(spec.handed(spec.TAIL_TAB,sign))
-        arm=fascia(sign*917,1091,-24,True)
-        pipe('Trim',[arm,arm-BACK*25,mount+RIGHT*sign*29,mount],12,9)
-        disc('Trim',mount,BACK,19,12,22,2)
-        bolt(mount+BACK*6,BACK,7)
         outline=[(868,1173),(939,1186),(1120,1180),(1199,1167),(1211,1141),
-                 (1180,1054),(1080,957),(1017,923),(931,921),(857,914),(868,1021)]
+                 (1169,1054),(1080,957),(1017,923),(931,921),(857,914),(868,1021)]
+        quarter_case(sign,outline,wrap,skin)
         border=face_on('Gloss',outline,11,14,'Trim')
         tube('Gap',border,3.2,8,True)
         shell=[(871,1167),(930,1178),(1115,1173),(1198,1156),(1201,1136),
@@ -95,11 +109,11 @@ def build_rear(skin, strip, badge):
         tube('Red lens',edge,3.2,8,True)
         face_on('Ruby',[(875,1163),(938,1173),(1110,1167),(1194,1149),(1180,1132),
                         (1093,1137),(1020,1026),(879,1021)],16,10)
-        rail('Stop',[(878,1156),(920,1165),(1051,1163),(1152,1152),(1181,1146)],19,3.4)
+        rail('Stop',spline([(878,1156),(920,1165),(1051,1163),(1152,1152),(1181,1146)],5),19,2.4)
         for w in [886,901,916,929,946,961]:
             rail('Red lens',[(w,1033),(w+7,1154)],17.8,3.5)
             rail('Ruby',[(w+4,1035),(w+10,1153)],17.6,1.8)
-        rail('Stop',[(883,1023),(1017,1024),(1086,1127),(1180,1121)],19.7,3.8)
+        rail('Red lens',rounded([(883,1023),(1017,1024),(1086,1127),(1180,1121)],[0,18,24,0]),19.7,5.2)
         reflector=[(1056,1029),(1104,1115),(1181,1112),(1151,1054),(1118,1029)]
         face_on('Red lens',reflector,18)
         for j in range(7):
@@ -109,9 +123,19 @@ def build_rear(skin, strip, badge):
         edge=face_on('Prism',turn,15,9)
         tube('Brushed',edge,2.35,7,True)
         optical_rows(lambda t:875,lambda t:974+44*t,934,996,17,19)
-        optical_rows(lambda t:880,lambda t:947,933,991,18.7,14,True)
-        rail('Chrome',[(871,1005),(1112,1005)],18,3.0)
-        rail('Gloss',[(861,917),(871,1020),(866,1165)],18,2.55)
+        # The bulb is amber, the fluted cover in front of it is clear.
+        for i in range(9):
+            v=i/8
+            start=879+3.5*sin(v*15)
+            stop=939+4*cos(v*10)
+            h=951+4.8*i
+            rail('Amber' if i%3 else 'Smoked chrome',[(start,h),(stop,h+.6)],19.2,2.1)
+        for w in range(880,957,6):
+            rail('Prism' if w%4 else 'Reflector',[(w,933),(w+1,996)],20.6,1.24)
+        for z in range(940,995,10):
+            rail('Chrome',[(877,z),(968,z)],21.1,1.29)
+        rail('Chrome',[(871,1005),(1112,1005)],18,2.55)
+        parting_wall([(861,917),(871,1020),(866,1165)],18,2.55)
         section('Rear reflectors','body',(1100,0,0),'rearBumper')
         # The red prism sits inside a sloping rim. Narrow vertical
         # facets are angled alternately to return a high and low glint.
@@ -137,9 +161,9 @@ def build_rear(skin, strip, badge):
     def panel(w,t):
         # The painted corner rolls down into a dogleg above the
         # reflector. Past the crown it sweeps up the side of the cover.
-        cap=curve([(0,570),(623,570),(672,569),(702,557),(747,512),
-                   (781,497),(843,496),(919,497),(1001,501),(1098,500),
-                   (1180,494),(1255,491)],abs(w))
+        cap=curve([(0,581),(600,580),(655,577),(686,565),(710,544),
+                   (744,506),(779,488),(826,485),(906,481),(978,478),
+                   (1051,467),(1106,463),(1180,473),(1255,479)],abs(w))
         z=mix(bumper_base(w,True)-10,cap,t)
         depth=9.5-5*ease((.115-t)/.115)+5.5*ease((.95-t)/.15)
         depth-=ease((abs(w)-933)/64)*2.2
@@ -182,10 +206,10 @@ def build_rear(skin, strip, badge):
         strip_rear('Satin',[(x-34,616),(x+37,609)],11.9,1.49)
     section('Liftgate')
     # Broad painted brow between the two light units.
-    brow=[(-743,1095),(-589,1103),(0,1106),(589,1103),(743,1095),(736,1054),
-          (506,1018),(0,1014),(-506,1018),(-736,1054)]
+    brow=[(-783,1099),(-589,1103),(0,1106),(589,1103),(783,1099),(776,1043),
+          (492,1012),(0,1014),(-492,1012),(-776,1043)]
     skin('Crystal White Pearl',brow,9,back=True,r=11,lip='Handle',step=8)
-    strip_rear('Gap',[(-495,1020),(-330,1019),(0,1017),(330,1019),(495,1020)],9.5,1.65)
+    strip_rear('Gap',[(-501,1018),(-489,1013),(-330,1015),(0,1017),(330,1015),(489,1013),(501,1018)],9.8,1.65)
     badge((4598,0,1061),V((1,0,.226)),143,68)
     # Blank mounting frame, slotted fastener holes and plate lamps.
     block('Blackout',(4532,-5,890),(13,332,168),7)

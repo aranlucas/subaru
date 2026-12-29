@@ -41,10 +41,11 @@ def metadata(obj,name):
     obj['component'] = name
     if name=='Liftgate':
         for key,point in [('stayFoot',spec.STAY_BRACKET),('stayEye',spec.STAY_EYE)]:
-            x,y,z=point
+            x,y,z=spec.installed('Liftgate' if key=='stayEye' else 'Luggage tub',point)
             obj[key]=[(x-spec.LENGTH/2)*.001,z*.001,y*.001]
     if name in HINGES:
-        key, (x,y,z), axis, degrees = HINGES[name]
+        key, point, axis, degrees = HINGES[name]
+        x,y,z=spec.installed(name,point)
         obj['motion'] = key
         obj['hinge'] = [(x-spec.LENGTH/2)*.001,z*.001,-y*.001]
         obj['axis'] = list(map(float,axis))

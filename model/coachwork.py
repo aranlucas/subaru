@@ -40,6 +40,7 @@ def side_y(x,z):
     for hx,hz in [(2386,1005),(3366,1060)]:
         y -= 16.7*exp(-((x-hx)/63)**2-((z-hz-(x-hx)*.071)/37)**2)
     y += (12-42*ease((z-705)/470))*ease((x-3990)/284)
+    y -= 15*ease((x-4005)/217)*ease((z-760)/157)*ease((1212-z)/128)
     return y
 
 
@@ -543,10 +544,16 @@ def fascia_panels():
         levels = [631,633,636,641,647]+seq(26,653,768)[:-1]+seq(61,768,1076)[:-1]+seq(15,1076,1199)
         rear_corners(sg,hand,upper,strip_patch,hem)
         section('Liftgate','body',(636,0,409))
-        rows = strip_patch([[upper(u,z,True) for u in seq(86)] for z in levels],True)
+        # Share the glass sill and the 21 intervals of each jamb exactly.
+        # Only the hatch perimeter is a shut line. The painted shoulder
+        # beside the glass continues to the lamp without a horizontal gap.
+        split=722/gate_half(1199)
+        across=seq(64,0,split)[:-1]+seq(21,split,1)
+        rows = strip_patch([[upper(u,z,True) for u in across] for z in levels],True)
         edge = [row[-1] for row in rows]
         for line in [edge,rows[0],rows[-1]]:
-            tube('Gap',line,(spec.HATCH_SILL if line is rows[0] else spec.HATCH_SIDE)/2)
+            if line is not rows[-1]:
+                tube('Gap',line,(spec.HATCH_SILL if line is rows[0] else spec.HATCH_SIDE)/2)
             hem(line,-BACK*64,'Crystal White Pearl')
         grid('Satin',[[q-BACK*65 for q in row] for row in rows],outside=-BACK)
         tube('Trim',[q-BACK*68 for q in edge],9.5)
@@ -957,15 +964,15 @@ def glazing():
     patch('Blackout',lambda u,v:screen(u*(.044+.054*v),.798+.128*v)+V((1,0,-2)),
           seq(21,-1,1),8,facing)
     section('Liftgate')
-    patch('Rear tint',rear_window,seq(96,-.85,.85),seq(38,0,.870),(1,0,1))
+    patch('Rear tint',rear_window,seq(128,-.85,.85),seq(38,0,.901),(1,0,1))
     inset = V((-1.65,0,-1.55))
     # Bonded ceramic edge is below the glass. Its rounded corners blend
     # into the upper shade strip and the broad, curved lower surround.
     for sg in [-1,1]:
         def margin(t):
             return .764-.102*(1-ease(t/.182))-.087*ease((t-.698)/.121)
-        patch('Blackout',lambda u,t:rear_window(sg*mix(margin(t),.85,u),t)+BACK*1.9,9,seq(52,0,.871),BACK)
-        lip=[rear_window(sg*.85,t) for t in seq(52,0,.866)]
+        patch('Blackout',lambda u,t:rear_window(sg*mix(margin(t),.85,u),t)+BACK*1.9,9,seq(52,0,.902),BACK)
+        lip=[rear_window(sg*.85,t) for t in seq(52,0,.896)]
         tube('Rubber',lip,4.5,9)
         tube('Gap',[p+BACK*3 for p in lip],2.4,7)
         inner=[p-BACK*45-RIGHT*sg*25-UP*9 for p in lip]
@@ -979,9 +986,9 @@ def glazing():
             b=rear_window(u,1).z
             return rear_window(u,clamp((mix(1143,1614,t)-a)/(b-a)))+inset*.58
         tube('Copper',[conductor(u) for u in seq(53,-.783,.783)],.365,5)
-    for t0,t1 in [(0,.052),(.795,.873)]:
+    for t0,t1 in [(0,.052),(.812,.906)]:
         patch('Blackout',lambda u,t:rear_window(u,t)+BACK*1.4,seq(84,-.85,.85),seq(7,t0,t1),BACK)
-    tube('Rubber',[rear_window(u,0) for u in seq(96,-.85,.85)],3.3,8)
+    tube('Rubber',[rear_window(u,0) for u in seq(128,-.85,.85)],3.3,8)
     tube('Trim',[rear_window(u,.950)-BACK*60-UP*18 for u in seq(48,-.84,.84)],26,10)
     for sg,hand in [(-1,'L'),(1,'R')]:
         opening=.85+.15*(858-722)/378
@@ -991,7 +998,7 @@ def glazing():
             highlights=[]
             for t in seq(36):
                 path=[]
-                for u in seq(21,begin,end):
+                for u in seq(21 if begin==.85 else 61,begin,end):
                     p = rear_window(u*sg,t)
                     a=rear_window(min(1,u+.002)*sg,t)-rear_window(max(.85,u-.002)*sg,t)
                     b=rear_window(u*sg,min(1,t+.002))-rear_window(u*sg,max(0,t-.002))
@@ -1002,7 +1009,11 @@ def glazing():
                     path.append(p)
                 shoulder.append(path)
             grid('Crystal White Pearl',shoulder,outside=BACK,normals=highlights)
-        tube('Gap',[rear_window(sg,t) for t in seq(52)],1.72,9)
+        # A single crease descends the D-pillar and rolls into the
+        # leading edge of the combination lamp, including the side return.
+        join=[fascia(sg*w,z,1.5,True) for w,z in
+              spline([(1071,1148),(1083,1173),(1094,1197),(1100,1213)],5)]
+        tube('Gap',join[:-1]+[rear_window(sg,t) for t in seq(52)],1.72,9)
         sill=[rear_window(opening*sg,t) for t in seq(48)]
         tube('Gap',sill,spec.HATCH_SIDE*.43,9)
         back=[p-BACK*81-UP*27-RIGHT*sg*27 for p in sill]
@@ -1023,16 +1034,18 @@ def glazing():
     # from the roof replaces a separate overhanging wing.
     def header(u,t):
         top=rear_window(u,1)
-        end=rear_window(u,.850-.068*ease((abs(u)-.728)/.122))
+        # Tangent roll into the frit at each top corner. The header
+        # tapers gradually, then turns down into the side seal.
+        end=rear_window(u,.883-.011*(u/.85)**4-.078*ease((abs(u)-.758)/.092))
         return mix(top,end,t)+V((12,0,9))*sin(pi*t*.96)+BACK*5*t
     patch('Crystal White Pearl',header,seq(72,-.85,.85),18,(1,0,1))
     grid('Gloss',[[header(u,1)-UP*h for u in seq(72,-.85,.85)] for h in [0,6]])
     tube('Gap',[header(u,0)-UP*1 for u in seq(76,-opening,opening)],1.5,8)
     for sg in [-1,1]:
         grid('Crystal White Pearl',[[header(sg*.85,t) for t in seq(22)],
-              [rear_window(sg*.862,1-.218*t) for t in seq(22)]])
+              [rear_window(sg*.862,1-.206*t) for t in seq(22)]])
     def third(u,t):
-        return header(u*(.349-.064*t),.268+.56*t)+BACK*4+UP*1
+        return header(u*(.338-.049*t),.152+.69*t)+BACK*4+UP*1
     patch('Red lens',third,seq(54,-1,1),8,BACK)
     grid('Gap',[[third(u,t) for u in seq(49,-1,1)] for t in [.95,1.08]])
     for i in range(17):
