@@ -1,6 +1,7 @@
 import { AIChatAgent, type OnChatMessageOptions } from '@cloudflare/ai-chat'
 import { createAI } from 'agents/models/ai-sdk'
 import {
+  convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
   streamText,
@@ -34,25 +35,24 @@ const instruction = [
 
 export class RoadbookChat extends AIChatAgent<Env> {
   maxPersistedMessages = 26
-  async persistMessages(
-    messages: UIMessage[],
-    exclude?: string[],
-    options?: { _deleteStaleRows?: boolean },
-  ) {
-    const sanitized = messages.slice(-26).map((m) => {
-      if (m.role !== 'user') return m
-      const text = textOf(m).slice(0, 500)
-      return {
-        id: m.id,
-        role: m.role,
-        parts: [{ type: 'text' as const, text: containsIdentifier(text) ? redaction : text }],
-      }
-    })
-    return super.persistMessages(sanitized, exclude, options)
+  protected sanitizeMessageForPersistence(message: UIMessage): UIMessage {
+    if (message.role !== 'user') return message
+    const text = textOf(message)
+    return {
+      id: message.id,
+      role: 'user',
+      parts: [{ type: 'text', text: text.length > 500 || containsIdentifier(text) ? redaction : text }],
+    }
   }
 
   async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {
-    const turns = this.messages
+    // Keep prior text for follow-ups. Only the current lookup supplies evidence.
+    const history = this.messages
+      .filter((m) => m.role !== 'system')
+      .slice(-5)
+      .map((m) => ({ ...m, parts: m.parts.filter((p) => p.type === 'text') }))
+      .filter((m) => m.parts.length > 0)
+    const turns = history
       .filter((m) => m.role === 'user')
       .slice(-3)
       .map(textOf)
@@ -147,7 +147,7 @@ export class RoadbookChat extends AIChatAgent<Env> {
             model: ai(modelId, { sessionAffinity: this.sessionAffinity, reasoningEffort: null }),
             instructions: instruction,
             messages: [
-              { role: 'user', content: question },
+              ...(await convertToModelMessages(history)),
               { role: 'assistant', content: [{ type: 'tool-call', toolName, toolCallId, input }] },
               {
                 role: 'tool',

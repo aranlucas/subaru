@@ -12,6 +12,8 @@ export default defineConfig(({ mode }) => ({
     'import.meta.env.VITE_FORESTER_ASSET': JSON.stringify(model.toString('hex').slice(0, 12)),
     'import.meta.env.VITE_FORESTER_INTEGRITY': JSON.stringify('sha256-' + model.toString('base64')),
   },
+  // Avoid a dev-server reload when opening the lazy chat dialog for the first time.
+  optimizeDeps: { include: ['@cloudflare/ai-chat/react', 'agents/react'] },
   plugins: [react(), ...(mode === 'browser' ? [] : cloudflare())],
   server: { watch: { ignored: ['**/model/build/**', '**/*.blend', '**/.cloudflare/**'] } },
   build: { chunkSizeWarningLimit: 1000 },
