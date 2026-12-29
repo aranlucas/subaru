@@ -15,8 +15,8 @@ HINGES = {
     'Glove box': ('glovebox', (1709,375,715), (0,0,-1), 36),
     'Console lid': ('console', spec.CONSOLE_PIN, (0,0,-1), 94),
     'Air box lid': ('airbox', (712,548,882), (0,0,-1), 52),
-    'Rear seatback L': ('seatL', (3301,-401,766), (0,0,1), 95),
-    'Rear seatback R': ('seatR', (3301,268,766), (0,0,1), 95),
+    'Rear seatback L': ('seatL', (3270,-401,764), (0,0,1), 95),
+    'Rear seatback R': ('seatR', (3270,268,764), (0,0,1), 95),
     'Fuse box lid': ('fuseLid', (882,-580,956), (0,0,-1), 77),
     'Cargo cover': ('cargoFloor', (3520,0,705), (0,0,1), 43),
 }

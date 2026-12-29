@@ -120,24 +120,28 @@ def radio():
 
 def climate():
     def p(y,z,d=0):return V((1810+d+(817-z)*.079,y,z))
-    plate(p,'Instrument',rounded([(-117,867),(-112,760),(112,760),(117,867)],12),0,58)
+    plate(p,'Dash grain',rounded([(-118,871),(-112,760),(112,760),(118,871)],12),0,58)
     stroke(p,'Garnish',spline([(-111,866),(0,864),(111,866)],11),1.7,1.1)
     plate(p,'Instrument',rounded([(-111,824),(-107,788),(107,788),(111,824)],4),2,1)
     for z in [790,799,808,819]:
         stroke(p,'Garnish',[(-108,z),(108,z)],3,1)
+    # Pressed chamfer around the hazard button.
+    grid('Dash grain',[[p(y,z,d) for y,z in rounded([(-a,h),(a,h),(b,l),(-b,l)],3)]
+         for a,b,h,l,d in [(58,31,858,828,.6),(47,28,851,829,2.9),(36,22,847,833,1.4)]],True)
     plate(p,'Piano black',rounded([(-39,848),(39,848),(23,832),(-23,832)],2),3,2)
     plate(p,'Hazard',rounded([(-34,846),(34,846),(21,835),(-21,835)],1.5),5,2)
     stroke(p,'Printed ink',[(-3.5,837),(0,843),(3.5,837)],5.3,.5,True)
     stroke(p,'Printed ink',[(0,841),(0,839)],5.39,.38)
     for s in [-1,0,1]:
         y=72*s
-        z=809 if s else 803
+        z=814 if s else 808
         c=p(y,z,2)
         r=27 if s else 21
         lathe('Piano black',c,BACK,[(r+4,-7),(r+4,2),(r+3,4),(r,7)],40,False,True)
         lathe('Dash grain',c,BACK,[(r,5),(r,11),(r-2,15),(r-4,16)],44,False,True)
         for a,b in circle(r,52):
             cylinder('Instrument',c+V((5,a,b)),c+V((12,a*.97,b*.97)),.48,4)
+        ring('Instrument',c+BACK*3,BACK,r+2.5,1,44)
         ring('Instrument',c+BACK*16,BACK,r-4,1.5,40)
         disc('Wheel skin',c+BACK*16,BACK,r-6,3,42,1)
         def faceplate(u,v,d):return c+V((d+18,u,v))
@@ -164,7 +168,9 @@ def climate():
             label(faceplate,'AUTO',-4,0,7,2,.3)
             label(faceplate,'OFF',-4,-3,6,2,.3)
             stroke(faceplate,'Printed ink',rectangle(1,-7,8,3,1.4),.32,.45,True)
-        if s>=0:stroke(faceplate,'Tell-tale',[(-2,-r+11),(2,-r+11)],.62,.6)
+        if s>=0:
+            stroke(faceplate,'Tell-tale',[(-2,-r+11),(2,-r+11)],.62,.6)
+            stroke(faceplate,'Tell-tale',[(-r+9,2),(-r+8,0),(-r+9,-2)],.52,.62)
 
 
 def info_display():
@@ -290,14 +296,20 @@ def panel():
     tube('Vent black',[r[-3]-UP*6 for r in edge],3,7)
     for s in [-1,1]:
         side_vent(s)
-        # Defroster slots are recessed into the top roll.
-        def top(a,b,d=0):
-            x,y=1497+a,s*(539+b)
-            return V((x,y,crown(x,y)+d+1))
-        patch('Vent black',lambda x,y:top(x,y,.76),seq(19,-66,66),seq(7,-21,21),UP)
-        stroke(top,'Garnish',rectangle(0,0,139,46,14),.92,1.3,True)
-        for i in range(-4,5):
-            stroke(top,'Dash grain',[(i*14-8,-18),(i*14+6,18)],3,1.6)
+        # The side demister sits diagonally in the descending upper pad.
+        # Interpolate the same two sections as the skin so the opening,
+        # rounded lip and short vanes meet the changing surface slope.
+        def top(u,v,d=0):
+            y=578+55*u+9*v
+            t=.51+.219*u-.228*v
+            def rail(x,k):
+                a=x+run(y)*k+(1-k)*(y/701)**3*63
+                return V((a,s*y,crown(a,y)))
+            return rail(1594,.67).lerp(rail(1644,.8),t)+UP*(.87+d)
+        patch('Vent black',top,seq(21,-1,1),seq(6,-1,1),UP)
+        stroke(top,'Dash grain',densify(rectangle(0,0,2.02,2.02,.15),.1),1,1.35,True)
+        for u in seq(7,-.76,.76):
+            stroke(top,'Garnish',[(u-.08,-.96),(u+.08,.96)],1.21,1.18)
     for s in [-1,1]:
         def demist(y,z,d=0):
             a,b=1391+z,s*(358+y)
@@ -338,23 +350,29 @@ def panel():
 def side_vent(s):
     def p(y,z,d=0):
         return V((1776+d+(1025-z)*.195-.174*(y-615),s*(y-.085*(1020-z)),z+10))
-    surround=rounded([(538,969),(554,1064),(570,1078),(649,1081),(669,1065),(680,975)],15,6)
-    inner=rounded([(553,985),(565,1056),(575,1065),(646,1068),(656,1057),(667,985)],10,6)
-    lip=rounded([(548,978),(561,1060),(574,1071),(648,1074),(662,1061),(673,979)],12,6)
+    surround=rounded([(533,961),(559,1060),(578,1079),(654,1084),(675,1066),(680,963)],16,6)
+    inner=rounded([(551,988),(571,1052),(581,1063),(654,1068),(662,1057),(665,988)],10,6)
+    lip=rounded([(543,975),(565,1056),(578,1071),(655,1076),(669,1063),(673,976)],12,6)
     def contour(seq,d):return [p(y,z,d) for y,z in seq]
     grid('Dash grain',[contour(surround,-79),contour(surround,-2),
                        contour(surround,4),contour(lip,6)],True)
-    grid('Interior silver',[contour(lip,6),contour(lip,10),contour(inner,10),contour(inner,5)],True)
+    grid('Interior silver',[contour(lip,6),contour(lip,9),
+                           [a.lerp(b,.34) for a,b in zip(contour(lip,11),contour(inner,11))],
+                           contour(inner,10),contour(inner,5)],True)
+    stroke(p,'Garnish',inner,6,1.06,True)
     plate(p,'Vent black',inner,1,21)
     for j in range(5):
         z=996+14*j
-        plate(p,'Garnish',rectangle(610,z,105-j*4.33,6,2),7,4)
-        stroke(p,'Gunmetal',[(558+j*2,z+3),(661-j*2,z+3)],7.25,.67)
+        start=556+4.27*j
+        plate(p,'Garnish',rectangle((start+663)/2,z,663-start,4.1,1),7,6)
+        stroke(p,'Gunmetal',[(start,z+2),(663,z+2)],7.25,.76)
     plate(p,'Instrument',rectangle(609,1022,38,12,4),11,5)
     plate(p,'Interior silver',rectangle(609,1023,32,3),12,2)
-    plate(p,'Instrument',rectangle(610,960,109,15,6),-1,35)
-    plate(p,'Garnish',rectangle(610,960,37,9,3),1,3)
-    stroke(p,'Printed ink',[(610,958),(610,962)],1.6,.61)
+    scroll=rounded([(550,977),(669,977),(660,961),(563,961)],5)
+    plate(p,'Instrument',scroll,3,35)
+    stroke(p,'Interior silver',scroll,4,1.42,True)
+    plate(p,'Garnish',rectangle(612,969,37,8,3),5,3)
+    stroke(p,'Printed ink',[(612,967),(612,971)],5.6,.61)
 
 
 def cluster():
@@ -444,10 +462,16 @@ def wheel():
     # Lower spoke, brushed inner bezel and the padded central pad.
     bottom=rounded([(-68,-45),(68,-45),(47,-94),(34,-161),(-34,-161),(-47,-94)],10)
     plate(p,'Dash grain',bottom,10,30)
-    plate(p,'Interior silver',rounded([(-56,-65),(56,-65),(35,-151),(-35,-151)],13),17,9)
-    plate(p,'Wheel skin',rounded([(-51,-65),(51,-65),(28,-134),(-28,-134)],11),20,4)
-    stroke(p,'Instrument',spline([(-51,-60),(-41,-94),(-29,-134),(0,-136),
-                                (29,-134),(41,-94),(51,-60)],5),21,2.8)
+    # The satin spoke rolls back into the rim under the padded insert.
+    bridge=[]
+    for width,low,depth in [(57,-160,8),(57,-160,15),(56,-159,18),
+                            (52,-154,22),(51,-145,23),(50,-136,20),(50,-133,16)]:
+        bridge.append([p(y,z,depth) for y,z in
+                       rounded([(-width,-62),(width,-62),(width-21,low),(21-width,low)],11)])
+    grid('Interior silver',bridge,True)
+    plate(p,'Wheel skin',rounded([(-49,-61),(49,-61),(27,-131),(-27,-131)],10),21,6)
+    stroke(p,'Instrument',spline([(-51,-60),(-41,-94),(-29,-133),(0,-135),
+                                (29,-133),(41,-94),(51,-60)],5),22,2.8)
     for s in [-1,1]:
         def side(y,z,d=0):return p(s*y,z,d)
         arm=rounded([(50,58),(111,37),(150,27),(173,-8),(166,-39),(112,-52),(55,-51)],15,6)

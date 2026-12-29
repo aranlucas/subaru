@@ -29,6 +29,7 @@ export const cabinFinish: Record<string, number> = {
   'Duct resin': 20,
   'Cover ribs': 21,
   'Padded cloth': 22,
+  'Parcel fabric': 23,
   'Key surround': 24,
   'Tray lining': 25,
 }
@@ -142,10 +143,12 @@ export const cabinResponse = /* glsl */ `
     float throughGlass=(1.-cabin)*assembled*smoothstep(2.55,5.,length(cameraPosition.xz));
     float front=1.-smoothstep(-.93,.15,sight.x);
     light*=1.-throughGlass*(.32+.44*front);
-    // A raised rear gate admits light to the top of the rear bench.
-    float liftFill=studio*(1.-cabin)*smoothstep(.715,.961,sight.x)*
-                   smoothstep(.014,.145,sight.y)*smoothstep(.84,1.24,worldPoint.y);
-    light+=.158*liftFill;
+    // Diffuse skylight entering above the parcel shade. Position
+    // and surface normal keep the light on the rear head restraints
+    // as the viewer orbits or either backrest folds.
+    float liftFill=gateLight*smoothstep(.48,.98,worldPoint.x)*
+        smoothstep(1.04,1.26,worldPoint.y)*(.35+.65*max(0.,n.x));
+    light+=(.11-.042*studio)*liftFill;
     if(finishCode==13.||finishCode==17.){
       float head=1.-smoothstep(.79,1.32,worldPoint.y);
       float window=smoothstep(.65,.92,abs(sight.z))*smoothstep(.44,.84,sight.y);
@@ -164,8 +167,15 @@ export const cabinResponse = /* glsl */ `
     // Softbox fill on the padded hinge lid, including the return
     // around the recessed latch. The lit edge tracks the moving part.
     if(finishCode==22.)nap+=vec3(.197,.195,.193)*cabin*(1.-smoothstep(.08,.93,n.y));
+    if(finishCode==13.||finishCode==17.)nap+=.0105*diffuseColor.rgb*liftFill;
     nap+=lip*(.022+.014*tilt)*fill;
     outgoingLight=nap*(1.+.58*fibres*thread+.23*speckle);
+  }else if(finishCode==23.){
+    // A woven shade hangs from its roller above the luggage floor.
+    float wash=gateLight*(.68+.32*dot(normalize(vec3(.79,.53,-.22)),n));
+    float crease=1.-smoothstep(1.085,1.19,worldPoint.y);
+    outgoingLight=(.32*outgoingLight+.42*diffuseColor.rgb+
+      vec3(.002+wash*(.013+.005*crease)+.008*lip))*(1.+speckle*.36);
   }else if(finishCode==24.){
     outgoingLight=.26*outgoingLight+vec3(.009+.032*tilt+.037*lip)*fill+.035*softbox;
   }else if(finishCode==25.){

@@ -6,6 +6,7 @@ import json
 import bpy
 from mathutils import Vector, Quaternion
 from motion import HINGES, ATTACHED
+from seat_contact import drive_keys
 
 
 def photo_timeline(scene, cameras, set_ups):
@@ -81,6 +82,7 @@ def prepare():
             for frame, scale in [(1,0), (start,1), (end,1), (144,0)]:
                 obj.rotation_quaternion = Quaternion((x,-z,y), radians(degrees)*scale)
                 obj.keyframe_insert(data_path='rotation_quaternion', frame=frame)
+    drive_keys(scene)
     scene.frame_set(1)
     rig = bpy.data.collections.new('Studio')
     scene.collection.children.link(rig)
@@ -111,6 +113,12 @@ def prepare():
         # Three.js specifies a vertical FOV. Convert the horizontal
         # film gate to its height before computing focal length.
         camera.lens=camera.sensor_width/(2*aspect*tan(radians(view['fov'])*.5))
+        if 'principalPoint' in view:
+            # Blender's horizontal film fit uses sensor widths for both
+            # shifts. Image rows run down, camera Y points up.
+            cx,cy=view['principalPoint']
+            camera.shift_x=.5-cx/view['width']
+            camera.shift_y=(cy-view['height']/2)/view['width']
         obj=aim(camera,to_blender(view['eye']),to_blender(view['target']))
         obj.name='View / '+view['label']
         obj.rotation_euler.rotate_axis('Z',view['roll'])

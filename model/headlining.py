@@ -11,42 +11,53 @@ def side_lining(sg,hand):
         # A larger, flared shoe meets the demister vent at the scuttle.
         root=1-ease(t/.21)
         top=ease((t-.77)/.22)
-        p=screen(sg*.961,t)+V((4,-sg*2,-5))
-        q=wind(sg,mix(.028,.88,t))+V((62+24*top,-sg*27,-35))
+        shoulder=ease((t-.37)/.57)
+        p=screen(sg*.998,t)+V((3,-sg,-4))
+        # The seal turns under the front header, then sweeps back to
+        # the rail. The lip remains outboard of the visor's hinge.
+        corner=ease((t-.56)/.43)
+        q=wind(sg,mix(.028,.88,t))+V((26+114*shoulder+72*corner,-sg*12,-18-18*corner))
         # Flare into the face of the cantrail without a square cap
         # poking through the lining above the A-pillar.
         return [p+V((dx,sg*dy,dz)) for dx,dy,dz in
-             [(0,0,0),(15,-3,-23),(24,-12-root*15,-38-top*17)]]+[
-              mix(p,q,.53)+V((56,-sg*(43+root*34),-58-top*10)),
-              mix(p,q,.78)+V((49,-sg*(41+root*30),-48-top*18)),
-              q+V((35,-sg*22,-28)),q+V((31,sg*4,-19)),q+V((14,sg*17,-12)),q]
+             [(0,0,0),(9,-1,-12),(21,-5-root*9,-26-top*12)]]+[
+              mix(p,q,.41)+V((37,-sg*(32+root*28),-47-top*9)),
+              mix(p,q,.69)+V((42,-sg*(36+root*24),-41-top*12)),
+              q+V((24,-sg*26,-21)),q+V((25,-sg*13,-14)),q+V((14,-sg*3,-8)),q]
     spans=[sweep(t) for t in seq(48)]
+    # Roll the cover into the headlining. Use a single loft around the
+    # corner so a second cap cannot protrude through the curved face.
     end=spans[-1]
-    inner=wind(sg*.914,.94)+V((77,-sg*34,-82))
-    for t in seq(9,.062,1.):
-        spans.append([mix(p,inner,.28*ease(t))+V((89*t,-sg*17*t,45*t+9*sin(t*pi)))
-                      for p in end])
-    grid('Roof felt',spans,outside=-sg*RIGHT)
-    for row in (spans[0],spans[-1]):face('Roof felt',row)
+    header=[V((x,sg*y,z)) for x,y,z in [
+        (1988,556,1583),(2007,535,1581),(2048,522,1581),
+        (2130,502,1580),(2245,503,1581),(2335,524,1574),
+        (2353,544,1561),(2353,567,1558),(2343,583,1565)]]
+    for t in seq(13)[1:]:
+        spans.append([mix(p,q,t)+V((6*sin(pi*t),0,-11*sin(pi*t)))
+                      for p,q in zip(end,header)])
+    for i in range(42,len(spans)):
+        blend=ease((i-42)/8)*(1-ease((i-52)/9))
+        for j,p in enumerate(spans[i]):
+            s=sin(j*pi/8)*blend
+            spans[i][j]=p+V((14*s,-sg*12*s,-9*s))
+    # Narrow the top of the garnish under the outboard end of the
+    # stowed visor. The rounded leading edge can now sit on the felt.
+    for row in spans[39:]:
+        for p in row:
+            seat=ease((p.z-1413)/97)*ease((p.x-1935)/198)
+            if abs(p.y)<606:p.y+=sg*(606-abs(p.y))*.87*seat
+    surface=[spline(line,4) for line in spans]
+    grid('Roof felt',surface,outside=-sg*RIGHT)
+    for row in (surface[0],surface[-1]):face('Roof felt',row)
     tube('Satin',[row[-2] for row in spans],4.25)
     tube('Headliner',[row[0] for row in spans],1.71,6)
     reveal=[row[6] for row in spans]
     for w,mat in [(10,'Headliner'),(21,'Roof felt'),(31,'Satin')]:
         offset=V((w,-sg*11,-3))
         tube(mat,[p+offset for p in reveal],9 if w<30 else 4.6,9)
-    # Padded joint with the overhead lining. The seam follows the same
-    # cross section as the trim all the way around the corner.
-    rows=[]
-    for i,base in enumerate(spans[39:]):
-        t=i/(len(spans)-40)
-        joint=[]
-        for j,p in enumerate(base):
-            u=j/(len(base)-1)
-            h=sin(pi*u)**.75*ease(t/.44)
-            joint.append(p+V((h*34,-sg*(18*h+3),-h*23-2)))
-        rows.append(joint)
-    grid('Roof felt',rows,outside=-sg*RIGHT)
-    tube('Headliner',rows[3],1.36,7)
+    # Shallow shadow line at the seam between the rigid pillar garnish
+    # and the soft, continuous lining above it.
+    tube('Headliner',surface[43],1.17,7)
     section('Roof panel')
     rows=[]
     for t in seq(59):
@@ -54,7 +65,7 @@ def side_lining(sg,hand):
         # A broad cantrail curves across the corner of the front door.
         # Tuck the headliner behind the visor and wrap it under the grab
         # handle instead of terminating in a thin visible sheet.
-        drop=38+curve([(0,20),(.045,33),(.14,76),(.183,75),(.298,9),(.38,0)],t)
+        drop=38+curve([(0,-18),(.069,-7),(.14,6),(.21,47),(.298,9),(.38,0)],t)
         drop+=15*ease((t-.71)/.26)
         rows.append([p+V((0,-sg*y,-k*drop)) for y,k in
                      [(147,-.336),(111,-.117),(89,.155),(71,.59),
@@ -63,7 +74,7 @@ def side_lining(sg,hand):
     tube('Headliner',[r[-2] for r in rows],4.7)
     tube('Weatherstrip',[r[-3]+V((0,sg*16,0)) for r in rows],7.5,9)
     # Folded assist grip, with its padded feet following the cantrail.
-    for mid in (.189,.543):
+    for mid in (.253,.543):
         path=[]
         for t in seq(24,mid-.051,mid+.051):
             p=roof(sg,t)
@@ -78,7 +89,8 @@ def side_lining(sg,hand):
 
 def visor(sg):
     def p(x,y,h):
-        return V((2051+x,sg*(389+y),1536+.145*x-.027*y-h))
+        pitch=(.5+x/292)*(2+.046*(y+214))
+        return V((2036+.90*x,sg*(386+y),1510+.145*x-.029*y-pitch-h))
     path=rectangle(0,0,292,428,34)
     bands=[[p(x*f,y*f,z) for x,y in path] for z,f in
            [(-34,.94),(-29,.993),(-17,1),(-8,.991),(-4,.976),(-2,.94)]]
@@ -87,7 +99,8 @@ def visor(sg):
     face('Headliner',bands[0],UP)
     stroke(p,'Headliner',path,-13,1.4,True)
     # Inner retaining clip, pressed hinge and vanity cover.
-    block('Roof felt',(1936,sg*556,1552),(54,63,31),11)
+    block('Roof felt',(1936,sg*556,1536),(54,63,53),11)
+    block('Roof felt',p(-101,-193,-48),(49,43,57),10)
     cylinder('Headliner',p(-102,-212,-13),p(-102,-156,-13),8,16)
     block('Roof felt',p(-101,-197,-4),(39,29,37),10,(0,-.119,0))
     plate(p,'Headliner',rectangle(14,-137,139,64,14),2,7)
@@ -132,15 +145,15 @@ def overhead():
     section('Dashboard')
     for s in [-1,1]:
         rows=[]
-        for x,wide,bottom,top in [(1898,36,1485,1538),(1947,47,1456,1558),
-              (1984,49,1455,1565),(2000,49,1461,1571),(2042,46,1497,1581),
+        for x,wide,bottom,top in [(1898,36,1485,1538),(1947,41,1445,1558),
+              (1984,42,1446,1565),(2000,43,1450,1571),(2042,44,1486,1581),
               (2085,48,1535,1586),(2117,36,1561,1585)]:
             rows.append([V((x,s*158+y,z)) for y,z in rounded(
                  [(-wide,bottom),(wide,bottom),(wide,top),(-wide,top)],18,5)])
         grid('Roof felt',rows,True)
         face('Roof felt',rows[-1],BACK)
         face('Satin',rows[0],-BACK)
-    def p(y,x,d):return V((2021-x,y,1503-.119*x-d))
+    def p(y,x,d):return V((2017-x,y,1491-.119*x-d))
     outer=rectangle(0,1,257,276,41)
     rows=[[p(y*a,x*a,z) for y,x in outer] for z,a in
           [(-88,.945),(-50,1.03),(-25,1.024),(-12,.981),(-6,.943),(-5,.87)]]

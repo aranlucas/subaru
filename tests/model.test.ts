@@ -5,7 +5,7 @@ import { Mesh, Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { overviewOffset } from '../src/vehicle/explosion'
 import { frontLamps, pieceLabel } from '../src/vehicle/callouts'
 import { lane, travel, visibility } from '../src/vehicle/transition'
-import { Assembly, comparisonPose, detailLayout, inPhoto, motionIds, seatPosition, steerFront } from '../src/vehicle/mechanics'
+import { Assembly, comparisonPose, detailLayout, inPhoto, motionIds, projectLens, seatPosition, steerFront } from '../src/vehicle/mechanics'
 import { makeLinkages } from '../src/vehicle/linkages'
 import { references } from '../src/vehicle/reference'
 
@@ -248,6 +248,25 @@ test('registered cameras put hubs and emblems within five pixels of the photogra
     }
   }
 })
+test('off-center lenses place the optical axis and reset on other cameras and in orbit', () => {
+  const driver = references.find((view) => view.id === 'driver')!
+  const camera = new PerspectiveCamera(driver.fov, 1)
+  const axis = () => new Vector3(0, 0, -1).project(camera)
+  const lenses = references.filter((view) => 'principalPoint' in view)
+  assert.deepEqual(lenses.map((view) => view.id).sort(), ['dashboard', 'front-seats'])
+  for (const view of lenses) {
+    projectLens(camera, 1, view)
+    assert(Math.abs((1 + axis().x) * view.width / 2 - view.principalPoint[0]) < 0.001)
+    assert(Math.abs((1 - axis().y) * view.height / 2 - view.principalPoint[1]) < 0.001)
+    projectLens(camera, driver.width / driver.height, driver)
+    assert.equal(Math.hypot(axis().x, axis().y), 0)
+    projectLens(camera, 1, view)
+    projectLens(camera, 390 / 690)
+    assert.equal(Math.hypot(axis().x, axis().y), 0)
+    assert.equal(camera.aspect, 390 / 690)
+  }
+})
+
 test('interior photo framing and moving parts stay isolated from the assembled view', () => {
   const views = references.filter((view) => view.group !== 'Exterior')
   const actions: Record<string, string[]> = {

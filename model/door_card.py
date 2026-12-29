@@ -178,3 +178,16 @@ def door(sg,hand,front):
         if not front:rise+=12*ease((q.z-660)/91)*(1-ease((q.z-910)/52))
         q.z+=mix(rise,belt(q.x)-top-4,ease((q.z-1029)/(top-1029)))
         card.vertices[i]=q
+    # Wrap the inner edge over the painted hem. The felted scraper is
+    # a separate return inboard of the moving pane, fixed to the door.
+    cap=[]
+    for x in xs:
+        z=belt(x)
+        inner=692+11*(2*(x-start)/(end-start)-1)**2
+        outer=glass_y(x,z)-21
+        cap.append([V((x,sg*mix(inner,outer,k),z+h)) for k,h in
+                    [(0,-8),(.034,-3),(.11,.64),(.25,1.7),(.67,2.8),
+                     (.89,5),(.928,8),(.97,8.7),(1,5.5),(1,-7)]])
+    grid('Dash grain',cap,outside=UP)
+    tube('Weatherstrip',[r[7] for r in cap],3.27,7)
+    for row in (cap[0],cap[-1]):face('Dash grain',row)

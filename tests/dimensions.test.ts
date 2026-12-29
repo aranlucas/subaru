@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { NodeIO, getBounds } from '@gltf-transform/core'
-import { Assembly, comparisonPose, inPhoto, photoNear, seatPosition } from '../src/vehicle/mechanics'
+import { Assembly, comparisonPose, inPhoto, photoNear, projectLens, seatPosition } from '../src/vehicle/mechanics'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import {
@@ -268,12 +268,19 @@ async function surfacesFor(include: RegExp) {
     const name = node.getName()
     if (!include.test(name)) continue
     for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
-      const p = primitive.getAttribute('POSITION')!
       const geometry = new BufferGeometry()
-      const positions = new Float32Array(3 * p.getCount())
-      const xyz = [0, 0, 0]
-      for (let i = 0; i < p.getCount(); i++) positions.set(p.getElement(i, xyz), i * 3)
-      geometry.setAttribute('position', new BufferAttribute(positions, 3))
+      function vertices(source: Pick<typeof primitive, 'getAttribute'>) {
+        const p = source.getAttribute('POSITION')!
+        const positions = new Float32Array(3 * p.getCount())
+        const xyz = [0, 0, 0]
+        for (let i = 0; i < p.getCount(); i++) positions.set(p.getElement(i, xyz), i * 3)
+        return new BufferAttribute(positions, 3)
+      }
+      geometry.setAttribute('position', vertices(primitive))
+      if (primitive.listTargets().length) {
+        geometry.morphAttributes.position = primitive.listTargets().map(vertices)
+        geometry.morphTargetsRelative = true
+      }
       geometry.setIndex(new BufferAttribute(new Uint32Array(primitive.getIndices()!.getArray()!), 1))
       const mesh = new Mesh(geometry, material)
       mesh.matrixWorld.fromArray(node.getWorldMatrix())
@@ -285,12 +292,69 @@ async function surfacesFor(include: RegExp) {
   return shells
 }
 
-test('the closed hood lining clears the intake duct, fasteners and engine cover', async () => {
-  const parts = await surfacesFor(/^(Bonnet|Air inlet and duct|Engine cover)$/)
+test('the rear bench meets at the split and compresses under each folding section', async () => {
+  const meshes = await surfacesFor(/^(Left bench cushion|Right bench cushion|Rear seatback [LR])$/)
+  const base = meshes.filter(m => m.name.includes('bench cushion'))
+  const backs = meshes.filter(m => m.name.includes('seatback'))
+  const assemblies = meshes.map(mesh => {
+    mesh.matrix.copy(mesh.matrixWorld)
+    mesh.matrixAutoUpdate = false
+    const expected = /^(Left bench cushion|Rear seatback L)/.test(mesh.name) ? 'seatL' : 'seatR'
+    assert.equal(mesh.userData.pressWith, expected)
+    assert.equal(mesh.morphTargetInfluences?.length, 2, mesh.name)
+    return new Assembly(mesh)
+  })
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  // Transverse sections across the seam in the uncompressed bench.
+  for (const x of [2912, 2952, 3075]) {
+    let previous = 0
+    for (let y = -280; y <= 280; y += 4) {
+      ray.ray.origin.set((x - 2312.5) / 1000, 1.64, y / 1000)
+      const hit = ray.intersectObjects(base, false)[0]
+      assert(hit, 'gap in the upholstery at ' + x + ', ' + y)
+      assert(!previous || Math.abs(previous - hit.point.y) < .006, 'step across the bench')
+      previous = hit.point.y
+    }
+  }
+  for (const hand of ['seatL', 'seatR']) {
+    for (const progress of [0, .16, .32, .46, .58, .68, .76, .83, .88, .925, .96, .98, 1, 0]) {
+      for (const part of assemblies) {
+        const fraction = part.data.pressWith === hand ? progress : 0
+        part.press(fraction)
+        part.articulation(fraction)
+        part.position()
+        part.object.updateMatrixWorld(true)
+        if (fraction === 0 || fraction === 1) {
+          assert.deepEqual((part.object as Mesh).morphTargetInfluences, [fraction, fraction])
+        }
+      }
+      // Top of cushion to bottom of backrest. The center pad belongs
+      // to the wider passenger-side section. Sample both at the hinge.
+      let checked = 0
+      for (const x of [2886, 2940, 3060, 3120, 3196, 3220, 3250, 3260, 3290]) {
+        const stations = hand === 'seatL' ? [172, 211, 392, 581] : [74, 0, -146, -211, -392, -581]
+        for (const y of stations) {
+          ray.ray.origin.set((x - 2312.5) / 1000, 1.64, y / 1000)
+          const lower = ray.intersectObjects(base, false)[0]
+          const upper = ray.intersectObjects(backs, false).at(-1)
+          if (!upper) continue
+          const gap = upper.point.y - lower.point.y
+          assert(gap > -.001, hand + ' intersects at ' + [progress, x, y, gap * 1000].join(', '))
+          if (progress === 1 && x === 3060) assert(gap < .022, 'floating folded backrest')
+          checked++
+        }
+      }
+      assert(checked >= (progress === 1 ? 35 : 4), hand + ' contact surface missing')
+    }
+  }
+})
+
+test('the closed hood lining clears the air guides, intake, fasteners and engine cover', async () => {
+  const parts = await surfacesFor(/^(Bonnet|Air inlet and duct|Engine cover|Engine cradle)$/)
   const pad = parts.find((mesh) => mesh.name === 'Bonnet / Hood blanket')!
   const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
   const p = new Vector3()
-  for (const name of ['Air inlet and duct', 'Engine cover']) {
+  for (const name of ['Air inlet and duct', 'Engine cover', 'Engine cradle']) {
     let checked = 0
     let gap = Infinity
     // A vertical line needs to be cast only once per local column.
@@ -352,6 +416,7 @@ function sightlines(shells: Mesh[], id: string) {
   camera.rotateZ(view.roll)
   camera.updateMatrixWorld()
   camera.near = photoNear(view)
+  projectLens(camera, view.width / view.height, view)
   const ray = new Raycaster()
   const direction = camera.getWorldDirection(new Vector3())
   return (x: number, y: number) => {
@@ -370,6 +435,9 @@ test('photo sightlines reach the assembled controls, upholstery and service poin
       [512, 168, /Mirror glass/], [116, 401, /^Front door L/], [900, 403, /^Front door R/],
       [284, 604, /^Left front seat/], [744, 605, /^Right front seat/],
       [256, 521, /Carpet/], [713, 530, /Carpet/], [510, 521, /^Center console/],
+      // Foam behind the glass must stay beneath both upper pillar covers.
+      [151, 133, /^Pillars L \/ Roof felt/], [154, 138, /^Pillars L \/ Roof felt/],
+      [875, 133, /^Pillars R \/ Roof felt/], [872, 138, /^Pillars R \/ Roof felt/],
     ],
     driver: [
       [449, 371, /^Steering column \/ Blue/], [448, 139, /^Steering column \/ Wheel skin/],
@@ -385,6 +453,9 @@ test('photo sightlines reach the assembled controls, upholstery and service poin
       [918, 156, /^Front seatback L \/ Seat cloth/], [649, 90, /^Front seatback R \/ Seat cloth/],
       [118, 442, /^Steering column \/ Blue/], [235, 448, /^Center console/],
       [512, 419, /^Console lid/], [274, 193, /^Front door R/], [781, 355, /^Front seatback L/],
+      // The scraper must cover the painted hem below the open glass.
+      [360, 156, /^Front door R \/ Trim/], [394, 159, /^Front door R \/ Dash grain/],
+      [472, 164, /^Front door R \/ Rubber/], [504, 162, /^Front door R \/ Dash grain/],
     ],
     'passenger-dash': [
       [190, 270, /^Steering column \/ Blue/], [439, 249, /LCD blue/], [919, 317, /^Dashboard/],
@@ -404,6 +475,7 @@ test('photo sightlines reach the assembled controls, upholstery and service poin
       [513, 295, /^Engine cover/], [512, 334, /^Engine cover/], [558, 410, /Cover ribs/],
       [958, 517, /^Washer bottle/], [717, 288, /^Brake fluid reservoir/],
       [118, 383, /^ABS hydraulics/], [83, 489, /^Air box lid/], [221, 566, /^Air inlet and duct/],
+      [150, 277, /^Engine cradle \/ Duct resin/], [820, 254, /^Engine cradle \/ Duct resin/],
     ],
   }
   const shells = (await surfacesFor(/^(?!Rim |Roof rail )/)).filter(
@@ -411,6 +483,19 @@ test('photo sightlines reach the assembled controls, upholstery and service poin
   )
   for (const view of references.filter((v) => v.group !== 'Exterior' && v.id !== 'cargo')) {
     const hit = sightlines(registeredSurfaces(shells, view), view.id)
+    if (view.id === 'dashboard') {
+      // Probe either side of the photographed glass edge. The outside
+      // ray must reach the moulding and the inside one must see sky.
+      for (const [y, left, right] of [
+        [149, 170, 856], [166, 180, 846], [189, 193, 833],
+        [212, 206, 820], [235, 218, 807], [254, 229, 797],
+      ]) {
+        assert.match(hit(left - 6, y)[0], /^Pillars L \/ (Roof felt|Headliner)$/)
+        assert.match(hit(right + 6, y)[0], /^Pillars R \/ (Roof felt|Headliner)$/)
+        assert.equal(hit(left + 6, y).length, 0, 'obstruction at the left pillar, row ' + y)
+        assert.equal(hit(right - 6, y).length, 0, 'obstruction at the right pillar, row ' + y)
+      }
+    }
     for (const [x, y, expected] of marks[view.id]) {
       const first = hit(x, y)[0]
       assert.match(first ?? '', expected, view.id + ' ' + x + ', ' + y + ' sees ' + first)
@@ -481,6 +566,26 @@ test('the open gate has finished jambs with no view into the lamp pockets or whe
         /^(Lamp surround |Rear gate frame|Rear bumper|Quarter |Cargo shade|Rear seatback |Cargo cover)/,
         x + ', ' + v + ' exposed ' + hit,
       )
+    }
+  }
+})
+
+test('the D-pillar lining and quarter flanges stay behind both painted rain channels', async () => {
+  const panels = await surfacesFor(/^(Rear gate frame|Pillars |Quarter |Lamp surround |Tail light )/)
+  const ray = new Raycaster(new Vector3(), new Vector3(-1, 0, 0))
+  // Millimetres from the centreline, height above ground. Trace the two
+  // exposed returns above the lamps and up to the support strut brackets.
+  const channel = [
+    [745, 1261], [739, 1265], [762, 1265], [728, 1271], [741, 1271],
+    [722, 1281], [736, 1281], [717, 1290], [730, 1290], [709, 1305],
+    [725, 1305], [699, 1325], [686, 1350], [673, 1375], [657, 1400],
+    [643, 1425], [632, 1450], [623, 1500],
+  ]
+  for (const side of [-1, 1]) {
+    for (const [width, height] of channel) {
+      ray.ray.origin.set(3, height / 1000, side * width / 1000)
+      const first = ray.intersectObjects(panels, false)[0]?.object.name
+      assert.equal(first, 'Rear gate frame / Crystal White Pearl', 'channel at ' + side * width + ', ' + height)
     }
   }
 })

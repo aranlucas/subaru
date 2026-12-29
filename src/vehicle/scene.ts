@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { parts,partIds, type PartId } from '../data/catalog'
 import { finishCar, lightStage, type Finish } from './lighting'
-import { Assembly, cornerFor, detailLayout, framing, inPhoto, photoNear, seatPosition, mainPins, steerFront, type Motion, type Pose, type Corner } from './mechanics'
+import { Assembly, cornerFor, detailLayout, framing, inPhoto, photoNear, projectLens, seatPosition, mainPins, steerFront, type Motion, type Pose, type Corner } from './mechanics'
 import { overviewOffset, focusPiece, releaseWheel } from './explosion'
 import { compositor, duration, ease, flight, lane, sequence, travel, visibility, type Cut, type Shot } from './transition'
 import { createCallouts,tailLens } from './callouts'
@@ -344,10 +344,11 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     canvas.dataset.transition=motion?kind:'idle'
   }
   function lens(){
-    const fieldHeight=Math.max(2.92,4.63/camera.aspect)
+    const aspect=width&&height?width/height:camera.aspect
+    const fieldHeight=Math.max(2.92,4.63/aspect)
     camera.near=photoNear(pose.photo)
     camera.fov=pose.photo?.fov??2*MathUtils.radToDeg(Math.atan(fieldHeight*.5/defaultDistance))
-    camera.updateProjectionMatrix()
+    projectLens(camera,aspect,pose.photo)
     controls.enabled=!pose.photo
     if(pose.photo){
       track=undefined
@@ -363,7 +364,6 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     const previous=camera.aspect
     width=w;height=h
     if(!width||!height)return
-    camera.aspect=width/height
     // Keep the SUV's width constant through changes in sidebar and window size.
     lens()
     scale=Math.max(1,Math.min(2,window.devicePixelRatio*1.28,Math.sqrt(3900000/(width*height))))
@@ -491,11 +491,12 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       }else g.offset.copy(g.target)
     }
     for(const g of assemblies){
+      if(g.data.pressWith)g.press(moving.get(g.data.pressWith)?.angle??0)
       if(g.visible||g.previouslyVisible&&crossfade<1)g.position(g.data.mount?moving.get(g.data.mount):undefined,steering)
     }
     spread=pose.part?0:Math.abs(tire?.offset.z??0)
     ground=change&&change.blend?MathUtils.lerp(change.previous.part?0:1,pose.part?0:1,crossfade):pose.part?0:1
-    lights?.shadows(spread,ground)
+    lights?.shadows(spread,ground,moving.get('hatch')?.angle??0)
     links?.update(!pose.exploded&&!pose.part||!!change&&!change.previous.exploded&&!change.previous.part&&crossfade<.86)
     if(track){
       const at=reduced.matches?1:MathUtils.clamp((now-track.start)/track.duration,0,1)

@@ -775,7 +775,14 @@ def side_panels(sg,hand):
                 bolt((catch+5,sg*813,942+h),BACK,4)
         else:
             for edge in [rows[0],rows[-1]]:
-                grid('Trim',[edge,[p-V((0,sg*40,8)) for p in edge]])
+                # Under the D-pillar the quarter flange rolls forward
+                # into the body. A straight inward flange would emerge
+                # through the pressed rain channel above the lamp.
+                hem=[]
+                for p in edge:
+                    turn=ease((p.x-4020)/173)*ease((p.z-1095)/81)
+                    hem.append(p-V((turn*88,sg*(40-36*turn),8+turn*12)))
+                grid('Trim',[edge,hem])
             end = -1 if name=='Fender' else 0
             edge = [row[end] for row in rows]
             grid('Handle',[edge,[p-V((0,sg*109,0)) for p in edge]])
@@ -889,14 +896,20 @@ def wind(u,t):
     x = mix(bottom.x,1954+72*a**2.35,t) - (11-10*a**3+8*a**22)*sin(t*pi)
     edgez = mix(1104,1594,t) + 19*sin(t*pi)+262*t**7*(1-t)
     edgex = mix(1400,2026,t) - 9*sin(t*pi)
+    # The abrupt sweep at the last corner of the hood rounds off into
+    # a broad arc across the glass. Keep the cowl, roof rail and the two
+    # door openings fixed while spreading the bend inboard of the A-post.
+    bow = ease((t-.031)/.226)*(.33+.67*ease((t-.19)/.54))*(1-t)
+    x += 130*(a**3.5-a**42)*bow
+    z -= 29*(a**3.7-a**34)*bow
     y = glass_y(edgex,edgez)*u
     return V((x,y,z))
 
 
 def screen_width(v):
     # Roll the glass into the rubber at the four corners.
-    return (.957-.011*v-.025*sin(pi*v)-.031*(1-ease(v/.084))
-            -.024*ease((v-.883)/.117))
+    return (.944+.009*ease((v-.27)/.42)-.018*(1-ease(v/.135))
+            -.024*ease((v-.874)/.126))
 
 
 def screen_limits(u):
@@ -1010,7 +1023,9 @@ def glazing():
     section('Windshield','body',(-342,0,465))
     # The aperture, ceramic frit and clear glass share vertices on
     # their boundaries. There is no glass beneath the painted A pillars.
-    inner=.935
+    # A narrow exposed ceramic band remains between the cabin-side
+    # garnish and the clear aperture. The pressed outer edge stays fixed.
+    inner=.990
     us=seq(84,-inner,inner)
     vs=seq(45,.042,.931)
     facing=(-1,0,1)
@@ -1028,7 +1043,9 @@ def glazing():
             a=screen_width(v)
             return wind(sg*mix(a,1,u),mix(*screen_limits(1),v))
         patch('Crystal White Pearl',jamb,14,full_v,facing)
-        tube('Headliner',[wind(sg,t)+V((43,-sg*36,-28)) for t in seq(53)],29,12)
+        # Recess the foam edge behind the tapered moulding, including
+        # where it meets the headlining at the corner of the glass.
+        tube('Headliner',[wind(sg,t)+V((22,-sg*14,-17)) for t in seq(53)],13,12)
     # Both transverse reveals and the jambs meet on shared rails. No
     # dark extrusion down the middle of the body-colour front pillars.
     for upper,assembly in [(0,'Cowl'),(1,'Roof panel')]:
@@ -1374,7 +1391,12 @@ def windows(sg,hand):
     section('Pillars '+hand,'body',(0,sg*391,373))
     for x0,x1 in [(1400,1442),(4036,4230)]:
         patch('Crystal White Pearl',lambda x,t:surface(x,t),seq(22,x0,x1),19,RIGHT*sg)
-        patch('Headliner',lambda x,t:surface(x,t,-45),seq(22,x0,x1),12,-RIGHT*sg)
+        def lining(x,t):
+            p=surface(x,t,-45)
+            # The D-pillar felt stops on the cabin side of the pinch
+            # weld, leaving the painted jamb clear with the hatch up.
+            return p-BACK*(60*ease((x-3994)/148))
+        patch('Headliner',lining,seq(22,x0,x1),12,-RIGHT*sg)
     for x0,x1,label in [(1442,2564,'Front door '),(2564,3538,'Rear door '),(3538,4036,'Quarter ')]:
         section('Pillars '+hand)
         xs=seq(round((x1-x0)/17),x0,x1)
@@ -1388,8 +1410,18 @@ def windows(sg,hand):
                 return [surface(x,a*t if bottom else mix(a,1,t),d) for a,x in zip(af,xs)]
             grid('Crystal White Pearl',[line(v,0) for v in seq(6)],outside=RIGHT*sg)
             if not bottom:
-                inner = line(0,-61)
-                grid('Headliner',[inner,line(1,-61)],outside=-RIGHT*sg)
+                # The A-pillar already has a formed cabin-side cover.
+                # Taper the structural return behind it, away from the
+                # face of the felt and flush with the upper door seal.
+                def return_edge(t):
+                    # Roll back towards the outer skin at the glass
+                    # edge so the flange stays behind the felt cover.
+                    def depth(x):
+                        lip=18*t*(1-ease((x-1836)/145))
+                        return -39+lip-22*ease((x-1955)/223)
+                    return [surface(x,mix(a,1,t),depth(x)) for x,a in zip(xs,af)]
+                inner = return_edge(0)
+                grid('Headliner',[inner,return_edge(1)],outside=-RIGHT*sg)
                 grid('Liner',[line(0,0),inner])
                 tube('Rubber',line(0,-38),11)
             else:

@@ -35,7 +35,9 @@ def reveal():
     def rail(press,weather):
         pairs.append((press,V(weather)))
     for w in [0,210,370,487,550,608]:
-        rail(land(w,631),(4471,w*.809,686+12*(w/608)**2))
+        # The sill flares outward at the towers and dips below the
+        # centre of the scuff plate, following the lip of the bumper.
+        rail(land(w,631),(4471,w*.809,676+22*(w/608)**2))
     for z,inside in [
         (634,(4470,529,702)),(641,(4467,566,715)),(654,(4463,593,734)),
         (670,(4459,618,764)),(693,(4457,632,791)),(719,(4455,639,820)),
@@ -94,7 +96,7 @@ def reveal():
     # Inner scuff plate rolls from the cargo floor over the striker.
     deck=[]
     for x,z in [(4329,704),(4353,717),(4372,spec.LIFTOVER),(4416,spec.LIFTOVER),
-                (4437,718),(4450,710),(4457,699),(4457,680)]:
+                (4437,718),(4450,710),(4457,699),(4457,672)]:
         row=[]
         for y in seq(88,-603,603):
             pocket=ease((112-abs(y))/39)*ease((x-4364)/18)*ease((4454-x)/19)
@@ -226,7 +228,7 @@ def side_lining(sign,seal):
         inner=V((p.x-109,p.y-84,p.z-12))
         trim.append([V((v.x,v.y*sign,v.z)) for v in
             [p-BACK*2-RIGHT*3,p-BACK*14-RIGHT*26,inner,inner-BACK*54,inner-BACK*85+RIGHT*67]])
-    grid('Headliner',[[V((p.x-24,p.y-sign*23,p.z)) for p in row] for row in trim])
+    grid('Headliner',[[V((p.x-56,p.y-sign*23,p.z)) for p in row] for row in trim])
     bracket=V(spec.handed(spec.STAY_BRACKET,sign))
     q=V(spec.installed('Luggage tub',bracket))
     axis=V((.785,sign*.30,.537)).normalized()

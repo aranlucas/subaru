@@ -47,6 +47,84 @@ def harness(path,r=8,ribs=False):
         disc('Polymer',points[i],points[i+1]-points[i-1],r+1.8,8,10)
 
 
+def apron(sg,top,guides):
+    """Inner fender pressings between the side rail, strut dome and cowl."""
+    # The tower studs, centre and damper all share the repair drawing's
+    # datum. The painted crown curves around them without a second cap.
+    def metal(x,y,z):return V((x,sg*y,z))
+    inner=[]
+    for x in seq(57,822,1168):
+        rear=ease((x-1021)/132)
+        opening=sqrt(max(0,106**2-min(106,abs(x-top.x))**2))
+        y0=abs(top.y)+opening
+        z0=curve([(822,829),(879,865),(931,892),(1012,896),(1091,888),(1168,918)],x)
+        outer=curve([(822,959),(929,979),(1033,981),(1112,1028),(1168,1064)],x)
+        h=outer-z0
+        inner.append([metal(x,mix(y0,738,t)-rear*38*(1-t),
+                             z0+h*j+inc) for t,j,inc in [
+             (0,0,-15),(.07,0,0),(.15,.036,4),(.27,.112,5),(.38,.165,3),
+             (.45,.22,3),(.55,.47,2),(.68,.76,1),(.71,.88,1),
+             (.77,.95,0),(.87,1,0),(1,1,-6)]])
+    grid('Crystal White Pearl',inner,outside=UP)
+    tube('Grip',[row[4] for row in inner],2.2,7)
+    # Close the gap under the rear edge of the cowl with the upturned
+    # rear apron, including the embossing around the removable end cap.
+    join=[]
+    for y in seq(48,397,735):
+        dy=y-abs(top.y)
+        radius=sqrt(max(0,109**2-min(109,abs(dy))**2))
+        x0=max(1034,top.x+radius)
+        edge=ease((y-560)/152)
+        z=887-(1-ease((y-405)/81))*38+29*edge
+        join.append([metal(mix(x0,1183,t)-j*edge,y,mix(z,1065,h)-d)
+                     for t,h,d,j in [(0,0,7,0),(.13,.08,5,1),(.24,.16,0,3),
+                     (.47,.28,0,5),(.62,.41,5,7),(.71,.67,0,11),
+                     (.79,.89,0,12),(.95,.98,0,13),(1,1,0,16)]])
+    grid('Crystal White Pearl',join,outside=-BACK)
+    for base in (497,651):
+        pipe('Grip',[join[i][n] for i,n in
+             [(int((base-397)/338*48),k) for k in range(2,8)]],3.9,8)
+    # The lip curls down over the air guide so the fender and wheel
+    # liner remain connected even when the hood insulation moves away.
+    wrap=[]
+    for row in guides:
+        p=row[2]
+        wall=curve([(417,873),(622,902),(838,902),(989,918),(1162,998)],p.x)
+        wrap.append([V((p.x,p.y+sg*dy,mix(p.z,wall,z))) for dy,z in
+                    [(0,0),(-5,.19),(-4,.5),(-1,.66),(5,.79),(17,.943),(40,1),(76,.91)]])
+    grid('Duct resin',wrap,outside=-sg*RIGHT)
+    tube('Garnish',[r[3] for r in wrap],1.55,6)
+    cover=[]
+    for t in seq(27):
+        x=988+205*t
+        h=curve([(988,1055),(1068,1092),(1135,1106),(1193,1117)],x)
+        y=mix(463,540,t)
+        cover.append([metal(x,mix(y,689,u),h+z) for u,z in
+                  [(0,-23),(.036,-33),(.16,-44),(.36,-61),(.56,-76),
+                   (.8,-98),(.91,-101),(.983,-110),(1,-132)]])
+    grid('Duct resin',cover,outside=UP)
+    tube('Garnish',[r[4] for r in cover],2.1,6)
+    for r in (cover[0],cover[-1]):
+        grid('Engine polymer',[r,[p-UP*8 for p in r]])
+    for t in (6,19):
+        p=cover[t][6]
+        disc('Instrument',p,UP,9,7,16,1)
+        disc('Garnish',p+UP*4,UP,6,2,16,.5)
+    # Stamped concentric ribs and a slightly domed rubber dust cover.
+    ring('Grip',top-UP*6,UP,82,2.32,56)
+    ring('Satin',top+UP*7,UP,44,2.5,38)
+    disc('Trim',top+UP*12,UP,32,6,28,2)
+    ring('Rubber',top+UP*15,UP,28,1.15,32)
+    for p in spec.TOWER_BOLTS[0]:
+        pin=V(spec.handed(p,sg))
+        disc('Handle',pin-UP*3,UP,13.5,6,24,2)
+        ring('Steel',pin,UP,9.5,1.43,19)
+    for angle in (2.2,2.56,2.86,3.48):
+        x=top.x+112*cos(angle)
+        q=metal(x,abs(top.y)+112*sin(angle),top.z-11)
+        disc('Gap',q,UP,4.3,5,15)
+
+
 def bay():
     section('Engine cradle','body')
     for sg in [-1,1]:
@@ -96,6 +174,7 @@ def bay():
             p=guides[j][4]
             disc('Instrument',p,UP,9,4,18,1.5)
             disc('Garnish',p+UP*2,UP,5,3,16,1)
+        apron(sg,top,guides)
         for s in (-1,1):
             pipe('Crystal White Pearl',[top+V((-99,s*69,-76)),top+V((-78,s*74,-33)),
                        top+V((-41,s*97,-8)),top+V((9,s*103,-8))],5,8)

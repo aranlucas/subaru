@@ -3,13 +3,13 @@
   "cargo": { "open": ["hatch"] },
   "dashboard": {
     "cutaway": ["Front seatback L", "Front seatback R"],
-    "driverSeat": { "slide": -0.025, "recline": 0 },
-    "passengerSlide": -0.013
+    "driverSeat": { "slide": 0.002, "recline": 0 },
+    "passengerSlide": 0.037
   },
   "driver": { "cutaway": ["Front seatback L"] },
   "front-seats": {
-    "open": ["frontL"], "near": 0.551,
-    "driverSeat": { "slide": 0.048, "recline": -1.77 }
+    "open": ["frontL"], "near": 0.484,
+    "driverSeat": { "slide": 0.06034, "recline": -2.61 }, "passengerSlide": 0.00955
   },
   "passenger-dash": { "open": ["frontR"], "near": 0.244, "cutaway": ["Front seatback R"] },
   "rear-seats": { "open": ["rearL"], "near": 0.564, "cutaway": ["Front seatback L"], "passengerSlide": -0.122 },

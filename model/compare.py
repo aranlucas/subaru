@@ -185,6 +185,14 @@ CORNERS = {
 }
 
 
+# Look from the middle of the windscreen towards each post. Horizontal
+# probes stay below the visors and above the parked wipers.
+PILLARS = {
+    ("dashboard", "left A-pillar"): (122, 262, 312, 120),
+    ("dashboard", "right A-pillar"): (122, 262, 710, 904),
+}
+
+
 @lru_cache(maxsize=10)
 def luminance(path):
     with Image.open(path) as src:
@@ -216,12 +224,13 @@ def crossings(image, points, normals, offsets, threshold, from_white=False):
 
 def measure(folder, key, photo=False):
     image = luminance(folder / (key[0] + ".png"))
-    if key in CORNERS:
-        start, stop, x, end = CORNERS[key]
+    if key in CORNERS or key in PILLARS:
+        start, stop, x, end = PILLARS[key] if key in PILLARS else CORNERS[key]
         points = np.c_[np.full(stop - start, x), np.arange(start, stop) + .5]
         normals = np.tile([np.sign(end - x), 0], (len(points), 1))
         length = abs(end - x)
-        return crossings(image, points, normals, np.linspace(0, length, 5 * length + 1), 248, True)
+        level = 227 if key in PILLARS else 248
+        return crossings(image, points, normals, np.linspace(0, length, 5 * length + 1), level, True)
     level, radius, guide = INTERIOR[key] if key in INTERIOR else TRACES[key]
     if photo:
         radius = 9 if key[1].endswith("arch") else 5
@@ -231,6 +240,12 @@ def measure(folder, key, photo=False):
     t = np.linspace(0, stations[-1], 241)
     normals = curve(t, 1)[:, ::-1] * [1, -1]
     normals /= np.linalg.norm(normals, axis=1)[:, None]
+    if key in INTERIOR and key[1] in ("window sill", "screen base"):
+        # Start in the bright glass and follow it down to the first
+        # dark edge. A painted door hem or highlight on the dash can
+        # create a second crossing closer to the photographic guide.
+        return crossings(image, curve(t) + radius * normals, -normals,
+                         np.linspace(0, 2 * radius, 14 * radius + 1), level, True)
     return crossings(image, curve(t), normals, np.linspace(-radius, radius, 14 * radius + 1), level)
 
 
@@ -255,7 +270,7 @@ def distances(photo, render):
 
 def compare(reference, model, interior=False):
     results = []
-    for view, feature in (INTERIOR if interior else [*TRACES, *CORNERS]):
+    for view, feature in ([*INTERIOR, *PILLARS] if interior else [*TRACES, *CORNERS]):
         key = (view, feature)
         photo = measure(reference, key, photo=True)
         errors = distances(photo, measure(model, key))

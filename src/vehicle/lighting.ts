@@ -114,6 +114,10 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
     shader.uniforms.treeLine = {value:panorama}
     shader.uniforms.studio = panorama.userData.studio
     shader.uniforms.assembled = panorama.userData.assembled
+    if(kind==='interior'||kind==='carpet'){
+      shader.uniforms.gateLight=panorama.userData.gateLight
+      shader.fragmentShader='uniform float gateLight;\n'+shader.fragmentShader
+    }
     shader.fragmentShader = 'uniform sampler2D treeLine; uniform float studio; uniform float cabin; uniform float assembled;\n'+shader.fragmentShader.replace(
       '#include <opaque_fragment>', /* glsl */ `
         vec3 eye = normalize(vViewPosition);
@@ -354,6 +358,10 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           `:`
             outgoingLight*=.29;
             outgoingLight+=black*(.003+.004*fill+.005*edge);
+            // The moving gate uncovers the load floor and side panels.
+            // The flat floor already receives the overhead studio key.
+            float reveal=gateLight*smoothstep(.63,1.41,worldPoint.x);
+            outgoingLight+=black*reveal*(.0108*(1.-studio))*(.38+.62*panel);
           `}
           outgoingLight*=1.+grain*.091;
         ` : kind === 'cloth' ? `
@@ -464,6 +472,7 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
   panorama.userData.studio={value:0}
   panorama.userData.cabin={value:0}
   panorama.userData.assembled={value:1}
+  panorama.userData.gateLight={value:0}
   panorama.colorSpace = SRGBColorSpace
   panorama.wrapS = RepeatWrapping
   panorama.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8)
@@ -510,7 +519,8 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
       panorama.userData.studio.value=active?1:0
       for(const patch of [chassisShadow,...tireShadows])patch.material.uniforms.studio.value=active?1:0
     },
-    shadows(spread:number, intensity:number) {
+    shadows(spread:number, intensity:number, hatch:number) {
+      panorama.userData.gateLight.value = Math.sin(hatch * Math.PI / 2) * intensity
       panorama.userData.assembled.value = intensity * Math.max(0,1-spread*2.1)
       ground.visible = intensity > .002
       chassisShadow.material.uniforms.strength.value = intensity*(1-spread*.49)
@@ -622,7 +632,7 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     if(headlight&&['Amber','Copper'].includes(name))surface(m,signal?'indicator':'marker',panorama)
     if(blade)surface(m,'blade',panorama)
     if(name==='Weatherstrip'||name==='Garnish')surface(m,'garnish',panorama)
-    if(name==='Load liner'||name==='Cargo carpet'||name==='Parcel fabric')surface(m,'carpet',panorama)
+    if(name==='Load liner'||name==='Cargo carpet')surface(m,'carpet',panorama)
     if(name==='Wing chrome')surface(m,'wing',panorama)
     if(name==='Frame chrome')surface(m,'frame',panorama)
     if(name==='Louver edge')surface(m,'louver',panorama)

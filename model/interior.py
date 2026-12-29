@@ -97,9 +97,29 @@ def dash():
     from headlining import overhead
     overhead()
     block('Satin',(1824,0,1519),(39,62,47),12,(0,-.51,0))
-    pipe('Trim',[(1829,0,1518),(1868,0,1432),(1891,0,1415)],10.6,12)
-    block('Gloss',(1904,0,1411),(36,235,67),16,(0,.11,.06))
-    block('Mirror glass',(1922,1,1411),(9,224,58),4,(0,.11,.06))
+    pipe('Trim',[(1829,0,1518),(1864,0,1445),(1884,-6,1405)],10.6,12)
+    rear_view_mirror()
+
+
+def rear_view_mirror():
+    # The top edge has a gentle crown. Roll the casing around the
+    # glass, leaving a thin lip on the driver's side and a swivel socket
+    # on the windshield side. The two small angles aim it at the driver.
+    pivot=V((1888,-7,1400))
+    oval('Trim',pivot,(18,15,15))
+    edge=rounded([(-111,-15),(-109,15),(-100,25),(-60,29),(16,30),
+                  (92,28),(108,23),(111,13),(110,-17),(104,-25),
+                  (79,-28),(-78,-28),(-103,-25)],
+                 [7,7,12,28,32,15,9,8,7,6,20,19,8],5)
+    def lip(depth,a,b):
+        return [V((1920+depth-.066*y+.064*z,-10+y*a,1398+z*b)) for y,z in edge]
+    rings=[lip(d,a,b) for d,a,b in [
+           (-34,.68,.42),(-30,.864,.842),(-24,.96,1.016),(-12,1.01,1.08),
+           (-2,1.021,1.088),(1,1.014,1.069),(2,.998,1.003),(1,.994,.998)]]
+    grid('Gloss',rings,True)
+    face('Satin',rings[0],-BACK)
+    face('Mirror glass',rings[-1],BACK)
+    block('Trim',(1901,-10,1369),(23,27,6),2.4,(0,.2,0))
 
 
 def luggage():
@@ -167,7 +187,7 @@ def interior():
     section('Cabin','body')
     block('Carpet',(2387,0,432),(2021,1381,43),18)
     block('Leather',(2862,0,486),(718,263,113),49)
-    block('Carpet',(3099,0,564),(557,1239,254),55)
+    block('Carpet',(3099,0,529),(534,1229,184),47)
     from seating import chair
     for s,hand in [(-1,'L'),(1,'R')]:
         section('Cabin')
@@ -176,13 +196,7 @@ def interior():
             block('Carpet',(x,s*387,465),(w-22,387,6),3)
             tube('Vent black',[(x+dx,387*s+dy,468) for dx,dy in rounded(
                 [(-w/2+9,-192),(-w/2+9,192),(w/2-9,192),(w/2-9,-192)],35,5)],4.4,6,True)
-        # Stowed assist grips nest against the cant rail. End bosses
-        # tie into the lining instead of hanging down into the opening.
-        for x in (2178,3160):
-            for j in (-1,1):
-                block('Headliner',(x+j*91,574*s,1578),(45,57,47),14)
-            pipe('Headliner',[(x-95,584*s,1575),(x-76,536*s,1561),
-                              (x+76,536*s,1561),(x+95,584*s,1575)],10,12)
+        # The assist grips follow the molded cantrail in headlining.py.
         armrests(s,hand)
         for row in [0,1]:chair(row,s)
     from center_console import console

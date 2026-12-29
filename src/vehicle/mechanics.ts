@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Object3D, Vector3 } from 'three'
+import { Box3, Matrix4, Mesh, Object3D, type PerspectiveCamera, Vector3 } from 'three'
 import studioPoses from './studioPoses.json'
 import type {Reference} from './reference'
 import { parts, type PartId, type System } from '../data/catalog'
@@ -30,6 +30,20 @@ export const comparisonPose = (photo: Reference): Pose => ({
 // Clear the near door frame or front backrests for the gallery lens.
 // Regular orbit and part views always use the full seating assembly.
 export const photoNear = (photo?: Reference) => studio(photo)?.near ?? 0.018
+
+// The optical axis of a cropped shot need not hit the frame centre.
+// Offsets are measured in pixels of the original photo, from its top left.
+// Always undo the previous crop when returning to a centred lens.
+export function projectLens(camera: PerspectiveCamera, aspect: number, photo?: Reference) {
+  if (photo && 'principalPoint' in photo) {
+    const { width, height, principalPoint: [x, y] } = photo
+    camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height)
+  } else {
+    camera.aspect = aspect
+    camera.clearViewOffset()
+  }
+}
+
 export const inPhoto = (component: string, photo?: Reference) =>
   !studio(photo)?.cutaway?.includes(component)
 
@@ -86,9 +100,11 @@ type Metadata = {
   hinge?:Triple, axis?:Triple, swing?:number, slide?:Triple,
   stayFoot?:Triple, stayEye?:Triple,
   loomFeet?:number[], loomEyes?:number[],
+  pressWith?:'seatL'|'seatR', contactRange?:number[],
 }
 export class Assembly {
   readonly data:Metadata
+  private readonly cushions:number[][]=[]
   readonly steeringSide?:'FL'|'FR'
   readonly home:Matrix4
   readonly center:Vector3
@@ -107,6 +123,10 @@ export class Assembly {
   visible=true
   constructor(readonly object:Object3D){
     this.data=object.userData as Metadata
+    if(this.data.pressWith)object.traverse(child=>{
+      if(child instanceof Mesh&&child.morphTargetInfluences?.length)
+        this.cushions.push(child.morphTargetInfluences)
+    })
     this.steeringSide=steerable.exec(this.data.component)?.[1] as 'FL'|'FR'|undefined
     this.home=object.matrix.clone()
     this.box=new Box3().setFromObject(object)
@@ -115,6 +135,19 @@ export class Assembly {
     if(this.data.axis)this.axis.fromArray(this.data.axis)
     if(this.data.slide)this.slide.fromArray(this.data.slide)
     object.matrixAutoUpdate=false
+  }
+  // Only the soft trim on the moving side compresses. The Blender
+  // export supplies the targets and the part of the hinge travel over
+  // which each engages. The same weights relax as the backrest rises.
+  press(progress:number){
+    const range=this.data.contactRange
+    if(!range)return
+    for(let i=0;i<range.length/2;i++){
+      const start=range[i*2], end=range[i*2+1]
+      const fraction=Math.min(1,Math.max(0,(progress-start)/(end-start)))
+      const weight=.5-.5*Math.cos(Math.PI*fraction)
+      for(const weights of this.cushions)weights[i]=weight
+    }
   }
   articulation(progress:number,m=this.rotation){
     m.identity()

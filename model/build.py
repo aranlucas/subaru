@@ -11,6 +11,7 @@ from lamps import grille, headlamps, chin, tail
 from rolling import wheels
 from powertrain import bay, block_and_heads, accessories, air_intake, electrical, cooling, driveline
 from bake import bake
+from seat_contact import shape_keys
 from impact import reinforcements
 
 out = ROOT / 'build'
@@ -27,6 +28,7 @@ for chunk in sections.values():
 print(len(sections),'sections')
 bpy.context.view_layer.update()
 bake(out)
+shape_keys()
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.export_scene.gltf(filepath=str(out/'forester.glb'), export_format='GLB',
                          export_animations=False,export_extras=True,export_yup=True,

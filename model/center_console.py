@@ -175,9 +175,11 @@ def storage():
     block('Gunmetal',q+V((-90,0,-37)),(3,72,5),1.35)
     # Continuous stitched cushion with radiused nose.
     rows=[]
-    for z,w,l in [(744,108,126),(750,114,133),(760,117,136),(788,117,137),
-                  (803,113,133),(814,102,121),(819,82,103),(822,52,67)]:
-        rows.append([V((2459+x,y*.956,z-16-4*(y/117)**2)) for x,y in rectangle(0,0,2*l,2*w,min(45,w*.61))])
+    for z,w,l in [(730,101,117),(736,107,121),(752,110,126),(771,110,121),
+                  (783,109,114),(791,104,105),(797,94,87),(800,65,62)]:
+        # The padded top rolls rearward from the latch. Keep the leading
+        # edge low enough to clear the switch panel in the driver's view.
+        rows.append([V((2462+x,y,z-3*(y/110)**2)) for x,y in rectangle(0,0,2*l,2*w,min(34,w*.61))])
     grid('Padded cloth',rows,True)
     face('Padded cloth',rows[0],-UP)
     face('Padded cloth',rows[-1],UP)
