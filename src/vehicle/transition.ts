@@ -5,6 +5,7 @@ import {
 } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import type { Assembly, Pose } from './mechanics'
+import { rearCarrier } from './explosion'
 
 export type Shot = { center:Vector3, view:Vector3, distance:number }
 export type Cut = 'enter'|'exit'|'explode'|'assemble'|'switch'|'focus'
@@ -43,6 +44,8 @@ export function visibility(kind:Cut,t:number){
 export function lane(g:Assembly,whole=false){
   const {component:name,system,part}=g.data
   if(whole&&part==='headlights')return .27
+  // Both the displacement and its easing must match the supporting panel.
+  if(whole&&rearCarrier(name))return .34
   if(part==='frontBumper'||part==='rearBumper'){
     if(name.endsWith('reinforcement'))return 1
     if(name.endsWith('absorber'))return .71

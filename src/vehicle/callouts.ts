@@ -40,6 +40,10 @@ function picks(part: PartId|null,corner: Corner, side: string, rear: boolean): M
   if(system==='brakes'&&part!=='brakeFluid')return describe(['Caliper','Disc','Inner pad','Outer pad','Hub','Park brake','Brake hose'])
   if(system==='wheels')return describe(['Tire','Wheel cover','Rim','Steel wheel','Hub','Lug nuts'])
   if(system==='suspension')return describe(['Strut','Spring','Hub','Control arm','Knuckle','Tie rod'])
+  if(part==='tailLights')return [
+    ['Tail light '+corner[1],'Outer lamp'],
+    ['Gate light '+corner[1],'Liftgate lamp'],
+  ]
   if(part==='headlights')return ['Projector','Headlight cover','Reflector','Light guide','LED headlight'].map(k=>[k+' '+corner[1],k==='Headlight cover'?'Lens':k])
   return []
 }

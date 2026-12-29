@@ -104,7 +104,7 @@ export type Corner='FL'|'FR'|'RL'|'RR'
 export function cornerFor(part:PartId,previous:Corner,source?:string):Corner {
   const hand=source?.match(/ (?:[FR])?([LR])$/)?.[1]??previous[1]
   let axle=source?.match(/ ([FR])[LR]$/)?.[1]??previous[0]
-  if(part.startsWith('rear')||part==='parkingBrake')axle='R'
+  if(part.startsWith('rear')||part==='parkingBrake'||part==='tailLights')axle='R'
   if(part.startsWith('front')||part==='steering'||part==='brakeCheck')axle='F'
   return (axle+hand) as Corner
 }
@@ -188,7 +188,11 @@ export function detailLayout(part:PartId,group:Assembly,corner:Corner='FL'): Vec
       if(name.startsWith('Light guide'))return at(-.527,0,.158)
       return at(-.96,0,.302)
     }
-    if(part==='tailLights')return id===part&&name.endsWith(' '+hand)?dir.multiplyScalar(.38):null
+    if(part==='tailLights'){
+      if(id!==part||!name.endsWith(' '+hand))return null
+      // Short opposing strokes keep the horizontal lens split legible.
+      return name.startsWith('Gate light ')?at(.055,.012,-.026):at(-.045,-.012,.036)
+    }
     if(name==='Cabin fuse cover')return null
     return id===part?dir.multiplyScalar(.44):null
   }

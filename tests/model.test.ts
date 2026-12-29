@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { overviewOffset } from '../src/vehicle/explosion'
+import { lane, travel } from '../src/vehicle/transition'
 import { Assembly, detailLayout, motionIds, steerFront } from '../src/vehicle/mechanics'
 import { makeLinkages } from '../src/vehicle/linkages'
 import { references } from '../src/vehicle/reference'
@@ -48,6 +49,30 @@ test('covers move as assembled units, then separate from the beam, foam and inse
       assert(exploded(piece) > exploded(cover))
     }
     for (const a of components.values()) if (a.data.part !== id) assert.equal(detailLayout(id, a), null)
+  }
+})
+
+test('each rear lamp stays on its panel at every separation and only splits in its own view', () => {
+  for (const hand of ['L', 'R'] as const) {
+    const inner = get('Gate light ' + hand)
+    const outer = get('Tail light ' + hand)
+    for (const [lamp, panel] of [[inner, get('Liftgate')], [outer, get('Quarter ' + hand)]]) {
+      for (const kind of ['explode', 'assemble'] as const) {
+        const motion = (piece: Assembly, t: number) =>
+          overviewOffset(piece).multiplyScalar(1.4 * travel(kind, t, lane(piece, true)))
+        for (let frame = 0; frame <= 50; frame++) {
+          assert(motion(lamp, frame / 50).equals(motion(panel, frame / 50)))
+        }
+      }
+      assert.equal(detailLayout('rearBumper', lamp), null)
+      assert.equal(detailLayout('tailLights', lamp, hand === 'L' ? 'RR' : 'RL'), null)
+    }
+    const corner = hand === 'L' ? 'RL' : 'RR'
+    const a = detailLayout('tailLights', inner, corner)
+    const b = detailLayout('tailLights', outer, corner)
+    assert(a && b)
+    assert(a.distanceTo(b) > 0.05)
+    assert(hand === 'L' ? a.z < b.z : a.z > b.z)
   }
 })
 

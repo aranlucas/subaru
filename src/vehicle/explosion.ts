@@ -2,6 +2,13 @@ import { Vector3 } from 'three'
 import type { Assembly,Corner } from './mechanics'
 import type { PartId } from '../data/catalog'
 
+// A rear combination lamp is split by the hatch shut line. The two
+// halves detach only when the user drills into the lamp assembly.
+export function rearCarrier(name:string){
+  if(name==='Liftgate'||name.startsWith('Gate light '))return 'hatch'
+  if(name.startsWith('Quarter ')||name.startsWith('Tail light '))return 'quarter'
+}
+
 // The overview pulls out service assemblies as units. Their own close-ups
 // separate the individual fasteners, lenses, pads, fan pack and filter media.
 export function overviewOffset(g:Assembly):Vector3 {
@@ -24,7 +31,9 @@ export function overviewOffset(g:Assembly):Vector3 {
   if(n.startsWith('Strut ')||n.startsWith('Spring '))return local(0,.24,.42)
   if(n.startsWith('Arch '))return local(.153*axle,.568,.746)
   if(n.startsWith('Fender '))return local(-.181,.57,.715)
-  if(n.startsWith('Quarter '))return local(.324,.58,.723)
+  const carrier=rearCarrier(n)
+  if(carrier==='quarter')return local(.324,.58,.723)
+  if(carrier==='hatch')return local(.935,.703)
   if(n.startsWith('Pillars '))return local(0,.919,.32)
   if(n.startsWith('Skirt '))return local(0,.132,.641)
   if(n.startsWith('Front door '))return local(-.132,.63,1.038)
@@ -32,13 +41,10 @@ export function overviewOffset(g:Assembly):Vector3 {
   if(n.startsWith('Front window '))return local(-.132,.88,1.038)
   if(n.startsWith('Rear window '))return local(.159,.88,1.038)
   if(n.startsWith('Roof rail'))return local(0,1.516,.16)
-  if(n.startsWith('Gate light '))return local(1.056,.662,.102)
-  if(n.startsWith('Tail light '))return local(.979,.58,.637)
   if(n==='Roof panel')return local(0,1.174)
   if(n==='Bonnet')return local(-.662,1.388)
   if(n==='Windshield')return local(-.352,.898)
   if(n==='Front wipers')return local(-.606,.857)
-  if(n==='Liftgate')return local(.935,.703)
   if(n==='Rear wiper')return local(1.224,.774)
   // Pull each cover straight off its retainers. Leave the lamps with
   // their own carriers. The lattice and inserts have a dedicated detail view.
