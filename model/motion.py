@@ -8,16 +8,17 @@ import dimensions as spec
 
 # Name, viewer id, hinge point, axis in glTF, signed swing in degrees
 HINGES = {
-    'Bonnet': ('hood', (spec.HOOD_BRACKET[0],0,1110), (0,0,-1), 61),
+    # The mounting bolt and pin are separate ends of the hinge arm.
+    'Bonnet': ('hood', (spec.HOOD_BRACKET[0]+109,0,1111), (0,0,-1), 61),
     'Liftgate': ('hatch', (4107,0,1583), (0,0,1), 95),
     'Fuel door': ('fuel', (3829,874,977), (0,1,0), 101),
     'Glove box': ('glovebox', (1709,375,715), (0,0,-1), 36),
-    'Console lid': ('console', (2390,0,745), (0,0,-1), 68),
+    'Console lid': ('console', spec.CONSOLE_PIN, (0,0,-1), 94),
     'Air box lid': ('airbox', (712,548,882), (0,0,-1), 52),
-    'Rear seatback L': ('seatL', (3301,-268,766), (0,0,1), 95),
-    'Rear seatback R': ('seatR', (3301,401,766), (0,0,1), 95),
+    'Rear seatback L': ('seatL', (3301,-401,766), (0,0,1), 95),
+    'Rear seatback R': ('seatR', (3301,268,766), (0,0,1), 95),
     'Fuse box lid': ('fuseLid', (882,-580,956), (0,0,-1), 77),
-    'Cargo cover': ('cargoFloor', (3540,0,725), (0,0,1), 43),
+    'Cargo cover': ('cargoFloor', (3520,0,705), (0,0,1), 43),
 }
 ATTACHED = { 'Rear wiper':'Liftgate','Gate light L':'Liftgate','Gate light R':'Liftgate' }
 for hand, sign in [('L',-1),('R',1)]:
@@ -43,6 +44,12 @@ def metadata(obj,name):
         for key,point in [('stayFoot',spec.STAY_BRACKET),('stayEye',spec.STAY_EYE)]:
             x,y,z=spec.installed('Liftgate' if key=='stayEye' else 'Luggage tub',point)
             obj[key]=[(x-spec.LENGTH/2)*.001,z*.001,y*.001]
+        for index,key in enumerate(['loomFeet','loomEyes']):
+            positions=[]
+            for pair in spec.GATE_LOOMS:
+                x,y,z=spec.installed('Liftgate' if index else 'Rear gate frame',pair[index])
+                positions.extend(((x-spec.LENGTH/2)*.001,z*.001,-y*.001))
+            obj[key]=positions
     if name in HINGES:
         key, point, axis, degrees = HINGES[name]
         x,y,z=spec.installed(name,point)

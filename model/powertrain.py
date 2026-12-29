@@ -79,6 +79,30 @@ def bay():
         tube('Rubber',[(575,sg*729,1007),(906,sg*727,1031),(1238,sg*711,1063)],9)
         block('Steel',(320,sg*522,696),(77,82,496),14)
         pipe('Trim',[(280,sg*535,899),(446,sg*648,947),(746,sg*709,904),(1120,sg*699,927)],10)
+        # The longitudinal plastic air guides clip to the return on the
+        # painted rail. Their tops follow the closed hood at the wing.
+        guides=[]
+        for x,y,h,w in spline([(419,710,981,31),(498,705,1017,66),(621,706,1036,84),
+                         (807,710,1067,87),(982,704,1091,83),(1070,684,1091,63),
+                         (1161,674,1088,49)],6):
+            guides.append([V((x,sg*(y+w*u),h+dz)) for u,dz in [
+                (-.41,-57),(-.59,-25),(-.6,-11),(-.51,-2),(-.37,0),
+                (.23,-1),(.44,-6),(.51,-21),(.53,-44),(.44,-57)]])
+        grid('Duct resin',guides,True)
+        for r in (guides[0],guides[-1]):face('Duct resin',r)
+        tube('Rubber',[r[3] for r in guides],3.5,9)
+        tube('Engine polymer',[r[6] for r in guides],3,7)
+        for j in (4,13,21,27,32):
+            p=guides[j][4]
+            disc('Instrument',p,UP,9,4,18,1.5)
+            disc('Garnish',p+UP*2,UP,5,3,16,1)
+        for s in (-1,1):
+            pipe('Crystal White Pearl',[top+V((-99,s*69,-76)),top+V((-78,s*74,-33)),
+                       top+V((-41,s*97,-8)),top+V((9,s*103,-8))],5,8)
+        # Cable clips and the engine-room loom along the wheel housing.
+        harness([(565,sg*667,864),(732,sg*673,915),(903,sg*679,926),
+                 (939,sg*552,904),(983,sg*470,936),(1066,sg*411,958),
+                 (1124,sg*228,980)],10,True)
     disc('Steel',spec.COWL_GAUGE,UP,16,12,18,2)
     disc('Gap',spec.COWL_GAUGE,UP,8,14,20)
     block('Liner',(1215,0,828),(79,1397,471),31)
@@ -154,8 +178,8 @@ def block_and_heads():
     section('Oil filler and level','engine',(-242,-164,301),'oil')
     pipe('Satin',[(506,-302,527),(497,-325,688),(432,-347,785),(418,-339,871)],27,14)
     cap((418,-339,873),32,grip=True)
-    pipe('Steel',[(641,211,358),(490,188,624),(432,208,769),(423,240,894)],7)
-    ring('Yellow',(423,240,906),BACK,17,6,24,7)
+    pipe('Steel',[(641,211,358),(490,188,624),(432,208,769),(423,206,894)],7)
+    ring('Yellow',(423,206,906),BACK,17,6,24,7)
     section('Oil filter','engine',(-326,-482,423),'oilFilter')
     c=V((454,-245,763))
     disc('Cast',c,UP,63,43,32,5)
@@ -265,6 +289,8 @@ def accessories():
     for y in range(-44,49,22):block('Satin',(702,y,976),(250,3,8),1,segs=1)
     disc('Cast',(921,0,927),BACK,61,136,26,4)
     clamp_band((926,0,927),BACK,63)
+    from intake_cover import cover
+    cover()
     section('Fuel rail','engine',(-89,-254,307),'fuelLines')
     for sg in [-1,1]:
         tube('Brushed',[(555,sg*329,682),(805,sg*326,679),(850,sg*318,746)],11,12)
@@ -293,23 +319,36 @@ def air_intake():
     grid('Filter',[[V((477+i*3.4,y,860-44*(i%2))) for y in (456,640)] for i in range(64)],smooth=False)
     for y in [459,546,634]:block('Filter',(584,y,840),(208,4,42))
     section('Air box lid','filters',(5,594,744),'airFilter')
-    block('Satin',(584,548,892),(266,239,48),17)
-    block('Trim',(608,562,914),(172,179,28),13)
-    for i in range(-5,6):block('Polymer',(553,553+i*17,925),(171,4,8),1,segs=1)
+    block('Duct resin',(584,548,892),(266,239,48),17)
+    block('Engine polymer',(608,562,914),(172,179,28),13)
+    for i in range(-5,6):block('Engine polymer',(553,553+i*17,925),(171,4,8),1,segs=1)
     for s in [-1,1]:
         block('Steel',(483,548+s*73,907),(57,23,21),5,segs=2)
         disc('Chrome',(456,548+s*73,892),RIGHT,7,39,14)
         disc('Steel',(712,548+s*73,882),RIGHT,9,46,14)
     section('Air inlet and duct','filters',(-450,273,275),'airFilter')
     # Wide snorkel collects ambient air from above the radiator support.
+    # The leading edge clears the latch, hood insulation and fasteners.
+    # Each section is taken normal to the fender-to-radiator transition.
     rows=[]
-    for x,y,z,w,h in [(152,171,970,304,48),(248,170,981,302,63),(366,288,963,317,96),
-                      (415,414,936,235,98),(469,548,853,139,105)]:
-        rows.append([V((x,y+u,z+v)) for u,v in rounded([(-w*.5,-h*.5),(w*.5,-h*.5),(w*.5,h*.5),(-w*.5,h*.5)],18,5)])
-    grid('Satin',rows,wrap=True)
-    tube('Trim',rows[0],6,7,True)
+    inlet=[(159,27,334,964,28),(190,27,338,971,36),
+        (232,27,372,977,39),(271,28,421,983,51),(313,43,470,984,66),
+        (337,135,493,979,79),(355,239,516,969,84),(379,298,539,960,91),
+        (409,391,561,938,87),(437,470,593,908,87),(464,492,613,845,94)]
+    for x in seq(49,159,464):
+        lo,hi,top,depth=[curve([(r[0],r[k]) for r in inlet],x) for k in range(1,5)]
+        r=min(15,depth*.42)
+        row=rounded([(lo,-depth),(hi,-depth),(hi,0),(lo,0)],r,5)
+        rows.append([V((x,y,top+z+3*sin(pi*(y-lo)/(hi-lo)))) for y,z in row])
+    grid('Duct resin',rows,wrap=True)
+    tube('Trim',rows[0],4,7,True)
     face('Liner',[v+BACK*25 for v in rows[0]])
-    for y in (47,287):bolt((234,y,1014),UP,7)
+    for y in (49,316):
+        disc('Instrument',(234,y,978),UP,12,5,16,2)
+        disc('Garnish',(234,y,981),UP,8,4,16,1)
+        bolt((234,y,981),UP,5)
+    for y in (314,341):
+        tube('Duct resin',[(x,y,976+(x-213)*.143) for x in range(213,275,9)],2.1,7)
     route=[(668,511,891),(735,479,908),(787,408,910),(918,375,953),(1029,279,965),(1034,72,959),(977,0,933)]
     pipe('Satin',route,54,20)
     for i in range(10):
@@ -345,7 +384,11 @@ def electrical():
         disc('Cast',(580+103*side,-545,804),UP,4,267,10)
         bolt((580+103*side,-545,928),UP,7)
     block('Satin',(580,-545,919),(221,21,16),5,segs=2)
-    block('Red',(638,-443,926),(75,67,41),12)
+    block('Red',(638,-450,926),(72,90,41),12,(0,.04,-.38))
+    pipe('Red',[(607,-403,871),(621,-411,916),(638,-411,928),(644,-463,928)],14,9)
+    block('Warning stripe',(564,-479,902),(47,112,3),1)
+    for row in range(6):
+        block('Dash grain',(545+row*7,-479,904),(1.8,89-row%2*18,.9))
     for size in [(29,5,2),(5,29,2)]:block('Ruby',(638,-443,947),size)
     harness([(648,-456,912),(686,-437,904),(716,-455,875),(749,-524,889)],11,True)
     harness([(636,-647,910),(649,-684,888),(713,-681,902),(793,-688,971)],10,True)
@@ -362,12 +405,14 @@ def electrical():
             block('Brass',(x,y,937),(11,2,1))
     for x in [736,785,834]:block('Polymer',(x,-499,931),(41,46,45),6,segs=2)
     section('Fuse box lid','electrical',(-98,-455,692),'fuses')
-    block('Satin',(789,-580,956),(194,244,51),15)
-    block('Polymer',(789,-580,980),(172,218,6),3)
+    block('Duct resin',(789,-580,956),(194,244,51),15)
+    block('Engine polymer',(789,-580,980),(172,218,6),3)
+    for x in (700,868):
+        tube('Trim',[(x,y,970) for y in range(-680,-458,10)],3.8,6)
     for s in [-1,1]:block('Trim',(771,-580+120*s,944),(83,18,30),5,segs=2)
     top_label((788,-580,984),'FUSE  RELAY',103,13,'Trim')
     section('ABS hydraulics','brakes',(95,397,326),'lines')
-    block('Aluminum',(829,602,909),(100,104,107),9)
+    block('Cast',(829,602,909),(100,104,107),9)
     block('Trim',(829,661,913),(105,42,123),8)
     disc('Gunmetal',(829,526,911),RIGHT,42,74,28)
     for j in range(5):
@@ -459,11 +504,11 @@ def cooling():
     top_label((270,-212,971),'HOT',29,9,'Red')
     section('Washer bottle','filters',(-319,-529,271),'washer')
     block('Tank',(420,-602,622),(107,166,225),22)
-    pipe('Tank',[(423,-596,691),(413,-609,777),(414,-630,869),(440,-649,938)],29,16)
-    disc('Porcelain',(439,-649,927),UP,45,36,21,4)
-    cap((439,-649,956),42)
-    tube('Brass',[(430,-669,965),(441,-677,965),(449,-650,965),(441,-622,965),(430,-631,965),(430,-669,965)],2)
-    for j in [-1,0,1]:tube('Brass',[(433,-649,965),(451,-650+j*13,965)],2)
+    pipe('Tank',[(423,-596,691),(413,-609,777),(414,-562,869),(440,-543,938)],29,16)
+    disc('Porcelain',(439,-543,927),UP,45,36,21,4)
+    cap((439,-543,956),42)
+    tube('Brass',[(430,-563,965),(441,-571,965),(449,-544,965),(441,-516,965),(430,-525,965),(430,-563,965)],2)
+    for j in [-1,0,1]:tube('Brass',[(433,-543,965),(451,-544+j*13,965)],2)
 
 def driveline():
     # Bellhousing leads to the CVT case. The front differential is integral
@@ -560,7 +605,7 @@ def driveline():
     bolt_circle(c+UP*102,UP,76,8,6)
     block('Trim',c+UP*115,(68,48,37),9)
     section('Fuel filler and feed','body',(91,234,-75),'fuelLines')
-    path=[(3311,413,378),(3426,495,463),(3456,512,711),(3602,574,815),
+    path=[(3311,413,378),(3426,531,463),(3456,588,699),(3602,607,847),
           (3756,638,935),(3783,746,1030),(3783,809,1030)]
     pipe('Steel',path,26,15)
     clamp_band((3783,780,1030),RIGHT,27)
@@ -585,4 +630,3 @@ def driveline():
     # Clamps follow the oval end caps without protruding beneath the shell.
     for x in [3817,4282]:
         tube('Gunmetal',[(x,522+y,354+z) for y,z in circle(114,40,76)],4.2,8,True)
-

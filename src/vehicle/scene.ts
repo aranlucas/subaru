@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { parts,partIds, type PartId } from '../data/catalog'
 import { finishCar, lightStage, type Finish } from './lighting'
-import { Assembly, cornerFor, detailLayout, framing, mainPins, steerFront, type Motion, type Pose, type Corner } from './mechanics'
+import { Assembly, cornerFor, detailLayout, framing, inPhoto, photoNear, seatPosition, mainPins, steerFront, type Motion, type Pose, type Corner } from './mechanics'
 import { overviewOffset, focusPiece, releaseWheel } from './explosion'
 import { compositor, duration, ease, flight, lane, sequence, travel, visibility, type Cut, type Shot } from './transition'
 import { createCallouts,tailLens } from './callouts'
@@ -38,6 +38,7 @@ const controlTarget=new Vector3(-.15,.884,0)
 const defaultDistance=8.84
 const pi=Math.PI
 const origin=new Vector3()
+const identity=new Matrix4()
 const getPos=(v:Vector3,g:Assembly)=>v.copy(g.center).applyMatrix4(g.transform)
 const partFor=(g:Assembly):PartId|undefined=>{
   if(g.data.part)return g.data.part
@@ -244,7 +245,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       case 'cargoFloor':target(new Vector3(1.96,.903,0),new Vector3(1,.464,.104),4.21);break
       case 'fuel':target(group.center,new Vector3(.135,.13,-1),1.441);break
       case 'glovebox':target(new Vector3(-.61,.815,-.33),new Vector3(.605,.14,-.64),1.59);break
-      case 'console':target(new Vector3(-.113,.751,0),new Vector3(.21,.56,.16),1.31);break
+      case 'console':target(new Vector3(.112,.81,0),new Vector3(-.47,.67,.58),1.12);break
       default:target(new Vector3(back?.681:-.292,.955,.758*side),new Vector3(.38,.207,side),4.663)
     }
   }
@@ -256,7 +257,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       const hiddenRail=group.data.component.startsWith('Roof rail')&&!finish.rails
       const useAlloy=finish.wheelDesign==='Alloy'
       const hiddenWheel=useAlloy?/^(Steel wheel |Wheel cover )/.test(group.data.component):group.data.component.startsWith('Rim ')
-      const offset=hiddenRail||hiddenWheel?null:pose.part?detailLayout(pose.part,group,corner):pose.exploded?overviewOffset(group):origin
+      const offset=hiddenRail||hiddenWheel||!inPhoto(group.data.component,pose.photo)?null:pose.part?detailLayout(pose.part,group,corner):pose.exploded?overviewOffset(group):origin
+      if(!group.data.motion)group.rotation.copy(seatPosition(group.data.component,pose.photo)??identity)
       group.visible=!!offset
       if(offset){
         group.target.copy(offset).multiplyScalar(pose.exploded?pose.amount:0)
@@ -343,6 +345,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   }
   function lens(){
     const fieldHeight=Math.max(2.92,4.63/camera.aspect)
+    camera.near=photoNear(pose.photo)
     camera.fov=pose.photo?.fov??2*MathUtils.radToDeg(Math.atan(fieldHeight*.5/defaultDistance))
     camera.updateProjectionMatrix()
     controls.enabled=!pose.photo
@@ -474,7 +477,8 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       if(g.data.motion){
         const id=g.data.motion
         const open=pose.open.includes(id)&&!pose.part&&!pose.exploded
-        if(id==='hood'&&underHood){
+        if(pose.photo)g.angle=open?1:0
+        else if(id==='hood'&&underHood){
           const initial=whole?.open.includes('hood')?1:0
           g.angle=MathUtils.lerp(initial,.92,ease(approach,.012,.538))
         }else g.angle=slide(g.angle,open?1:0)
@@ -611,7 +615,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     const car=vehicle.value,stage=environment.value
     model=car.scene
     lights=stage
-    lights.studio(!!pose.photo)
+    lights.studio(!!pose.photo,pose.photo?.group==='Interior'&&pose.photo.id!=='cargo')
     scene.add(model)
     applyStyle=finishCar(model,stage.panorama,finish)
     model.updateMatrixWorld(true)
@@ -646,7 +650,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       const openingAll=reframe&&next.open.length===moving.size&&moving.size>0
       const closing=detailView&&!next.open.includes(detailView)
       pose=next
-      if(previous.photo!==next.photo){steering=steerFront(next.photo);lens();lights?.studio(!!next.photo)}
+      if(previous.photo!==next.photo){steering=steerFront(next.photo);lens();lights?.studio(!!next.photo,next.photo?.group==='Interior'&&next.photo.id!=='cargo')}
       if(settings!==finish)applyStyle?.(settings)
       finish=settings
       if(!model)return
@@ -701,4 +705,3 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     },
   }
 }
-

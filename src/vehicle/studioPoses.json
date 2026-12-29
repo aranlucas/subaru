@@ -1,0 +1,18 @@
+{
+  "front-angle": { "steering": 30.4 },
+  "cargo": { "open": ["hatch"] },
+  "dashboard": {
+    "cutaway": ["Front seatback L", "Front seatback R"],
+    "driverSeat": { "slide": -0.025, "recline": 0 },
+    "passengerSlide": -0.013
+  },
+  "driver": { "cutaway": ["Front seatback L"] },
+  "front-seats": {
+    "open": ["frontL"], "near": 0.551,
+    "driverSeat": { "slide": 0.048, "recline": -1.77 }
+  },
+  "passenger-dash": { "open": ["frontR"], "near": 0.244, "cutaway": ["Front seatback R"] },
+  "rear-seats": { "open": ["rearL"], "near": 0.564, "cutaway": ["Front seatback L"], "passengerSlide": -0.122 },
+  "armrest": { "open": ["frontL", "console"], "driverSeat": { "slide": 0.052, "recline": 42 }, "passengerSlide": 0.033 },
+  "engine-bay": { "open": ["hood"] }
+}

@@ -26,6 +26,13 @@ FENDER_DOOR = 3.9
 DOOR_PAIR = 4.0
 PILLAR_COVERS = 5.5
 HATCH_SIDE = 6.0
+# 2020 US specification sheet, interior dimensions. Define the usable
+# opening at the inner lip of the seal, not the edge of the outer skin.
+GATE_CLEAR = 51.2*25.4
+GATE_LOWER = 49.5*25.4
+LOAD_WIDTH = 43.3*25.4
+LIFTOVER = 28.4*25.4
+LOAD_LENGTH = 35.7*25.4
 HATCH_SILL = 7.0
 
 # Right-hand body references BS-31–34, 41. Symmetry about Y=0.
@@ -128,6 +135,14 @@ def installed(name, point):
     return x,y,z
 
 
+# Two offset wiring conduits, left to right in the open-gate photo.
+# The fixed grommets sit in the finished roof channel. The moving
+# sockets are local to the gate, before applying its forming offset.
+GATE_LOOMS = (
+    ((4112,-61,1620), (4169,-178,1559)),
+    ((4112,145,1620), (4169,55,1559)),
+)
+CONSOLE_PIN = (2567,0,736)
 STAY_EYE = (4429, 585, 1094)
 STAY_BRACKET = (4156, 565.5, 1448)
 # Solve the stay, lamp and gauge-hole triangle in the longitudinal plane.

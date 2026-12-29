@@ -1,4 +1,5 @@
 import { Box3, Matrix4, Object3D, Vector3 } from 'three'
+import studioPoses from './studioPoses.json'
 import type {Reference} from './reference'
 import { parts, type PartId, type System } from '../data/catalog'
 
@@ -13,6 +14,43 @@ export type Motion = keyof typeof movingParts
 export const motionIds=Object.keys(movingParts) as Motion[]
 export type Pose = {photo?:Reference,part:PartId|null, exploded:boolean, open: Motion[],pins:boolean, amount:number}
 export const initialPose:Pose={part:null,exploded:false,open:[],pins:true,amount:1}
+type StudioPose = {
+  open?: Motion[]
+  cutaway?: string[]
+  near?: number
+  driverSeat?: { slide: number; recline: number }
+  passengerSlide?: number
+}
+const byShot = studioPoses as Partial<Record<Reference['id'], StudioPose>>
+const studio = (photo?: Reference) => photo && byShot[photo.id]
+export const comparisonPose = (photo: Reference): Pose => ({
+  ...initialPose, photo, pins: false, open: studio(photo)?.open?.slice() ?? [],
+})
+
+// Clear the near door frame or front backrests for the gallery lens.
+// Regular orbit and part views always use the full seating assembly.
+export const photoNear = (photo?: Reference) => studio(photo)?.near ?? 0.018
+export const inPhoto = (component: string, photo?: Reference) =>
+  !studio(photo)?.cutaway?.includes(component)
+
+// The armrest shot looks across a reclined driver's seat. Pivot the
+// backrest around the recliner and move the base on its runners.
+export function seatPosition(component: string, photo?: Reference) {
+  const shot = studio(photo)
+  if (shot?.passengerSlide && (component === 'Front seatback R' || component === 'Right front seat'))
+    return new Matrix4().makeTranslation(shot.passengerSlide, 0, 0)
+  const driver = shot?.driverSeat
+  if (!driver) return
+  if (component === 'Left front seat') return new Matrix4().makeTranslation(driver.slide, 0, 0)
+  if (component === 'Front seatback L') {
+    const pivot = new Vector3(.1025, .681, .381)
+    const m = new Matrix4().makeRotationZ(-driver.recline * Math.PI/180)
+    const translation = pivot.clone().sub(pivot.clone().applyMatrix4(m))
+    translation.x += driver.slide
+    return m.setPosition(translation)
+  }
+}
+
 export const mainPins:PartId[]=['oil','headlights','frontPads','cvt','tires','tailLights']
 export function toggleMotion(open:Motion[],id:Motion):Motion[]{
   if(open.includes(id)){
@@ -47,6 +85,7 @@ type Metadata = {
   part?:PartId, motion?:Motion, mount?:Motion,
   hinge?:Triple, axis?:Triple, swing?:number, slide?:Triple,
   stayFoot?:Triple, stayEye?:Triple,
+  loomFeet?:number[], loomEyes?:number[],
 }
 export class Assembly {
   readonly data:Metadata
@@ -221,4 +260,3 @@ export function framing(part:PartId|null){
     default:return new Vector3(-.72,.8,.75).normalize()
   }
 }
-

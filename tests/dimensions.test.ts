@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { NodeIO, getBounds } from '@gltf-transform/core'
-import { Assembly } from '../src/vehicle/mechanics'
+import { Assembly, comparisonPose, inPhoto, photoNear, seatPosition } from '../src/vehicle/mechanics'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import {
@@ -20,7 +20,7 @@ import {
   Vector2,
   Vector3,
 } from 'three'
-import { references } from '../src/vehicle/reference'
+import { references, type Reference } from '../src/vehicle/reference'
 import { frontLamps, gateLens, tailLens } from '../src/vehicle/callouts'
 
 const asset = (async () => {
@@ -277,11 +277,71 @@ async function surfacesFor(include: RegExp) {
       geometry.setIndex(new BufferAttribute(new Uint32Array(primitive.getIndices()!.getArray()!), 1))
       const mesh = new Mesh(geometry, material)
       mesh.matrixWorld.fromArray(node.getWorldMatrix())
+      mesh.userData = node.getExtras()
       mesh.name = name + ' / ' + primitive.getMaterial()?.getName()
       shells.push(mesh)
     }
   }
   return shells
+}
+
+test('the closed hood lining clears the intake duct, fasteners and engine cover', async () => {
+  const parts = await surfacesFor(/^(Bonnet|Air inlet and duct|Engine cover)$/)
+  const pad = parts.find((mesh) => mesh.name === 'Bonnet / Hood blanket')!
+  const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  const p = new Vector3()
+  for (const name of ['Air inlet and duct', 'Engine cover']) {
+    let checked = 0
+    let gap = Infinity
+    // A vertical line needs to be cast only once per local column.
+    // Keep the highest vertex so a low bolt head cannot mask a taller one.
+    const columns = new Map<string, Vector3>()
+    for (const part of parts.filter((mesh) => mesh.userData.component === name)) {
+      const points = part.geometry.getAttribute('position')
+      for (let i = 0; i < points.count; i++) {
+        p.fromBufferAttribute(points, i).applyMatrix4(part.matrixWorld)
+        if (p.y < .94) continue
+        const key = p.x + ',' + p.z
+        const high = columns.get(key)
+        if (!high || high.y < p.y) columns.set(key, p.clone())
+      }
+    }
+    for (const top of columns.values()) {
+      down.ray.origin.set(top.x, 1.5, top.z)
+      const hit = down.intersectObject(pad, false).at(-1)
+      if (!hit) continue // the insulation stops short of the outer rim
+      gap = Math.min(gap, hit.point.y - top.y)
+      checked++
+    }
+    assert(checked > 100, name + ' did not pass under the hood lining')
+    assert(gap > .001, name + ' has ' + (1000 * gap).toFixed(2) + ' mm to the hood lining')
+  }
+})
+
+// Pose the same decoded primitives as the live viewer. Ray tests see
+// both the intended landmark and any nearer parts obscuring the lens.
+function registeredSurfaces(shells: Mesh[], view: Reference) {
+  const { open } = comparisonPose(view)
+  const rotation = new Map<string, Matrix4>()
+  for (const shell of shells) {
+    const { motion } = shell.userData
+    if (motion && open.includes(motion) && !rotation.has(motion)) {
+      const obj = new Object3D()
+      obj.userData = shell.userData
+      rotation.set(motion, new Assembly(obj).articulation(1))
+    }
+  }
+  return shells.flatMap((shell) => {
+    const { component, mount, motion } = shell.userData
+    if (!inPhoto(component, view)) return []
+    const moved = rotation.get(motion) ?? seatPosition(component, view)
+    const parent = rotation.get(mount)
+    if (!moved && !parent) return [shell]
+    const copy = shell.clone(false)
+    if (moved) copy.matrixWorld.premultiply(moved)
+    if (parent) copy.matrixWorld.premultiply(parent)
+    return [copy]
+  })
 }
 
 function sightlines(shells: Mesh[], id: string) {
@@ -291,12 +351,139 @@ function sightlines(shells: Mesh[], id: string) {
   camera.lookAt(new Vector3().fromArray(view.target))
   camera.rotateZ(view.roll)
   camera.updateMatrixWorld()
+  camera.near = photoNear(view)
   const ray = new Raycaster()
+  const direction = camera.getWorldDirection(new Vector3())
   return (x: number, y: number) => {
     ray.setFromCamera(new Vector2((x * 2) / view.width - 1, 1 - (y * 2) / view.height), camera)
+    ray.near = camera.near / ray.ray.direction.dot(direction)
     return ray.intersectObjects(shells, false).map((hit) => hit.object.name)
   }
 }
+
+test('photo sightlines reach the assembled controls, upholstery and service points', async () => {
+  // Pixel positions are picked on the 1024 × 676 photos. A camera can
+  // project a target correctly while a door, the roof or a seat hides it.
+  const marks: Record<string, [number, number, RegExp][]> = {
+    dashboard: [
+      [309, 390, /^Steering column \/ Blue/], [510, 358, /^Dashboard \/ LCD/],
+      [512, 168, /Mirror glass/], [116, 401, /^Front door L/], [900, 403, /^Front door R/],
+      [284, 604, /^Left front seat/], [744, 605, /^Right front seat/],
+      [256, 521, /Carpet/], [713, 530, /Carpet/], [510, 521, /^Center console/],
+    ],
+    driver: [
+      [449, 371, /^Steering column \/ Blue/], [448, 139, /^Steering column \/ Wheel skin/],
+      [368, 207, /^Dashboard \/ Instrument/], [543, 210, /^Dashboard \/ Instrument/],
+      [841, 263, /^Dashboard \/ LCD/], [772, 111, /^Dashboard \/ LCD/],
+    ],
+    'center-stack': [
+      [513, 66, /LCD black/], [513, 244, /LCD blue/], [371, 406, /Instrument/],
+      [645, 407, /Instrument/], [517, 550, /Hazard/],
+      [393, 600, /Wheel skin/], [642, 600, /Wheel skin/],
+    ],
+    'front-seats': [
+      [918, 156, /^Front seatback L \/ Seat cloth/], [649, 90, /^Front seatback R \/ Seat cloth/],
+      [118, 442, /^Steering column \/ Blue/], [235, 448, /^Center console/],
+      [512, 419, /^Console lid/], [274, 193, /^Front door R/], [781, 355, /^Front seatback L/],
+    ],
+    'passenger-dash': [
+      [190, 270, /^Steering column \/ Blue/], [439, 249, /LCD blue/], [919, 317, /^Dashboard/],
+      [659, 418, /^Glove box/], [389, 465, /^Center console/], [65, 270, /^Front door L/],
+    ],
+    'rear-seats': [
+      [790, 109, /^Rear seatback L \/ Seat cloth/], [585, 136, /^Rear seatback R \/ Seat cloth/],
+      [483, 68, /^Rear seatback R \/ Seat cloth/], [86, 174, /^Rear door R/],
+      [714, 279, /^Rear seatback L \/ Woven cloth/], [337, 443, /^Right bench cushion/],
+      [498, 603, /^Left bench cushion/],
+    ],
+    armrest: [
+      [585, 110, /^Console lid/], [629, 247, /^Console lid/],
+      [494, 431, /^Center console/], [205, 599, /^Center console/], [64, 618, /^Center console/],
+    ],
+    'engine-bay': [
+      [513, 295, /^Engine cover/], [512, 334, /^Engine cover/], [558, 410, /Cover ribs/],
+      [958, 517, /^Washer bottle/], [717, 288, /^Brake fluid reservoir/],
+      [118, 383, /^ABS hydraulics/], [83, 489, /^Air box lid/], [221, 566, /^Air inlet and duct/],
+    ],
+  }
+  const shells = (await surfacesFor(/^(?!Rim |Roof rail )/)).filter(
+    (s) => !/ \/ (Side tint|Rear tint|Windshield)$/.test(s.name)
+  )
+  for (const view of references.filter((v) => v.group !== 'Exterior' && v.id !== 'cargo')) {
+    const hit = sightlines(registeredSurfaces(shells, view), view.id)
+    for (const [x, y, expected] of marks[view.id]) {
+      const first = hit(x, y)[0]
+      assert.match(first ?? '', expected, view.id + ' ' + x + ', ' + y + ' sees ' + first)
+    }
+  }
+})
+
+test('rear door openings have a painted return up to the quarter window', async () => {
+  // Look through the open doors from either side. The luggage closeout
+  // and headlining must remain inboard of the exposed steel pressing.
+  const panels = await surfacesFor(/^(Wheelhouse R|Pillars |Underbody|Rear gate frame|Quarter |Rear seatback )/)
+  const ray = new Raycaster()
+  for (const side of [-1, 1]) {
+    const hand = side > 0 ? 'L' : 'R'
+    ray.ray.direction.set(0, 0, -side)
+    for (const x of [3373, 3387, 3411, 3438, 3463, 3480]) {
+      for (const z of [851, 998, 1064, 1097, 1112, 1130, 1150, 1178]) {
+        ray.ray.origin.set((x - 2312.5) / 1000, z / 1000, 1.25 * side)
+        const first = ray.intersectObjects(panels, false)[0]?.object.name
+        assert.equal(first, 'Wheelhouse R' + hand + ' / Crystal White Pearl', hand + ' jamb at ' + x + ', ' + z)
+      }
+    }
+  }
+})
+
+test('the trunk opening maintains the published clear widths and lift-over height', async () => {
+  const { points } = await positionsFor('Rear gate frame', 'Weatherstrip')
+  const opening = (z: number) => {
+    const slice = points.filter((p) => Math.abs(p.y - z) < 4)
+    const lip = (side: number) => Math.min(...slice.map((p) => p.z * side).filter((w) => w > 0))
+    return lip(-1) + lip(1)
+  }
+  assert(Math.abs(opening(1060) - 51.2 * 25.4) < 2)
+  assert(Math.abs(opening(851) - 49.5 * 25.4) < 2)
+  const tubs = (await positionsFor('Rear gate frame', 'Load liner')).points.filter(
+    (p) => p.x > 1150 && p.x < 1580 && p.y > 780,
+  )
+  assert(Math.abs(2 * Math.min(...tubs.map((p) => Math.abs(p.z))) - 43.3 * 25.4) < 1)
+  const floor = new Box3().setFromPoints((await positionsFor('Cargo cover', 'Cargo carpet')).points)
+  assert(Math.abs(floor.getSize(new Vector3()).x - 35.7 * 25.4) < 1)
+  assert(Math.abs(floor.max.y - 28.4 * 25.4) < 1)
+})
+
+test('the open gate has finished jambs with no view into the lamp pockets or wheel wells', async () => {
+  const bodies = await surfacesFor(
+    /^(Lamp surround |Rear gate frame|Rear bumper|Tail light |Quarter |Wheelhouse |Tire R|Fuel filler|Underbody|Luggage tub|Cargo shade|Rear seatback |Cargo cover)/,
+  )
+  const lookup = sightlines(bodies, 'cargo')
+  for (const x of [889, 900, 913]) {
+    for (const y of [309, 351, 381, 412]) {
+      assert.match(lookup(x, y)[0], /^Lamp surround R /)
+      assert.match(lookup(1024 - x, y)[0], /^Lamp surround L /)
+    }
+  }
+  const points = [
+    [738, 437],
+    [820, 186],
+    [866, 504],
+    [874, 458],
+    [897, 316],
+  ]
+  for (let x = 756; x < 917; x += 17) for (let y = 294; y <= 500; y += 17) points.push([x, y])
+  for (const [u, v] of points) {
+    for (const x of [u, 1024 - u]) {
+      const hit = lookup(x, v)[0]
+      assert.match(
+        hit ?? '',
+        /^(Lamp surround |Rear gate frame|Rear bumper|Quarter |Cargo shade|Rear seatback |Cargo cover)/,
+        x + ', ' + v + ' exposed ' + hit,
+      )
+    }
+  }
+})
 
 test('the rear lamp cases stay behind the painted brow and unbroken upper shoulders', async () => {
   const lookup = sightlines(await surfacesFor(/^(Gate light|Tail light|Liftgate|Quarter)\b/), 'rear')
@@ -320,7 +507,10 @@ test('the rear lamp cases stay behind the painted brow and unbroken upper should
 
 test('the rear indicators show through the clear ribs on both sides', async () => {
   const rear = sightlines(await surfacesFor(/^Tail light /), 'rear')
-  for (const [hand, x, y] of [['L', 217, 283], ['R', 804, 284]] as const) {
+  for (const [hand, x, y] of [
+    ['L', 217, 283],
+    ['R', 804, 284],
+  ] as const) {
     // Sample across the flutes, rather than relying on one fortuitous
     // sightline between them. Both amber and clear surfaces must show.
     let amber = 0
@@ -364,9 +554,15 @@ test('the cover and projector are visible through both headlamp apertures', asyn
   }
   // The lower mounting foot used to sit in front of the chrome barrel.
   const front = sightlines(shells, 'front')
-  for (const [x, hand] of [[778, 'L'], [245, 'R']] as const) {
+  for (const [x, hand] of [
+    [778, 'L'],
+    [245, 'R'],
+  ] as const) {
     for (const y of [353, 354, 355]) {
-      assert(front(x, y)[1]?.startsWith('Projector ' + hand + ' / '), 'bracket in front of ' + hand + ' optic')
+      assert(
+        front(x, y)[1]?.startsWith('Projector ' + hand + ' / '),
+        'bracket in front of ' + hand + ' optic',
+      )
     }
   }
 })

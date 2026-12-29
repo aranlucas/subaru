@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { Object3D, PerspectiveCamera, Vector3 } from 'three'
+import { Mesh, Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { overviewOffset } from '../src/vehicle/explosion'
 import { frontLamps, pieceLabel } from '../src/vehicle/callouts'
 import { lane, travel, visibility } from '../src/vehicle/transition'
-import { Assembly, detailLayout, motionIds, steerFront } from '../src/vehicle/mechanics'
+import { Assembly, comparisonPose, detailLayout, inPhoto, motionIds, seatPosition, steerFront } from '../src/vehicle/mechanics'
 import { makeLinkages } from '../src/vehicle/linkages'
 import { references } from '../src/vehicle/reference'
 
@@ -130,11 +130,13 @@ test('all movable panels have working pivots or slides and attached glass and la
       assert.equal(get(door + ' window ' + side).data.mount, get(door + ' door ' + side).data.motion)
 })
 
-test('liftgate struts meet the fixed body and moving eye through the full swing', () => {
+test('liftgate struts and wiring boots meet the fixed body and moving eye through the full swing', () => {
   const hatch = get('Liftgate')
   const hood = get('Bonnet')
-  const { stayEye, stayFoot } = hatch.data
-  assert(stayEye && stayFoot)
+  const { stayEye, stayFoot, loomFeet, loomEyes } = hatch.data
+  assert(stayEye && stayFoot && loomFeet && loomEyes)
+  assert.equal(loomFeet.length, 6)
+  assert.equal(loomEyes.length, 6)
   assert(Math.abs(2 * stayFoot[2] - 1.131) < 1e-6)
   const hardware = makeLinkages(
     new Map([
@@ -143,6 +145,8 @@ test('liftgate struts meet the fixed body and moving eye through the full swing'
     ]),
   )
   try {
+    const boots = hardware.root.children.filter((node): node is Mesh => node.name === 'Liftgate wiring boot')
+    assert.equal(boots.length, 2)
     for (let frame = 0; frame <= 100; frame++) {
       hatch.articulation(frame / 100)
       hatch.position()
@@ -161,6 +165,15 @@ test('liftgate struts meet the fixed body and moving eye through the full swing'
         assert(foot.distanceTo(end(piston, 1)) < 1e-6)
         assert(end(cylinder, 1).distanceTo(end(piston, -1)) < 1e-6)
         assert(Math.abs(cylinder.scale.y + piston.scale.y - eye.distanceTo(foot)) < 1e-6)
+        const vertices = boots[index].geometry.getAttribute('position')
+        const cuff = (at: number) => {
+          const sum = new Vector3()
+          for (let j = 0; j < 12; j++) sum.add(new Vector3().fromBufferAttribute(vertices, at + j))
+          return sum.divideScalar(12)
+        }
+        const socket = new Vector3().fromArray(loomEyes, index * 3).applyMatrix4(hatch.rotation)
+        assert(cuff(0).distanceTo(new Vector3().fromArray(loomFeet, index * 3)) < 1e-6)
+        assert(cuff(vertices.count - 12).distanceTo(socket) < 1e-6)
       }
     }
     hardware.update(false)
@@ -196,10 +209,29 @@ test('registered cameras put hubs and emblems within five pixels of the photogra
       [opposite(r), 601.41, 493.02],
       [rear, 196, 258],
     ],
+    'front-passenger': [
+      [opposite(f), 397.74, 484.31],
+      [opposite(r), 82.95, 418.99],
+      [front, 812.5, 322.5],
+    ],
+    'rear-driver': [
+      [f, 81.35, 439.55],
+      [r, 415.32, 495.86],
+      [rear, 820, 255],
+    ],
+    passenger: [
+      [opposite(f), 808.83, 442.91],
+      [opposite(r), 225.9, 446.85],
+    ],
+    cargo: [
+      [[2.2905, 0.683, 0], 511, 570],
+      [[2.2675, 0.683, -0.616], 849, 568],
+      [[2.2675, 0.683, 0.616], 174, 568],
+    ],
     front: [[front, 512, 346]],
     rear: [[rear, 510, 248]],
   }
-  for (const view of references) {
+  for (const view of references.filter((v) => v.group === 'Exterior' || v.id === 'cargo')) {
     const { width, height } = view
     const camera = new PerspectiveCamera(view.fov, width / height)
     camera.position.fromArray(view.eye)
@@ -216,9 +248,73 @@ test('registered cameras put hubs and emblems within five pixels of the photogra
     }
   }
 })
+test('interior photo framing and moving parts stay isolated from the assembled view', () => {
+  const views = references.filter((view) => view.group !== 'Exterior')
+  const actions: Record<string, string[]> = {
+    cargo: ['hatch'], dashboard: [], driver: [], 'center-stack': [],
+    'front-seats': ['frontL'], 'passenger-dash': ['frontR'],
+    'rear-seats': ['rearL'], armrest: ['frontL', 'console'], 'engine-bay': ['hood'],
+  }
+  assert.deepEqual(new Set(views.map((v) => v.id)), new Set(Object.keys(actions)))
+  assert.equal(new Set(references.map((v) => v.source)).size, references.length)
+  for (const view of views) {
+    const pose = comparisonPose(view)
+    assert.deepEqual(pose.open, actions[view.id])
+    assert(!pose.exploded && !pose.pins && pose.part === null)
+    for (const id of pose.open) assert(Array.from(components.values()).some((g) => g.data.motion === id))
+    for (const seat of ['Front seatback L', 'Front seatback R']) {
+      assert(get(seat))
+      assert(inPhoto(seat))
+      if (view.id === 'dashboard') assert(!inPhoto(seat, view))
+      if (view.id === 'front-seats') assert(inPhoto(seat, view))
+    }
+    assert(inPhoto('Dashboard', view))
+    // A later photo change or a clicked control may mutate the old pose.
+    pose.open.splice(0)
+    assert.deepEqual(comparisonPose(view).open, actions[view.id])
+  }
+})
+test('studio seat adjustments keep the backrests on the runners and do not leak into the orbit view', () => {
+  for (const [base, back, x, z] of [
+    ['Left front seat', 'Front seatback L', .1025, .381],
+    ['Right front seat', 'Front seatback R', .0635, -.381],
+  ] as const) {
+    const pivot = new Vector3(x, .681, z)
+    for (const photo of references) {
+      const seat = seatPosition(base, photo)
+      const backrest = seatPosition(back, photo)
+      if (!seat || !backrest) {
+        assert.equal(seat, backrest, photo.id + ' shifts only half the seat')
+        continue
+      }
+      const pin = pivot.clone().applyMatrix4(seat)
+      assert(pin.distanceTo(pivot.clone().applyMatrix4(backrest)) < 1e-7, photo.id + ' detached ' + back)
+      assert(Math.abs(pin.x - pivot.x) < .15 && pin.y === pivot.y && pin.z === pivot.z)
+      const top = new Vector3(x + .2, 1.35, z).applyMatrix4(backrest)
+      if (photo.id === 'armrest' && base === 'Left front seat') assert(top.y < 1.1)
+      if (photo.id === 'rear-seats' && base === 'Right front seat') assert(pin.x < pivot.x)
+    }
+    assert.equal(seatPosition(base), undefined)
+    assert.equal(seatPosition(back), undefined)
+  }
+})
+
+test('the cargo comparison opens only the liftgate, with lamp covers on the fixed quarters', () => {
+  const cargo = references.find((view) => view.id === 'cargo')!
+  assert.deepEqual(comparisonPose(cargo).open, ['hatch'])
+  for (const hand of ['L', 'R']) {
+    const surround = get('Lamp surround ' + hand)
+    assert.equal(surround.data.mount, undefined)
+    assert.equal(surround.data.motion, undefined)
+    const quarter = get('Quarter ' + hand)
+    assert(overviewOffset(quarter).equals(overviewOffset(surround)))
+    assert.equal(lane(quarter, true), lane(surround, true))
+  }
+})
 test('gallery steering turns each front stack rigidly about its own kingpin', () => {
   assert.equal(steerFront(), undefined)
-  for (const view of references.filter((v) => v.id !== 'front-angle')) assert.equal(steerFront(view), undefined)
+  for (const view of references.filter((v) => v.id !== 'front-angle'))
+    assert.equal(steerFront(view), undefined)
   const turn = steerFront(references.find((v) => v.id === 'front-angle'))
   assert(turn)
   const angles = []

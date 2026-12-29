@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { partInfo,partsOf,systems,systemIds,findParts,parts,partIds,type PartId } from '../data/catalog'
 import { forecast,currentMileage,shortDate,mileage,ruleText,workFor,workLabel,type Entry } from '../data/maintenance'
-import { initialPose,motionIds,movingParts,toggleMotion,type Motion,type Pose } from '../vehicle/mechanics'
+import { comparisonPose,initialPose,motionIds,movingParts,toggleMotion,type Motion,type Pose } from '../vehicle/mechanics'
 import { fasciaPieces,pieceLabel } from '../vehicle/callouts'
 import { PhotoMatch } from './PhotoMatch'
 import type { Reference } from '../vehicle/reference'
@@ -147,7 +147,7 @@ export default function Vehicle(props:Props){
     setPose(p=>({...p,part:null,exploded:false,open:toggleMotion(p.open,id)}))
   }
   useLayoutEffect(()=>{
-    ui.current={actions,pose:photo?{...initialPose,pins:false,photo}:pose,settings:photo?{...book.settings,...factoryFinish}:book.settings}
+    ui.current={actions,pose:photo?comparisonPose(photo):pose,settings:photo?{...book.settings,...factoryFinish}:book.settings}
     if(part!==pose.part){
       if(!pose.part&&part)returnPose.current=pose
       setPose(p=>part?{...p,part,exploded:true,amount:1,open:[]}:

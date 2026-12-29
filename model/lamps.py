@@ -69,44 +69,48 @@ def badge(center, normal, width, height, scale=1):
 
 def grille():
     section('Grille','body',(-1025,0,52),'frontBumper')
-    outer = [(-478,913),(-427,990),(0,997),(427,990),(478,913),(388,674),
-             (345,648),(0,638),(-345,648),(-388,674)]
+    outer = [(-478,909),(-424,989),(0,997),(424,989),(478,909),(391,676),
+             (347,643),(0,640),(-347,643),(-391,676)]
     # Extrude a hollow grille frame. The louvres have a front edge and
     # a shadowed return, so the fins behind them are visible at grazing angles.
-    profile=densify(rounded(outer,42,8),11,True)
+    profile=densify(rounded(outer,[17,34,8,34,17,39,32,12,32,39],10),11,True)
     def rim(scale,depth):
         return [fascia(p.x*scale,826+(p.y-826)*(1+(scale-1)*2.025),depth) for p in profile]
     for mat,points in [
         ('Trim',[(.986,-22),(1,1),(1,8),(.989,13)]),
-        ('Chrome',[(.989,13),(.979,16),(.951,17),(.938,14)]),
-        ('Air guide',[(.938,14),(.932,10),(.911,3),(.872,-27)])]:
+        ('Frame chrome',[(.989,13),(.979,16),(.945,17),(.929,14)]),
+        ('Air guide',[(.929,14),(.917,10),(.901,3),(.872,-27)])]:
         grid(mat,[rim(*p) for p in points],True,outside=-BACK)
     tube('Gap',rim(1,6),3.1,8,True)
-    tube('Alloy',rim(.977,16),2.8,7,True)
-    tube('Smoked chrome',rim(.932,10),2,7,True)
+    tube('Frame chrome',rim(.981,16),1.6,7,True)
+    tube('Smoked chrome',rim(.918,10),2,7,True)
     # Upper insert under the latch, with a real open area behind the bars.
     skin('Air guide',[(-408,975),(408,975),(451,916),(423,888),(0,832),(-425,888),(-451,916)],2,r=19)
     # The folded surround meets the shroud above the condenser.
     grid('Air guide',[rim(.917,5),rim(.887,-9),rim(.835,-39)],True,outside=-BACK)
     for j in range(6):
-        z=705+j*32
-        w=338+16*j
+        z=695+j*33.1
+        w=361+j*12.4
         def bar(u,h,d):
-            return fascia(u,z+h+abs(u/w)**1.5*11,d)
-        grid('Slat',[[bar(x,h,d) for x in seq(62,-w,w)] for h,d in [
-                (-10,-28),(-8,12),(-4,22),(3,23),(6,20),(9,-25)]],outside=-BACK)
-        tube('Louver edge',[bar(u,4,21.8) for u in seq(43,-w,w)],1.09,6)
-        for side in [-1,1]:
-            for p0 in [71,171,264]:
-                # Staggered mask over the leading edge of each louvre.
-                a=side*(p0+7*j)
-                fin=[(-14,-3),(-6,8),(10,8),(18,-3)]
-                face('Slat',[bar(a+dw,dz,24.5) for dw,dz in fin],-BACK)
-                tube('Louver edge',[bar(a+dw,dz,24.7) for dw,dz in fin],.77,5)
+            rise=14*(abs(u)/385)**1.53
+            return fascia(u,z+h+rise,d)
+        # A raised rectangular detent interrupts each bright edge. Its
+        # shallow ramp is part of the louvre, including the lower return.
+        tabs=[82+5*j,172+6*j,276+6*j]
+        stations=sorted(set(seq(52,0,w)+[x+dx for x in tabs for dx in [-23,-17,-12,12,17,23]]))
+        span=[-x for x in reversed(stations[1:])]+stations
+        def fin(x,h,d,offset):
+            gap=min(abs(abs(x)-tab) for tab in tabs)
+            step=1-ease((gap-12)/11)
+            return bar(x,h+offset*step,d+step*2)
+        grid('Slat',[[fin(x,h,d,step) for x in span] for h,d,step in [
+              (-9,-34,0),(-6,13,0),(-3,19,0),(2,21,5),(5,17,7),(7,-32,4)]],outside=-BACK)
+        grid('Louver edge',[[fin(x,h,d,step) for x in span] for h,d,step in
+              [(-1,21,0),(.55,21.8,5),(2.5,20.5,6),(3.6,18.8,6)]],outside=-BACK)
     for sg in [-1,1]:
         for k in range(4):
-            a=34+k*86
-            p=[fascia(sg*(a+(z-690)*(.034+.045*k)),z,-23) for z in seq(19,658,917)]
+            a=80+k*85
+            p=[fascia(sg*(a+(z-690)*(.034+.019*k)),z,-38) for z in seq(19,658,917)]
             grid('Air guide',[[v+V((d,b,0)) for d,b in [(-17,-3),(-18,3),(11,5),(11,-5)]]
                          for v in p],True)
         for w in [66,192,337,401]:
@@ -119,29 +123,30 @@ def grille():
             p=fascia(w*sg,662,-15)
             block('Satin',p,(32,19,15),3)
             block('Gloss',p-UP*9+BACK*4,(9,15,17),2)
-    for sg in [-1,1]:
-        # Taper the chrome blades into the perimeter return. At the ends
-        # the cap and the black lower reveal share a folded edge.
-        def wing(u,v,d):
-            a=ease((u-210)/210)
-            depth=mix(d,9+(d-36)*.65,a)
-            z=mix(864+36*ease((u-81)/382),933+14*ease(u/399),v)
-            return fascia(sg*u,z,depth)
-        span=seq(43,65,423)
-        base=[[wing(u,v,d) for u in span] for v,d in
-              [(-.06,-14),(-.06,36),(0,41),(.11,42),(.94,42),(1,38),(1,-12)]]
-        grid('Gloss',base,outside=-BACK)
-        for n in [0,-1]:
-            face('Gloss',[row[n] for row in base])
-        span=seq(44,91,413)
-        grid('Chrome',[[wing(u,v,d) for u in span] for v,d in
-             [(.128,38),(.158,44),(.229,45),(.89,44),(.939,42),(.947,35)]],outside=-BACK)
-        tube('Alloy',[wing(u,.205,45.12) for u in span],1.7,7)
-        strip('Gloss',[(0,824),(78,832),(126,861),(194,864)],38,4.3,sg)
+    # One die-formed wing sweeps beneath the badge. Both halves meet
+    # on the centreline and the turned ends tuck into the outer frame.
+    lower=[(0,816),(44,820),(73,828),(95,841),(114,856),(132,865),
+           (225,875),(348,890),(410,897),(431,902)]
+    upper=[(0,835),(42,838),(67,849),(85,859),(96,873),(105,895),
+           (110,918),(114,932),(118,936),(159,937),(363,941),
+           (395,940),(407,934),(420,918),(431,902)]
+    ws=sorted(set(seq(60,0,431)+[u for u,z in upper+lower]))
+    span=[-u for u in reversed(ws[1:])]+ws
+    def wing(u,v,d):
+        w=abs(u)
+        height=mix(curve(lower,w),curve(upper,w),v)
+        depth=mix(d,11+(d-42)*.6,ease((w-180)/251))
+        return fascia(u,height,depth+9*ease((191-w)/138))
+    # Black injection-moulded carrier sits under the rolled metal lip.
+    grid('Gloss',[[wing(u,v,d)-UP*lift for u in span] for v,d,lift in [
+         (0,-11,11),(0,34,11),(0,41,6),(0,42,0),(1,39,-3),(1,31,-6),(1,-9,-6)]],outside=-BACK)
+    grid('Wing chrome',[[wing(u,v,d) for u in span] for v,d in [
+          (0,37),(0,43),(.062,44),(.15,45),(.73,44.5),(.944,43.8),(1,42),(1,33)]],outside=-BACK)
+    tube('Frame chrome',[wing(u,.065,44.35) for u in span],1.35,7)
     # A moulded plinth joins the emblem to the angled centre bars.
     grid('Gloss',[[V((x,y,892+z)) for y,z in circle(r,64,r*.542)]
-                  for x,r in [(95,106),(79,114),(47,114),(34,109),(24,97),(23,82)]],True)
-    badge((26.72,0,892),-BACK,165,84)
+                  for x,r in [(124,98),(87,105),(47,105),(34,101),(24,94),(23,82)]],True)
+    badge((26.09,0,892),-BACK,160,81)
 
 
 def turn_signal(sg):
@@ -172,7 +177,7 @@ def turn_signal(sg):
             fan('Chrome' if (i+j)%4 else 'Smoked chrome',points,center,-BACK)
     bulb=f(629,871,-15)
     oval('Amber',bulb,(12,14,19),24,16)
-    for i in [2,3,5,6,8,10]:
+    for i in [1,2,3,4,6,8,10,11]:
         u=i/13
         h=.15+.052*cos(i)
         # Amber glints in the flutes, flush with the mirror facets.
@@ -193,6 +198,8 @@ def turn_signal(sg):
         u=i/20
         tube('Smoked chrome' if i%3==0 else 'Prism',[prism(u,v,.71) for v in seq(7)],.92,6)
     strip('Chrome',[(570,818),(664,819),(690,828),(709,905)],-5,2.36,surface=f)
+    for j in range(3):
+        strip('Prism',[(572,824+j*3.8),(626,825+j*3.8),(658,826+j*3.8)],-6.5+j*.43,.85,surface=f)
 
 
 def projector(sg, f):
@@ -233,6 +240,15 @@ def projector(sg, f):
                             (36,12.3),(34,11.6),(31.4,8.4),(31.3,3)],88)
     ring('Smoked chrome',c+normal*5,normal,46.1,.68,88,8)
     ring('Optic',c+normal*10.25,normal,39,.62,88,8)
+    # Shallow crimp tabs alternate with the dark faces of the inner
+    # optical shroud, catching the light at different angles on orbit.
+    u,v,_=basis(normal)
+    for j in range(20):
+        a=j*tau/20
+        def lug(r,theta,h):
+            return c+normal*h+r*(u*cos(theta)+v*sin(theta))
+        face('Optic' if j%5 else 'Chrome',[lug(44,a-.054,9),lug(45,a+.04,9.4),
+             lug(37,a+.056,12.1),lug(37,a-.035,12.45)],normal)
     ring('Chrome',c+normal*12,normal,33.4,1.13,88,8)
     ring('Gloss',c+normal*11.2,normal,31.7,.74,88,8)
     disc('Lamp',c+normal*6.7,normal,31,2.6,56,1)
@@ -289,28 +305,31 @@ def headlamps():
         border=[(885,823),(932,933),(1040,973),(993,885),(938,838)]
         reveal=lens('Gloss',border,-8,7)
         grid('Gloss',[reveal,[p+RIGHT*sg*9 for p in reveal]],True)
-        marker=[(909,839),(947,916),(1022,947),(992,891),(946,851)]
+        marker=[(924,849),(958,906),(1016,935),(992,891),(949,856)]
         lens('Copper',marker,-6.4,5)
         for j in range(18):
             v=j/17
-            w=912+37*v
-            z=842+16*v
-            b=947+72*v
-            h=915+29*v
+            w=924+29*v
+            z=851+12*v
+            b=959+55*v
+            h=904+28*v
             for j0,j1 in [(0,.436),(.55,1)]:
                 # Short vertical flutes are set into each prismatic cell.
                 path=[(mix(w,b,t),mix(z,h,t)) for t in seq(7,j0,j1)]
                 line('Amber' if j%3 else 'Copper',path,-5.1,1.49)
-        line('Copper',[(928,879),(963,892),(993,902)],-3.2,1.65)
+        line('Copper',[(937,879),(963,889),(992,900)],-3.2,1.65)
+        # The dark web splits the two moulded arrays in the side lens.
+        line('Gloss',[(939,879),(964,889),(996,902)],-2.5,2.2)
+        line('Smoked chrome',[(957,914),(987,923),(1020,933)],-5,2.6)
         # Signature folded guide, pale top eyebrow, corner prisms and a
         # finely ribbed return. The strip has width and flat facets.
         # The light pipe has a satin upper face and a narrow chrome return
         # beneath it. Each rail follows the curved edge of the outer lens.
         def brow(w,k,d):
             start=lamp_edge(w,True)
-            width=min(35+9*ease((w-782)/102),(w-523)*.53,(1061-w)*1.34)
-            offset=(3+11*ease((w-664)/175))*ease((1061-w)/35)
-            return f(w,start-1.8-offset-width*k,d)
+            width=min(32+9*ease((w-776)/127),(w-523)*.5,(1061-w)*1.09)
+            offset=(8+10*ease((w-635)/166))*ease((1061-w)/33)
+            return f(w,start-1.8-offset-width*k,d-1.3)
         brow_stations=seq(96,526,1059)
         grid('Gloss',[edge(True,-2),[brow(w,0,-3) for w in LAMP_WS]],outside=-BACK)
         for mat,profile in [('Gloss',[(0,-4),(.12,-1.1)]),
@@ -323,9 +342,9 @@ def headlamps():
         # pipe. Across the bend the paired rails turn together, so no
         # separate pieces can poke through its face or leave open joints.
         inner=spline([(673,811),(703,809),(753,811),(801,818),(818,824),
-                      (830,837),(849,880),(872,930),(879,941),(892,951)],6)
+                      (833,839),(853,885),(876,927),(885,942),(899,951)],6)
         outer=spline([(673,805),(700,795),(753,795),(807,802),(838,810),
-                      (859,826),(881,870),(909,924),(923,942),(944,958)],6)
+                      (856,829),(880,875),(905,921),(918,942),(941,956)],6)
         def return_rail(v,h):
             row=[]
             for a,b in zip(inner,outer):

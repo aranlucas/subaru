@@ -1,10 +1,64 @@
 """Native inspection scene. Keep lights and keyframes out of the web asset."""
-from math import radians, tan
+from math import atan2, radians, tan
+import re
 from pathlib import Path
 import json
 import bpy
 from mathutils import Vector, Quaternion
 from motion import HINGES, ATTACHED
+
+
+def photo_timeline(scene, cameras, set_ups):
+    """Still frames after the normal mechanical cycle. Native camera markers
+    switch lenses and animate the same assemblies as the browser viewer."""
+    scene.frame_set(144)
+    scene.frame_end=144+len(cameras)
+    scene.timeline_markers['Closed'].camera=scene.camera
+    wheels=re.compile(r'^(?:Tire|Rim|Steel wheel|Wheel cover|Lug nuts|Hub|Knuckle|Disc|Caliper|Inner pad|Outer pad) (F[LR])$')
+    movers={obj.name:obj for obj in scene.objects if wheels.match(obj.name) or
+            obj.name in ('Front seatback L','Front seatback R','Left front seat','Right front seat')}
+    homes={name:obj.location.copy() for name,obj in movers.items()}
+
+    def pose(name,frame,pivot,axis,angle,slide=0.):
+        obj=movers[name]
+        q=Quaternion(axis,angle)
+        p=Vector(pivot)
+        obj.rotation_mode='QUATERNION'
+        obj.rotation_quaternion=q
+        obj.location=p+q@(homes[name]-p)+Vector((slide,0,0))
+        for prop in ('location','rotation_quaternion'):
+            obj.keyframe_insert(data_path=prop,frame=frame,group='Photo alignment')
+
+    for frame,key in enumerate([None,*cameras],start=144):
+        shot=set_ups.get(key,{})
+        if key is not None:
+            camera=cameras[key]
+            camera.data.clip_start=shot.get('near',.018)
+            marker=scene.timeline_markers.new(camera.data.name,frame=frame)
+            marker.camera=camera
+            for name,(motion,_,(x,y,z),angle) in HINGES.items():
+                obj=scene.objects[name]
+                turn=angle if motion in shot.get('open',()) else 0
+                obj.rotation_quaternion=Quaternion((x,-z,y),radians(turn))
+                obj.keyframe_insert(data_path='rotation_quaternion',frame=frame)
+        steer=radians(shot.get('steering',0))
+        outer=atan2(2.67,2.67/tan(steer)+1.468) if steer else 0
+        for name,obj in movers.items():
+            wheel=wheels.match(name)
+            if wheel:
+                left=wheel.group(1)=='FL'
+                pivot=(-1.3475,-.734 if left else .734,.351)
+                pose(name,frame,pivot,(0,0,1),-steer if left else -outer)
+            else:
+                obj.hide_viewport=obj.hide_render=name in shot.get('cutaway',())
+                for prop in ('hide_viewport','hide_render'):
+                    obj.keyframe_insert(data_path=prop,frame=frame,group='Photo alignment')
+                driver=shot.get('driverSeat',{})
+                angle=driver.get('recline',0) if name=='Front seatback L' else 0
+                slide=(shot.get('passengerSlide',0) if name in ('Front seatback R','Right front seat')
+                       else driver.get('slide',0))
+                pose(name,frame,(.1025,-.381,.681),(0,1,0),radians(angle),slide)
+    scene.frame_set(1)
 
 
 def prepare():
@@ -43,12 +97,13 @@ def prepare():
     scene.render.film_transparent = True
     scene.world = bpy.data.worlds.new('Ambient')
     scene.world.color = (.32,.32,.32)
-    # Share all five registered inspection cameras with Three.js.
+    # Share the registered inspection cameras with Three.js.
     # Web Y-up maps to Blender Z-up and positive Z points to the driver.
     poses=Path(__file__).resolve().parents[1]/'src'/'vehicle'/'cameras.json'
     def to_blender(xyz):
         x,y,z=xyz
         return x,-z,y
+    cameras={}
     for key,view in json.loads(poses.read_text()).items():
         camera=bpy.data.cameras.new(view['label'])
         aspect=view['width']/view['height']
@@ -57,9 +112,12 @@ def prepare():
         # film gate to its height before computing focal length.
         camera.lens=camera.sensor_width/(2*aspect*tan(radians(view['fov'])*.5))
         obj=aim(camera,to_blender(view['eye']),to_blender(view['target']))
+        obj.name='View / '+view['label']
         obj.rotation_euler.rotate_axis('Z',view['roll'])
+        cameras[key]=obj
         if key=='front-angle':
             scene.camera=obj
+    photo_timeline(scene,cameras,json.loads(poses.with_name('studioPoses.json').read_text()))
     for name, point, width, height, energy in [
             ('Softbox', (-3,-3,5), 5.4, 2.3, 460),
             ('Fill', (-2,3,3), 4, 3, 270),

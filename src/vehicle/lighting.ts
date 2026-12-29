@@ -7,10 +7,11 @@ import {
 } from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 
+import { cabinFinish, cabinResponse } from './cabinMaterials'
 import { finishes, type Finish } from '../data/finish'
 export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
-type FinishType = 'lampCase' | 'lightPipe' | 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens'
+type FinishType = 'interior' | 'garnish' | 'carpet' | 'wing' | 'frame' | 'louver' | 'ceramic' | 'reveal' | 'lampCase' | 'lightPipe' | 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens'
 const vertex = /* glsl */ `
   varying vec2 vXZ;
   void main(){
@@ -67,7 +68,7 @@ function contactPatch(tire: boolean) {
               // In profile a low, broad bank casts the shadow across
               // the floor beyond the rocker panel.
               vec2 floorPoint=ground/(1.-ground.y/abs(cameraPosition.z));
-              floorPoint.y+=1.78;
+              floorPoint.y=floorPoint.y*1.91+.92;
               float soft=rect(floorPoint,vec2(1.995,2.146),1.25);
               float lateral=smoothstep(1.41,2.14,abs(floorPoint.x));
               float softness=mix(.515,.39,lateral);
@@ -102,10 +103,18 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         lampPoint = position * length(modelMatrix[0].xyz);`)
       shader.fragmentShader='varying vec3 lampPoint;\n'+shader.fragmentShader
     }
+    if(kind==='interior'){
+      shader.uniforms.finishCode={value:cabinFinish[m.name]}
+      shader.vertexShader='varying vec3 localPoint;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`#include <begin_vertex>
+        localPoint=position*length(modelMatrix[0].xyz);`)
+      shader.fragmentShader='uniform float finishCode; varying vec3 localPoint;\n'+shader.fragmentShader
+    }
+    shader.uniforms.cabin = panorama.userData.cabin
     shader.uniforms.treeLine = {value:panorama}
     shader.uniforms.studio = panorama.userData.studio
     shader.uniforms.assembled = panorama.userData.assembled
-    shader.fragmentShader = 'uniform sampler2D treeLine; uniform float studio; uniform float assembled;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader = 'uniform sampler2D treeLine; uniform float studio; uniform float cabin; uniform float assembled;\n'+shader.fragmentShader.replace(
       '#include <opaque_fragment>', /* glsl */ `
         vec3 eye = normalize(vViewPosition);
         float facing = clamp(dot(eye, normal), 0., 1.);
@@ -127,50 +136,67 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         forest=mix(forest,softbox,studio);
         float f = pow(1.-facing,4.);
         float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
-        ${kind === 'glass' || kind === 'windshield' ? `
-          float a = diffuseColor.a;
-          vec3 glassTint = mix(vec3(.012,.013,.015), vec3(.043,.055,.063), smoothstep(.1,1.,r.y));
-          float rear = smoothstep(.64,.725,a);
-          outgoingLight = .028*outgoingLight + glassTint*.51 + (.34-.205*rear+f*.54)*forest;
-          diffuseColor.a = clamp(a+.18*f+.11*dot(forest,vec3(.333)), .08,.97);
+        ${kind === 'interior' ? cabinResponse : kind === 'glass' || kind === 'windshield' ? `
+          float a=diffuseColor.a;
+          bool screenSide=abs(transformDirectionByInverseViewMatrix(normal,viewMatrix).z)>.64;
+          vec3 glassTint=mix(vec3(.012,.013,.015),vec3(.043,.055,.063),smoothstep(.1,1.,r.y));
+          float rear=smoothstep(.64,.725,a);
+          outgoingLight=.028*outgoingLight+.51*glassTint+(.34-.205*rear+.54*f)*forest;
+          diffuseColor.a=clamp(a+.18*f+.11*dot(forest,vec3(.333)),.08,.97);
           if(studio>.5){
-            float gradient = smoothstep(.01,.91,ray.y);
-            float band=1.-smoothstep(.015,.26,abs(worldPoint.y-1.263-.064*worldPoint.x));
-            float side=smoothstep(.52,.93,abs(ray.z));
-            float softshade=smoothstep(.04,.38,ray.y)*(1.-smoothstep(.48,.86,ray.y));
-            float corner=smoothstep(.75,1.61,worldPoint.x);
-            float haze=.007+.01*gradient+.01*skyStrip+.009*softshade;
-            float windowCard=band*(.51+.49*side)*(.041+.142*side);
-            float sweep=1.-smoothstep(.06,.74,abs(worldPoint.z+.52));
-            float reflection=(haze+windowCard)*(.84-.233*rear)+.024*sweep*gradient*rear;
-            // Broad, feathered studio scrim. Its reflection moves with
-            // the eye, leaving the interior visible below the horizon.
-            float panel=smoothstep(.13,.68,ray.y)*(1.-smoothstep(.75,1.1,ray.y));
-            float edgeCard=1.-smoothstep(.01,.25,abs(abs(ray.z)-.82));
-            reflection+=.067*side*panel+.025*edgeCard;
+            float high=smoothstep(1.29,1.635,worldPoint.y);
+            float oblique=smoothstep(.11,.49,abs(sight.z));
+            float reflection;
             ${kind==='windshield'?`
-              float rake=1.-smoothstep(.03,.45,abs(ray.z-.68));
-              float stripe=1.-smoothstep(.038,.21,abs(ray.z-.697));
-              float sunBand=smoothstep(1.442,1.62,worldPoint.y);
-              // Note how the long card breaks up at the corners of the
-              // compound curve. A single flat overlay would hide the pillars.
-              float spill=smoothstep(.32,.78,abs(worldPoint.z));
-              reflection=(.024+.019*panel+.018*rake+.071*stripe*panel+.079*spill*spill)
-                *(1.-.33*sunBand);
-              float sweepAngle=smoothstep(.11,.49,abs(sight.z));
-              a-=.135-.136*sunBand+.142*sweepAngle;
-              reflection+=.054*(1.-sweepAngle)*smoothstep(.26,.91,ray.y);
-              reflection*=1.-.43*sweepAngle;
-            `:''}
-            outgoingLight=vec3(reflection,reflection*.992,reflection*1.005);
-            diffuseColor.a=clamp(a-.088+.084*f+.016*side+.008*corner,.182,.729);
+              // The raked screen picks up a long flag across the top
+              // and the edge of each high softbox beside the pillars.
+              float flag=smoothstep(1.438,1.57,worldPoint.y);
+              float wing=smoothstep(.19,.728,abs(worldPoint.z));
+              float band=1.-smoothstep(.022,.16,abs(abs(ray.z)-.675));
+              float cloud=smoothstep(.18,.91,ray.y);
+              float bank=smoothstep(.37,.86,abs(sight.z))*smoothstep(.03,.481,worldPoint.z*sign(-sight.z));
+              reflection=(.049+.024*cloud+.132*band+.126*wing*wing+.21*bank)*(1.-.11*flag);
+              reflection+=.01*(1.-oblique)*cloud+.014*oblique;
+              float overhead=1.-smoothstep(.023,.063,abs(worldPoint.y-1.516+.039*wing));
+              float pillarFlag=1.-smoothstep(.01,.115,abs(abs(worldPoint.z)-.523));
+              reflection+=.084*overhead+.095*pillarFlag;
+              reflection*=.62+.33*oblique;
+              // The high, raked view past the open hood sees the ceiling
+              // diffuser in the glass, including the bright side returns.
+              float ceiling=smoothstep(.105,.325,sight.y)*smoothstep(.63,.92,-sight.x);
+              reflection+=ceiling*(.174+.186*wing+.144*band+.05*cloud);
+              a+=-.158-.093*oblique+.152*flag+.099*bank+.152*ceiling;
+            `:`
+              if(screenSide){
+                // A broad side diffuser and the dark upper barn door
+                // are reflected by the changing tumblehome of the glass.
+                float edge=1.-smoothstep(.42,.97,abs(ray.z));
+                float sideLight=smoothstep(-.12,.35,ray.y);
+                float slope=worldPoint.y-.046*worldPoint.x+.132*ray.x;
+                float diffuser=1.-smoothstep(1.269,1.648,slope);
+                float pillar=1.-smoothstep(.0,.28,abs(abs(ray.z)-.865));
+                reflection=.052+.124*diffuser+.043*sideLight+.037*edge+
+                           .029*pillar-.037*high;
+                reflection*=1.-.296*rear;
+                a-=.033+.009*rear+.063*diffuser;
+              }else{
+                // A lower, wider bank of light faces the backlight.
+                float pillar=smoothstep(.27,.63,abs(worldPoint.z));
+                float curved=smoothstep(-.016,.62,ray.y);
+                float rake=1.-smoothstep(.20,.69,abs(ray.z));
+                reflection=.03+.013*curved+.078*pillar+.011*rake+.055*oblique;
+                a-=.113-.099*high+.071*oblique;
+              }
+            `}
+            outgoingLight=vec3(reflection,reflection*.997,reflection*1.012);
+            diffuseColor.a=clamp(a+.11*f,.145,.82);
           }
           if(!gl_FrontFacing){
-            outgoingLight = .43*glassTint+.12*forest;
-            diffuseColor.a = .19 + .15*rear;
+            outgoingLight=.43*glassTint+.12*forest;
+            diffuseColor.a=.19+.15*rear;
             if(studio>.5){
-              outgoingLight=vec3(.009,.009,.011);
-              diffuseColor.a=.056+.064*rear;
+              outgoingLight=vec3(.011,.011,.012);
+              diffuseColor.a=mix(screenSide?.042:.097,.004,cabin);
             }
           }
         ` : kind === 'projector' ? `
@@ -188,6 +214,24 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             +forest*(.023+.29*edge)+vec3(.014,.029,.046)*arc;
           outgoingLight=optic+vec3(.5,.57,.69)*(spot+.74*glint)
             +totalEmissiveRadiance;
+        ` : kind === 'ceramic' ? `
+          // A ceramic band is opaque but carries the same moving
+          // reflections as the clear part of the adjoining window.
+          vec3 n=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+          float side=smoothstep(.7,.95,abs(n.z));
+          float sheen=smoothstep(.09,.74,ray.y);
+          float high=smoothstep(1.21,1.617,worldPoint.y);
+          vec3 neutral=vec3(.994,.994,1.019);
+          outgoingLight=neutral*(.012+.003*side)+forest*(.079+.19*f);
+          if(studio>.5){
+            float strip=1.-smoothstep(.04,.22,abs(abs(ray.z)-.897));
+            outgoingLight=neutral*(.041+.018*sheen+.027*side*strip+.024*side*high+.027*f);
+          }
+        ` : kind === 'reveal' ? `
+          // The painted returns shield the seal from the rear. Looking
+          // along the body reveals the dark channel in the side view.
+          float rim=smoothstep(.49,.987,abs(sight.x));
+          outgoingLight=mix(vec3(.041),vec3(.52,.51,.485),rim)*(.68+.32*studio);
         ` : kind === 'lampCase' ? `
           // A broad fill card reveals the moulded shapes inside the
           // detached unit without lighting up the fitted reflector well.
@@ -237,11 +281,13 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             float forward=smoothstep(.62,1.,-n.x);
             float valance=1.-smoothstep(.42,.916,worldPoint.y);
             float viewFlag=1.-smoothstep(.09,.8,abs(sight.z));
-            outgoingLight*=1.-cowl*(.348+.27*horizontal+.098*viewFlag-.112*strip);
+            outgoingLight*=1.-cowl*(.354+.29*horizontal+.137*viewFlag-.115*strip);
             // A white overhead strip reflected along the raised channels.
             float lineHeight=.113*abs(ray.z)+.375+.08*ray.x;
             float sweep=1.-smoothstep(.029,.105,abs(ray.y-lineHeight));
             outgoingLight+=vec3(.14,.14,.129)*cowl*horizontal*sweep;
+            float folds=1.-smoothstep(.005,.086,abs(abs(ray.z)-.243));
+            outgoingLight+=vec3(.236,.234,.212)*cowl*horizontal*folds;
             outgoingLight*=1.-(.32*forward+.12)*valance;
             float line=1.-smoothstep(.013,.139,abs(ray.y+.062*abs(ray.z)-.332));
             outgoingLight+=vec3(.035,.036,.032)*line;
@@ -266,18 +312,50 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           // A smoked side marker returns light along its lateral axis.
           float side=smoothstep(.22,.67,abs(sight.z));
           outgoingLight=(outgoingLight*vec3(.31,.25,.137)+vec3(.23,.087,.028)*strip
-            +vec3(.073,.018,.005))*(.039+side*.64);
+            +vec3(.073,.018,.005))*(.046+.52*side)*(1.-.56*smoothstep(.43,.90,abs(sight.z)));
         ` : kind === 'indicator' ? `
           outgoingLight=.48*outgoingLight+vec3(.33,.085,.013)*(.34+strip);
+        ` : kind === 'louver' ? `
+          float polished=smoothstep(-.38,.68,ray.y);
+          float glint=1.-smoothstep(.011,.09,abs(ray.y-.326));
+          outgoingLight=.078*outgoingLight+vec3(.012+.031*polished)+.009*forest
+                        +vec3(.029*glint);
+        ` : kind === 'wing' || kind === 'frame' ? `
+          // The broad left flag is reflected across the curve of the
+          // chrome wing. Its rolled edge also sees the ceiling strip.
+          float roll=1.-smoothstep(.051,.19,abs(ray.y-.446));
+          float level=smoothstep(-.26,.35,ray.y);
+          float card=smoothstep(-.24,.327,ray.z+.58*worldPoint.z);
+          float key=1.-smoothstep(.043,.131,abs(ray.y-.21+.21*ray.z));
+          float metal=${kind==='wing'?'.073+.238*card+.139*level+.74*key*card':'.108+.239*card+.19*level+.32*roll'};
+          vec3 band=vec3(.982,.992,1.027)*metal;
+          outgoingLight=mix(.57*outgoingLight+forest*(.53+.35*f),
+                            band+.09*outgoingLight+.048*softbox,studio);
         ` : kind === 'blade' ? `
           float stripe=smoothstep(-.52,.56,ray.y);
-          outgoingLight=.35*outgoingLight+forest*(.41+.34*f)+vec3(.135+.25*stripe);
+          outgoingLight=.169*outgoingLight+forest*(.274+.271*f)+vec3(.049+.128*stripe);
         ` : kind === 'mirror' ? `
           float tilt=smoothstep(-.36,.76,ray.y);
-          outgoingLight=mix(.45*forest+.17*outgoingLight,vec3(.216+.109*tilt),studio);
+          outgoingLight=mix(.45*forest+.17*outgoingLight,vec3(.216+.109*tilt)+(.21+.053*tilt)*cabin,studio);
         ` : kind === 'mirrorCap' ? `
           float card=smoothstep(.11,.176,ray.y)*(1.-smoothstep(.41,.71,ray.y));
           outgoingLight=.162*outgoingLight+.097*forest+vec3(.071*card);
+        ` : kind === 'garnish' || kind === 'carpet' ? `
+          float edge=pow(1.-facing,2.1);
+          vec3 n=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+          float panel=smoothstep(-.57,.86,n.y+.18*n.x);
+          float rim=smoothstep(.15,.81,ray.y);
+          float fill=studio*(.36+.64*panel);
+          vec3 black=vec3(.99,.982,1.03);
+          ${kind==='garnish'?`
+            outgoingLight*=.66;
+            outgoingLight=outgoingLight/(vec3(1.)+outgoingLight*3.8);
+            outgoingLight+=black*(.0038+.011*fill+.016*edge*(.26+rim));
+          `:`
+            outgoingLight*=.29;
+            outgoingLight+=black*(.003+.004*fill+.005*edge);
+          `}
+          outgoingLight*=1.+grain*.091;
         ` : kind === 'cloth' ? `
           // Diffuse fill inside the cabin with the roof and trim fitted.
           float skyFill=(1.-smoothstep(.12,.58,abs(sight.z)))*studio;
@@ -384,6 +462,7 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
   ])
   const [sky,panorama] = await sources
   panorama.userData.studio={value:0}
+  panorama.userData.cabin={value:0}
   panorama.userData.assembled={value:1}
   panorama.colorSpace = SRGBColorSpace
   panorama.wrapS = RepeatWrapping
@@ -416,7 +495,8 @@ export async function lightStage(renderer:WebGLRenderer, scene:Scene) {
   let studioMap:ReturnType<typeof studioEnvironment>|undefined
   return {
     panorama,
-    studio(active:boolean){
+    studio(active:boolean,cabin=false){
+      panorama.userData.cabin.value=cabin?1:0
       if(!!panorama.userData.studio.value===active)return
       if(active&&!studioMap)studioMap=studioEnvironment(renderer)
       scene.environment=active?studioMap!.texture:environment.texture
@@ -488,6 +568,8 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
       surface(m,'matte',panorama)
       m.envMapIntensity=.19
       m.roughness=Math.max(.48,m.roughness)
+    }else if(name==='Ceramic'||name==='Reveal'){
+      surface(m,name==='Ceramic'?'ceramic':'reveal',panorama)
     }else if(name==='Wheel cover'){
       surface(m,'wheel',panorama)
       m.envMapIntensity=.74
@@ -519,7 +601,7 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     } else if (['Tire','Tire flank','Tread','Molded rubber'].includes(name)) {
       m.roughness = .66
       surface(m,'rubber',panorama)
-    } else if(['Blue','Ruby','Red lens','Gloss','Amber','Handle'].includes(name)){
+    } else if(['Blue','Ruby','Red lens','Gloss','Amber','Handle','Grip'].includes(name)){
       m.envMapIntensity=['Red lens','Ruby','Gloss'].includes(name)?.47:.91
       m.clearcoat = .93
       m.clearcoatRoughness = .12
@@ -539,15 +621,30 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     }
     if(headlight&&['Amber','Copper'].includes(name))surface(m,signal?'indicator':'marker',panorama)
     if(blade)surface(m,'blade',panorama)
+    if(name==='Weatherstrip'||name==='Garnish')surface(m,'garnish',panorama)
+    if(name==='Load liner'||name==='Cargo carpet'||name==='Parcel fabric')surface(m,'carpet',panorama)
+    if(name==='Wing chrome')surface(m,'wing',panorama)
+    if(name==='Frame chrome')surface(m,'frame',panorama)
+    if(name==='Louver edge')surface(m,'louver',panorama)
     if(name==='Mirror glass')surface(m,'mirror',panorama)
     if(name==='Mirror cap')surface(m,'mirrorCap',panorama)
     if(name==='Blue')surface(m,'enamel',panorama)
+    if(name==='Heater'){
+      m.transparent=true
+      m.opacity=.34
+      m.depthWrite=false
+      m.forceSinglePass=true
+    }
     if(plate)surface(m,'plate',panorama)
     if(letter)surface(m,'letter',panorama)
     if(m.name==='Trim'){m.roughness=.63;m.metalness=.04}
     if(['Trim','Satin','Steel','Gunmetal','Brushed','Cast','Upholstery','Headliner'].includes(m.name))m.envMapIntensity=.65
     if(m.name==='Ruby'||m.name==='Red lens'){m.clearcoat=.68;m.clearcoatRoughness=.074;surface(m,rearLamp?'rearLens':'garnet',panorama)}
     if(rearLamp&&['Reflector','Prism','Machined','Chrome','Brushed'].includes(name))surface(m,'reverseLens',panorama)
+    if(cabinFinish[name]){
+      surface(m,'interior',panorama)
+      if(name==='Piano black'){m.clearcoat=.74;m.clearcoatRoughness=.16}
+    }
     materials.set(key,m)
     object.material=m
   })
@@ -555,10 +652,11 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
   function apply(prefs:Finish){
     for (const m of materials.values()){
       const color=finishes[prefs.paint]
-      if(m.name==='Crystal White Pearl'||m.name==='Handle'){
+      if(m.name==='Crystal White Pearl'||m.name==='Handle'||m.name==='Grip'){
         m.color.set(color)
         m.metalness = prefs.paint==='Crystal White Pearl'?.144:.548
         if(m.name==='Handle')m.color.multiplyScalar(.73)
+        if(m.name==='Grip')m.color.multiplyScalar(.87)
       }
       if(m.name==='Wheel alloy')m.color.set({Silver:0xbababa,Graphite:0x696e73,Black:0x29292b}[prefs.wheels])
       if(m.name==='Windshield')m.opacity=.355+prefs.tint*.0043
@@ -577,4 +675,3 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
   apply(settings)
   return apply
 }
-

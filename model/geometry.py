@@ -107,15 +107,51 @@ def circle(r, n=48, ry=None, center=(0,0), angle=0.):
 FINISH = {
     'Crystal White Pearl': ('e1e2e0', .22, .245),
     'Handle': ('bec1bf', .32, .29),
+    'Grip': ('dfdfdb', .19, .26),
+    'Heater': ('503f34', .17, .59),
     'Glass': ('22313f', .46, .095),
     'Privacy': ('111922', .45, .105),
     'Side tint': ('26394b', .24, .095),
     'Rear tint': ('121921', .29, .08),
     'Headliner': ('64686c', .04, .73),
+    'Weatherstrip': ('16171a', .025, .62),
+    'Parcel fabric': ('242427', .008, .91),
+    'Load liner': ('1d1c1f', .02, .68),
+    'Garnish': ('28292c', .02, .53),
+    'Cargo carpet': ('272627', .006, .97),
     'Carpet': ('202126', .01, .98),
     'Upholstery': ('494749', .05, .47),
     'Stitch': ('aaa198', .03, .7),
     'Display': ('071623', .31, .19),
+    'Dash grain': ('343336', .015, .64),
+    'Dash pad': ('48464a', .01, .61),
+    'Carbon trim': ('2d2c31', .12, .44),
+    'Piano black': ('151419', .14, .205),
+    'Vent black': ('101014', .025, .72),
+    'Interior silver': ('aaa9aa', .67, .321),
+    'Instrument': ('1b191e', .015, .75),
+    'Wheel skin': ('333237', .017, .58),
+    'Woven cloth': ('b0afae', .0, .90),
+    'Engine polymer': ('333136', .016, .548),
+    'Duct resin': ('222124', .007, .649),
+    'Cover ribs': ('6c6a70', .19, .38),
+    'Hood blanket': ('2a292d', .007, .87),
+    'Seat cloth': ('a6a4a1', .004, .86),
+    'Seat binding': ('49474a', .005, .71),
+    'Padded cloth': ('bab8b5', .002, .83),
+    'Key surround': ('2c2b2d', .04, .39),
+    'Tray lining': ('363438', .01, .67),
+    'Door fabric': ('92908d', .005, .84),
+    'Roof felt': ('a5a4a2', .0, .87),
+    'LCD blue': ('252848', .04, .36, .56),
+    'LCD tile': ('284573', .07, .36, .58),
+    'LCD black': ('181623', .04, .42, .35),
+    'LCD white': ('aaa9bc', .02, .5, .5),
+    'Paper': ('bfbeb8', .002, .92),
+    'Warning stripe': ('c29743', .0, .79),
+    'Printed ink': ('bcbab8', .01, .59, .065),
+    'Tell-tale': ('f75b0f', .01, .51, .43),
+    'Hazard': ('63131a', .07, .28),
     'Ice Blue': ('77bff5', .2, .25, .82),
     'Windshield': ('1a2835', .18, .12),
     'Gloss': ('12151a', .20, .18),
@@ -133,6 +169,8 @@ FINISH = {
     'Pearl': ('e2e3e2', .095, .335),
     'Air guide': ('0b0b0e', .02, .62),
     'Slat': ('0c0d0e', .15, .35),
+    'Ceramic': ('212124', .075, .16),
+    'Reveal': ('29292a', .05, .43),
     'Blackout': ('0b0b0e', .05, .57),
     'Louver edge': ('353538', .56,.35),
     'Satin': ('24262b', .11, .49),
@@ -140,6 +178,8 @@ FINISH = {
     'Liner': ('101115', .01, .85),
     'Gap': ('07080a', 0., .81),
     'Shadow': ('030304', 0., 1),
+    'Frame chrome': ('c8cbd0', .91, .224),
+    'Wing chrome': ('dee0e4', .89, .212),
     'Chrome': ('e4e7eb', .975, .16),
     'Aluminum': ('c1c4ca', .83, .26),
     'Alloy': ('d7d9dd', .84, .205),
@@ -191,7 +231,7 @@ def material(name):
     shader.inputs['Base Color'].default_value = rgba
     shader.inputs['Metallic'].default_value = metal
     shader.inputs['Roughness'].default_value = rough
-    if name in ('Crystal White Pearl', 'Handle', 'Ruby', 'Blue', 'Red lens', 'Gloss'):
+    if name in ('Crystal White Pearl', 'Handle', 'Grip', 'Ruby', 'Blue', 'Red lens', 'Gloss'):
         shader.inputs['Coat Weight'].default_value = .58
         shader.inputs['Coat Roughness'].default_value = .14
     if power:
@@ -439,18 +479,22 @@ def bolt(center, axis, radius=5, mat='Aluminum'):
 _legends = {}
 
 
-def lettering(mat,text,fn,bold=.008,bevel=0.):
-    key=text,bold,bevel
+def lettering(mat,text,fn,bold=.008,bevel=0.,printed=False):
+    key=text,bold,bevel,printed
     if key not in _legends:
         font=bpy.data.curves.new('Legend','FONT')
         font.body=text
         font.size=1
         font.offset=bold
-        font.extrude=.018
+        # Printed dial markings use a single layer of triangles. Raised
+        # lettering keeps its extrusion on badges and moulded covers.
+        font.extrude=0. if printed else .018
+        if printed:
+            font.fill_mode='FRONT'
         if bevel:
             font.bevel_depth=bevel
             font.bevel_resolution=2
-        font.resolution_u=3
+        font.resolution_u=2 if printed else 3
         font.space_character=1.07
         obj=bpy.data.objects.new('Legend',font)
         bpy.context.scene.collection.objects.link(obj)
@@ -467,4 +511,3 @@ def lettering(mat,text,fn,bold=.008,bevel=0.):
         bpy.data.curves.remove(font)
     coords,faces=_legends[key]
     mesh(mat,[fn(*p) for p in coords],faces,False)
-

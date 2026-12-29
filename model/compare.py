@@ -1,4 +1,4 @@
-"""Quantify the visible edges in the five full-size studio views.
+"""Measure visible edges in full-size exterior and interior studio views.
 
 Run outside Blender with two folders of local PNGs. No view registration,
 rescaling, downloading or file changes happen during a comparison.
@@ -119,6 +119,59 @@ TRACES = {
 }
 
 
+# A bright window is an especially useful datum in a dark cabin.
+# Opposite edges run in opposite directions so all the normals still
+# point from the dark surface towards the lighter one. Do not follow
+# through a head restraint, mirror, binnacle or other obstruction.
+INTERIOR = {
+    ("dashboard", "screen base"): (201, 31, [
+        (282, 281), (319, 281), (395, 279), (470, 278), (545, 277),
+        (621, 281), (696, 283), (734, 284),
+    ]),
+    ("dashboard", "mirror"): (224, 24, [
+        (571, 182), (536, 184), (501, 184), (466, 182), (449, 181),
+    ]),
+    ("dashboard", "left visor"): (193, 28, [
+        (353, 96), (316, 96), (279, 99), (242, 100), (205, 102), (187, 102),
+    ]),
+    ("dashboard", "driver cushion"): (119, 40, [
+        (390, 571), (342, 568), (294, 566), (270, 566), (246, 567), (222, 576), (198, 592),
+    ]),
+    ("dashboard", "right cushion"): (119, 40, [
+        (798, 581), (774, 570), (703, 567), (656, 568), (632, 570), (609, 588),
+    ]),
+    ("driver", "wheel rim"): (119, 17, [
+        (546, 137), (508, 124), (464, 117), (443, 116), (421, 118), (399, 121), (377, 126),
+    ]),
+    ("driver", "screen base"): (192, 31, [
+        (339, 62), (424, 60), (509, 57), (594, 56), (679, 55), (764, 56),
+    ]),
+    ("center-stack", "radio display"): (61, 27, [
+        (615, 196), (559, 194), (512, 194), (470, 196), (421, 196),
+    ]),
+    ("front-seats", "window sill"): (191, 39, [
+        (294, 150), (352, 149), (436, 148), (494, 147), (553, 147),
+    ]),
+    ("passenger-dash", "screen base"): (182, 46, [
+        (555, 132), (599, 133), (644, 135), (689, 138), (734, 141),
+        (779, 145), (824, 148), (869, 151), (914, 153),
+    ]),
+    ("rear-seats", "window sill"): (202, 62, [
+        (46, 118), (119, 116), (206, 114), (249, 113), (292, 111),
+    ]),
+    ("armrest", "lid insert"): (106, 63, [
+        (622, 227), (623, 255), (623, 283), (624, 311), (624, 325),
+    ]),
+    ("engine-bay", "cover ribs"): (97, 28, [
+        (563, 374), (525, 375), (485, 375), (445, 374), (403, 372),
+    ]),
+    ("cargo", "load lip"): (134, 22, [
+        (775, 553), (707, 559), (640, 562), (573, 564), (506, 564),
+        (439, 564), (372, 562), (305, 559), (238, 553),
+    ]),
+}
+
+
 # Visible bumper silhouette below each lamp. Sample from the white
 # background inwards, stopping before the tire or the underbody shadow.
 # The intervals are y-min, y-max, starting x and ending x.
@@ -169,7 +222,7 @@ def measure(folder, key, photo=False):
         normals = np.tile([np.sign(end - x), 0], (len(points), 1))
         length = abs(end - x)
         return crossings(image, points, normals, np.linspace(0, length, 5 * length + 1), 248, True)
-    level, radius, guide = TRACES[key]
+    level, radius, guide = INTERIOR[key] if key in INTERIOR else TRACES[key]
     if photo:
         radius = 9 if key[1].endswith("arch") else 5
     steps = np.linalg.norm(np.diff(guide, axis=0), axis=1)
@@ -200,9 +253,9 @@ def distances(photo, render):
     return np.min(np.linalg.norm(offsets - vectors * t[..., None], axis=2), axis=1)
 
 
-def compare(reference, model):
+def compare(reference, model, interior=False):
     results = []
-    for view, feature in [*TRACES, *CORNERS]:
+    for view, feature in (INTERIOR if interior else [*TRACES, *CORNERS]):
         key = (view, feature)
         photo = measure(reference, key, photo=True)
         errors = distances(photo, measure(model, key))
@@ -219,18 +272,18 @@ if __name__ == "__main__":
     parser.add_argument("--reference", type=Path, required=True, help="Original gallery PNG directory")
     parser.add_argument("--model", type=Path, required=True, help="Viewer screenshot directory")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--interior", action="store_true", help="Measure the cabin, cargo area and engine bay")
     args = parser.parse_args()
-    rows = compare(args.reference, args.model)
+    rows = compare(args.reference, args.model, args.interior)
     if args.json:
         print(json.dumps(rows, indent=2))
     else:
-        print("View          Edge             Used / probes      Mean      P95")
+        print("View             Edge             Used / probes      Mean      P95")
         for row in rows:
             used = f"{row['samples']} / {row['probes']}"
             summary = "insufficient coverage"
             if row["samples"]:
                 summary = f"{row['mean_px']:6.2f} px {row['p95_px']:6.2f} px"
-            print(f"{row['view']:13} {row['feature']:16} {used:14} {summary}")
+            print(f"{row['view']:16} {row['feature']:16} {used:14} {summary}")
     if any(row["samples"] < .7 * row["probes"] for row in rows):
         raise SystemExit("Fewer than 70% of the probes matched on at least one trace. Inspect the overlay.")
-

@@ -11,7 +11,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import { gallery, references, type Reference } from '../vehicle/reference'
+import { gallery, groups, references, type Reference } from '../vehicle/reference'
 import './photo-match.css'
 
 type Props = { photo?: Reference; children: ReactNode; close: () => void }
@@ -129,10 +129,14 @@ export function PhotoMatch({ photo, children, close }: Props) {
               }}
               aria-label="Photo angle"
             >
-              {references.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
+              {groups.map((group) => (
+                <optgroup key={group} label={group}>
+                  {references.filter((r) => r.group === group).map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>

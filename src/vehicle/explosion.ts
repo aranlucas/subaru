@@ -6,7 +6,7 @@ import type { PartId } from '../data/catalog'
 // halves detach only when the user drills into the lamp assembly.
 export function rearCarrier(name:string){
   if(name==='Liftgate'||name.startsWith('Gate light '))return 'hatch'
-  if(name.startsWith('Quarter ')||name.startsWith('Tail light '))return 'quarter'
+  if(name.startsWith('Quarter ')||name.startsWith('Tail light ')||name.startsWith('Lamp surround '))return 'quarter'
 }
 
 // The overview pulls out service assemblies as units. Their own close-ups
