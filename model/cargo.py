@@ -43,21 +43,24 @@ def reveal():
         (670,(4459,618,764)),(693,(4457,632,791)),(719,(4455,639,820)),
         (751,(4453,LOWER,851)),(792,(4450,649,884)),(840,(4447,656,923)),
         (885,(4444,661,960)),(930,(4440,664,1006)),(989,(4438,WIDEST,1060)),
-        (1038,(4430,662,1111)),(1086,(4417,657,1151)),(1120,(4402,651,1184)),
-        (1156,(4385,643,1209))]:
+        (1038,(4430,666,1111)),(1086,(4417,665,1151)),(1120,(4402,661,1184)),
+        (1156,(4385,656,1209))]:
         rail(gate(z),inside)
     # The corner of the lamp lies in front of the gate joint. The D
     # pillar turns along its upper rim towards the side of the car.
-    rail(land(934,1157),(4358,636,1233))
-    rail(land(1028,1151),(4334,625,1264))
-    rail(land(1100,1144),(4306,611,1294))
-    rail(upper(1,0),(4272,596,1329))
+    rail(land(934,1157),(4358,655,1233))
+    rail(land(1028,1151),(4334,648,1264))
+    rail(land(1100,1144),(4306,638,1294))
+    rail(upper(1,0),(4272,626,1329))
+    # The bulb passes behind the bracket, then bends around the hinge
+    # before flattening out under the header. The upper taper follows
+    # the outer edge of the weatherstrip in the registered cargo photo.
     for t,inside in [
-        (.22,(4227,572,1382)),(.43,(4183,543,1438)),(.65,(4137,509,1496)),
-        (.82,(4113,478,1535)),(.93,(4097,447,1559)),(1,(4089,406,1582))]:
+        (.22,(4223,606,1382)),(.43,(4167,585,1438)),(.65,(4106,561,1496)),
+        (.82,(4092,536,1535)),(.93,(4089,508,1559)),(1,(4087,463,1582))]:
         rail(upper(1,t),inside)
-    for u,inside in [(.926,(4082,367,1590)),(.85,(4078,313,1596)),
-                     (.66,(4077,230,1600)),(.36,(4080,125,1602)),(0,(4081,0,1602))]:
+    for u,inside in [(.926,(4082,411,1597)),(.85,(4078,337,1602)),
+                     (.66,(4077,230,1605)),(.36,(4080,125,1607)),(0,(4081,0,1607))]:
         rail(upper(u,1),inside)
     # A single closed loop avoids the pinched mitres and open ends of
     # four independent rubber strips. Use the same rail for the trim.
@@ -69,8 +72,11 @@ def reveal():
     for i,p in enumerate(seal):
         tangent=seal[(i+1)%len(seal)]-seal[i-1]
         normals.append(V((0,tangent.z,-tangent.y)).normalized())
+    # A slimmer rubber section runs over the header and tapers into
+    # the full lower bulb before the maximum opening-width station.
+    radii=[BEAD-4.6*ease((p.z-1156)/74) for p in seal]
     def line(out,depth):
-        return [p+n*out+BACK*depth for p,n in zip(seal,normals)]
+        return [p+(n*out+BACK*depth)*(r/BEAD) for p,n,r in zip(seal,normals,radii)]
     def press(u,depth,swell=0):
         pts=[]
         for p,q,n in zip(skin,seal,normals):
@@ -79,20 +85,29 @@ def reveal():
             bow=ease((p.z-1164)/185)
             offset=depth*(1-.59*bow)*(.92+.08*side)
             a=mix(p,q,u)-BACK*offset+n*swell
+            # Dish the centre of the sill between the fixed bumper
+            # seam and the rubber seat. Roll up into the two end cups.
+            if q.z<724:
+                w=abs(a.y)
+                dish=7.75-9.5*min(1,w/500)**2-4*ease((w-445)/67)
+                a.z-=dish*ease(u/.1)*(1-ease((u-.5)/.35))*(1-ease((q.z-698)/26))
             pts.append(a)
         return pts
-    grid('Crystal White Pearl',[press(v,d,h) for v,d,h in [
+    pressing=[press(v,d,h) for v,d,h in [
         (0,1,0),(.006,11,-.3),(.024,33,-.5),(.051,57,-1.4),(.109,78,-2.5),
         (.158,80,-3.2),(.25,70,-2),(.49,53,0),(.71,41,0),(.80,33,1),
-        (.86,22,1.7),(.91,19,1.1),(.982,16,0),(1,12,0)]],True,outside=BACK)
+        (.86,22,1.7),(.91,19,1.1),(.982,16,0),(1,12,0)]]
+    grid('Crystal White Pearl',pressing,True,outside=BACK)
+    strut_plates(pressing)
     # The pinchweld behind the bulb, inner return, twin rubber lips and
     # compressible tubular seal are different sections of the same loop.
     grid('Satin',[line(d,x) for d,x in [(20,-43),(11,-16),(7,-12),(6,1)]],True)
     grid('Trim',[line(d,x) for d,x in [(-3,-79),(-7,-51),(-13,-37),(-14,-19),(-12,-3)]],True)
-    tube('Weatherstrip',seal,BEAD,18,True)
+    tube('Weatherstrip',seal,radii,18,True)
     tube('Rubber',line(15.1,3),3.1,9,True)
     tube('Satin',line(-10.1,11.7),2.1,9,True)
     tube('Rubber',line(-14.4,-8),2,8,True)
+    upper_lining(seal,normals)
     # Inner scuff plate rolls from the cargo floor over the striker.
     deck=[]
     for x,z in [(4329,704),(4353,717),(4372,spec.LIFTOVER),(4416,spec.LIFTOVER),
@@ -125,6 +140,31 @@ def reveal():
         side_lining(sign,seal)
     header(seal)
     shade()
+
+
+def upper_lining(seal,normals):
+    # At the top of the lamp cover the charcoal quarter panel changes
+    # to a pale moulding. Sweep the same cross-section around the roof
+    # corners to keep the leading edge tucked behind the rubber bead.
+    rail=[(p,n) for p,n in zip(seal,normals) if p.z>1176]
+    def point(p,n,w,d):
+        overhead=ease((p.z-1491)/101)
+        run=ease((p.z-1175)/35)
+        width=mix(4,w*(1+.28*overhead),run)
+        return p-n*width-BACK*(d+5*overhead)
+    def row(w,d):
+        return [point(p,n,w,d) for p,n in rail]
+    profile=[(7,18),(10,10),(13,9),(23,11),(26,14),
+             (27,18),(27,24),(28,44),(31,65),(32,89),(23,115),(4,131)]
+    rows=[row(w,d) for w,d in profile]
+    grid('Upper quarter trim',rows[:7],outside=BACK)
+    grid('Headliner',rows[6:],outside=BACK)
+    for i in [0,-1]:
+        face('Upper quarter trim',[r[i] for r in rows])
+    # The roof finisher butts into the quarter trim on both sides.
+    for s in [-1,1]:
+        i=min(range(len(rail)),key=lambda k:abs(rail[k][0].y-s*433))
+        tube('Headliner',[r[i] for r in rows[1:-1]],1.13,7)
 
 
 def lamp_trim(sign,seal):
@@ -229,16 +269,82 @@ def side_lining(sign,seal):
         trim.append([V((v.x,v.y*sign,v.z)) for v in
             [p-BACK*2-RIGHT*3,p-BACK*14-RIGHT*26,inner,inner-BACK*54,inner-BACK*85+RIGHT*67]])
     grid('Headliner',[[V((p.x-56,p.y-sign*23,p.z)) for p in row] for row in trim])
-    bracket=V(spec.handed(spec.STAY_BRACKET,sign))
-    q=V(spec.installed('Luggage tub',bracket))
-    axis=V((.785,sign*.30,.537)).normalized()
-    block('Garnish',q-BACK*12+RIGHT*sign*16,(47,35,101),12,(sign*.432,0,0))
+
+
+def strut_plates(pressing):
+    # Project each stamped mounting foot onto the rain channel.
+    # The fastening tabs sit flush while a pair of folded ribs carries
+    # the ball pin out to its specified span on the body.
+    from mathutils.bvhtree import BVHTree
+    frame=sections['Rear gate frame']
+    start_face=len(frame.polygons)
+    w=len(pressing[0])
+    shell=BVHTree.FromPolygons([p for row in pressing for p in row],
+        [(k,k+1,k+1+w,k+w) for i in range(len(pressing)-1)
+         for k in range(i*w,(i+1)*w-1)])
     for s in [-1,1]:
-        r=q+V((-7,sign*(17-14*s),s*35))
-        disc('Trim',r,axis,10,12,20,2)
-        bolt(r+axis*6,axis,6)
-    disc('Cast',q,RIGHT,12,43,24,2)
-    oval('Trim',q,(13,15,14))
+        q=V(spec.installed('Luggage tub',spec.handed(spec.STAY_BRACKET,s)))
+        def surface(u,v,d=0):
+            # A tapered outer ear leaves room for the overhanging
+            # corner of the gate at three quarters of the way up.
+            relief=4.5*ease((v+31)/37)*ease((u+6)/19)
+            start=q+V((260,s*(35+u-.471*v-relief),v-24))
+            p=shell.ray_cast(start,-BACK)[0]
+            assert p is not None, 'Strut tab missed the D-pillar'
+            return p+BACK*d
+        edge=rounded([(-14,-59),(14,-59),(14,58),(-14,58)],11,6)
+        outline=densify(edge,7,True)
+        levels=[[surface(u*k,v*k,d) for u,v in outline] for k,d in
+                [(1,-1.5),(1,3),(.95,5),(.87,5.5)]]
+        grid('Garnish',levels,True)
+        top=levels[-1:]
+        for k in [.76,.65,.54,.43,.32,.21,.10]:
+            top.append([surface(u*k,v*k,5.5) for u,v in outline])
+        grid('Garnish',top,True)
+        face('Garnish',top[-1],BACK)
+        for v in [-45,44]:
+            p=surface(0,v,5)
+            axis=(surface(1,v)-surface(-1,v)).cross(surface(0,v+1)-surface(0,v-1)).normalized()*s
+            disc('Trim',p,axis,10,4,22,1)
+            bolt(p+axis*2,axis,6,'Garnish')
+        # Fold a hollow saddle out of the plate. Keep the pivot at
+        # the same point used by the telescoping linkage in Three.js.
+        rows=[]
+        for v in seq(8,-25,26):
+            root=surface(0,v,4)
+            end=q+V((0,s*25,(v-14)*.52))
+            k=ease((v+25)/34)
+            nose=mix(root,end,.14+.86*k)
+            rows.append([root-RIGHT*9,root-RIGHT*5,nose-RIGHT*6,
+                         nose+RIGHT*6,root+RIGHT*5,root+RIGHT*9])
+        grid('Garnish',rows)
+        for row in (rows[0],rows[-1]):face('Garnish',row[1:-1])
+        disc('Garnish',q+RIGHT*s*25,RIGHT,12,14,28,1.6)
+        disc('Cast',q+RIGHT*s*14,RIGHT,9,37,24,2)
+        oval('Trim',q,(12,13,12))
+    check_swing(frame,start_face)
+
+
+def check_swing(frame,start_face):
+    """Keep the folded gate corners clear of both fixed stay plates."""
+    from math import radians
+    from mathutils import Matrix
+    from mathutils.bvhtree import BVHTree
+    gate=sections['Liftgate']
+    _,hinge,_,swing=motion.HINGES['Liftgate']
+    center=V(spec.installed('Liftgate',hinge))
+    shell=BVHTree.FromPolygons([V(spec.installed('Liftgate',p))-center
+                                for p in gate.vertices],gate.polygons)
+    tabs=frame.polygons[start_face:]
+    first=min(min(face) for face in tabs)
+    faces=[tuple(i-first for i in face) for face in tabs]
+    points=[V(p)-center for p in frame.vertices[first:]]
+    # Invert the motion onto the smaller pair of brackets so the
+    # spatial index for the entire gate only needs building once.
+    for angle in seq(1+round(swing),0,swing):
+        rotate=Matrix.Rotation(radians(angle),3,'Y')
+        fixed=BVHTree.FromPolygons([rotate@p for p in points],faces)
+        assert not shell.overlap(fixed), f'Liftgate touches a stay plate at {angle:g} degrees'
 
 
 def header(seal):

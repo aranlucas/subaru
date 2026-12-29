@@ -598,7 +598,17 @@ def fascia_panels():
         for p,w in zip(edge,seq(252,-1100,1100)):
             t=ease((abs(w)-678)/389)
             inner.append(p-BACK*depth*(1-t)-RIGHT*(1 if w>0 else -1)*t*76)
-        grid(mat,[edge,inner])
+        if mat=='Satin':
+            # The top lip turns down under the dished loading sill.
+            # Follow the bumper all the way to the outside corners,
+            # keeping its support flange underneath the body pressing.
+            flange=[]
+            for t,drop in [(.09,4),(.35,11),(1,19)]:
+                flange.append([mix(p,q,t)-UP*drop*(1-ease((abs(p.y)-462)/167))
+                               for p,q in zip(edge,inner)])
+            grid(mat,[edge,*flange])
+        else:
+            grid(mat,[edge,inner])
     # Only the center panel belongs to the moving liftgate. The rocker,
     # jambs and quarters stay with the body, including the outer lamps.
     for sg,hand in [(-1,'L'),(1,'R')]:
@@ -1124,9 +1134,16 @@ def glazing():
             shoulder.append(path)
         grid('Crystal White Pearl',shoulder,outside=BACK,normals=highlights)
         sill=[ring[-1] for ring in shoulder]
-        hem=[p-BACK*24-UP*15-RIGHT*sg*19 for p in sill]
+        # The deep return at the lamp flattens to a folded edge at
+        # the roof. A full-depth flange would sweep across the stay.
+        hem,lip=[],[]
+        for p,t in zip(sill,seq(len(sill))):
+            k=ease((t-.35)/.346)
+            q=p-BACK*mix(24,4,k)-UP*mix(15,5,k)-RIGHT*sg*mix(19,1,k)
+            hem.append(q)
+            lip.append(q-BACK*mix(47,2.7,k)-RIGHT*sg*mix(25,1,k))
         grid('Crystal White Pearl',[sill,hem])
-        grid('Handle',[hem,[p-BACK*47-RIGHT*sg*25 for p in hem]])
+        grid('Handle',[hem,lip])
         section('Quarter '+hand)
         # The inner pinchweld and rubber are fitted in cargo.reveal.
         tube('Reveal',sill,spec.HATCH_SIDE*.47,10)

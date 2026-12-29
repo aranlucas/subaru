@@ -32,6 +32,7 @@ export const cabinFinish: Record<string, number> = {
   'Parcel fabric': 23,
   'Key surround': 24,
   'Tray lining': 25,
+  'Upper quarter trim': 26,
 }
 
 export const cabinResponse = /* glsl */ `
@@ -181,6 +182,13 @@ export const cabinResponse = /* glsl */ `
   }else if(finishCode==25.){
     outgoingLight=.43*outgoingLight+vec3(.011+.012*tilt+.036*lip)*fill+.022*softbox;
     outgoingLight*=1.+.24*speckle;
+  }else if(finishCode==26.){
+    // Indirect fill on the pale moulding inside the hatch seal.
+    // The header faces down and sits in the raised gate's shadow.
+    float overhead=smoothstep(1.465,1.587,worldPoint.y);
+    float rimLight=gateLight*(.38+.62*max(0.,n.x))*(1.-.84*overhead);
+    outgoingLight=(.18*outgoingLight+(.09+.81*rimLight)*diffuseColor.rgb+
+      .007*softbox)*(1.+.096*speckle);
   }else if(finishCode==16.){
     outgoingLight=(.063*outgoingLight+.007+.0035*tilt+.0032*cabin)*(.75+.63*daylight)*(1.+.16*speckle);
   }else if(finishCode==19.||finishCode==20.||finishCode==21.){

@@ -165,6 +165,14 @@ INTERIOR = {
     ("engine-bay", "cover ribs"): (97, 28, [
         (563, 374), (525, 375), (485, 375), (445, 374), (403, 372),
     ]),
+    # Start below the strut feet and stop before the lamp caps.
+    # Follow the white paint where it meets the outside of the seal.
+    ("cargo", "left seal"): (131, 24, [
+        (159, 260), (167, 240), (175, 220), (185, 200), (194, 180), (199, 170),
+    ]),
+    ("cargo", "right seal"): (131, 24, [
+        (827, 170), (832, 180), (842, 200), (851, 220), (860, 240), (868, 260),
+    ]),
     ("cargo", "load lip"): (134, 22, [
         (775, 553), (707, 559), (640, 562), (573, 564), (506, 564),
         (439, 564), (372, 562), (305, 559), (238, 553),

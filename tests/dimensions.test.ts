@@ -550,6 +550,22 @@ test('the open gate has finished jambs with no view into the lamp pockets or whe
       assert.match(lookup(1024 - x, y)[0], /^Lamp surround L /)
     }
   }
+  // The bumper flange must stay underneath the white loading sill,
+  // including where the sill curves down under the latch.
+  for (let x = 268; x <= 756; x += 8) {
+    const y = Math.round(567 - 6 * ((x - 513) / 244) ** 2)
+    assert.equal(lookup(x, y)[0], 'Rear gate frame / Crystal White Pearl', 'sill at ' + x + ', ' + y)
+  }
+  // Cross the painted gutter, compressed rubber bulb and ivory interior
+  // return on both sides of the open gate, below the stay brackets.
+  for (const [y, left] of [[170, 197], [190, 187], [210, 178], [230, 169], [250, 161]]) {
+    for (const x of [left, 1024 - left]) {
+      const inward = x < 512 ? 1 : -1
+      assert.equal(lookup(x - 6 * inward, y)[0], 'Rear gate frame / Crystal White Pearl')
+      assert.equal(lookup(x + 7 * inward, y)[0], 'Rear gate frame / Weatherstrip')
+      assert.equal(lookup(x + 19 * inward, y)[0], 'Rear gate frame / Upper quarter trim')
+    }
+  }
   const points = [
     [738, 437],
     [820, 186],
@@ -586,6 +602,26 @@ test('the D-pillar lining and quarter flanges stay behind both painted rain chan
       ray.ray.origin.set(3, height / 1000, side * width / 1000)
       const first = ray.intersectObjects(panels, false)[0]?.object.name
       assert.equal(first, 'Rear gate frame / Crystal White Pearl', 'channel at ' + side * width + ', ' + height)
+    }
+  }
+})
+
+test('both ends of each liftgate stay bracket sit flush against the pressed channel', async () => {
+  const parts = await surfacesFor(/^Rear gate frame$/)
+  const ray = new Raycaster(new Vector3(), new Vector3(-1, 0, 0))
+  for (const sign of [-1, 1]) {
+    // Sample either side of the fasteners, clear of the bolt heads.
+    for (const [width, height] of [[633, 1426], [614, 1426], [627, 1439], [608, 1439],
+      [589, 1517], [571, 1517], [587, 1520], [570, 1520]]) {
+      ray.ray.origin.set(3, height / 1000, sign * width / 1000)
+      const hits = ray.intersectObjects(parts, false)
+      const depth = (material: string) => hits.find((hit) =>
+        hit.object.name === 'Rear gate frame / ' + material)?.distance
+      const metal = depth('Crystal White Pearl')
+      const bracket = depth('Garnish')
+      assert(metal && bracket, 'missing mount or channel at ' + width + ', ' + height)
+      assert(Math.abs(1000 * (metal - bracket) - 5.5) < .65,
+        'mount lifted from the channel at ' + width + ', ' + height)
     }
   }
 })

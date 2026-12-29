@@ -117,6 +117,7 @@ FINISH = {
     'Weatherstrip': ('16171a', .025, .62),
     'Parcel fabric': ('242427', .008, .91),
     'Load liner': ('1d1c1f', .02, .68),
+    'Upper quarter trim': ('c3c0b8', .015, .67),
     'Garnish': ('28292c', .02, .53),
     'Cargo carpet': ('272627', .006, .97),
     'Carpet': ('202126', .01, .98),
