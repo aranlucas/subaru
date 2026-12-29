@@ -11,6 +11,7 @@ import { PhotoMatch } from './PhotoMatch'
 import type { Reference } from '../vehicle/reference'
 import { factoryFinish } from '../data/finish'
 import type { Viewer } from '../vehicle/scene'
+import { loadAsset } from '../vehicle/modelFile'
 import { SearchBox,type Context } from './common'
 
 type Props=Context & {photo?:Reference,part:PartId|null, active:boolean}
@@ -155,17 +156,14 @@ export default function Vehicle(props:Props){
     }
   },[pose,part,book.settings,actions,photo])
   useEffect(()=>{
-    let stopped=false
-    let retry:number|undefined
-    async function load(retried=false){
-      // A new deployment can invalidate a lazy chunk before the page
-      // finishes loading. Retry the import once without losing local edits.
-      const module=await import('../vehicle/scene').catch(error=>{
-        if(stopped)return
-        if(!retried)retry=window.setTimeout(()=>void load(true),1500)
-        else{console.error(error);setStatus('reload')}
+    const request=new AbortController()
+    async function load(){
+      const module=await loadAsset(()=>import('../vehicle/scene'),request.signal).catch(error=>{
+        if(request.signal.aborted)return
+        console.error(error)
+        setStatus('reload')
       })
-      if(!module||stopped||!canvas.current)return
+      if(!module||request.signal.aborted||!canvas.current)return
       try{
         const {createViewer}=module
         scene.current=createViewer(canvas.current,ui.current.pose,ui.current.settings,{
@@ -185,7 +183,7 @@ export default function Vehicle(props:Props){
       }catch(error){console.error(error);setStatus('error')}
     }
     void load()
-    return ()=>{stopped=true;window.clearTimeout(retry);scene.current?.dispose();scene.current=null}
+    return ()=>{request.abort();scene.current?.dispose();scene.current=null}
   },[attempt])
   useEffect(()=>{
     scene.current?.configure(ui.current.pose,photo||light===undefined?ui.current.settings:{...book.settings,lamps:light})
@@ -277,4 +275,3 @@ export default function Vehicle(props:Props){
     <Explorer {...props} piece={piece} inspect={name=>scene.current?.piece(name)}/>
   </main>
 }
-
