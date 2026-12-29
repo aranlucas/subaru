@@ -9,6 +9,32 @@
     <link rel="icon" type="image/svg+xml" href="/roadbook.svg" />
     <link rel="preload" href="/mountain-pass.webp" as="image" />
     <title>Roadbook · 2020 Subaru Forester</title>
+    <script>
+      // A deployment can retire the entry module before this document starts.
+      // React removes the button when it mounts. Never reload a running editor.
+      addEventListener('error', event => {
+        if (!(event.target instanceof HTMLScriptElement) || event.target.type !== 'module') return
+        function recover() {
+          const button = document.getElementById('retry-start')
+          if (!button) return
+          button.hidden = false
+          button.onclick = () => location.reload()
+          try {
+            const key = 'roadbook-start-retry'
+            if (Date.now() - Number(sessionStorage.getItem(key)) < 30000) return
+            sessionStorage.setItem(key, String(Date.now()))
+            setTimeout(() => { if (button.isConnected) location.reload() }, 2000)
+          } catch { /* The manual button works without browser storage. */ }
+        }
+        if (document.readyState === 'loading') addEventListener('DOMContentLoaded', recover, { once: true })
+        else recover()
+      }, true)
+    </script>
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+  <body>
+    <div id="root">
+      <button id="retry-start" hidden style="margin:2rem;padding:.75rem 1rem">Reload Roadbook</button>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

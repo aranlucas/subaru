@@ -172,7 +172,7 @@ export default function Vehicle(props:Props){
           callouts:callouts.current!,
           inspect:setPiece,
           ready:()=>setStatus('ready'),
-          failed:()=>setStatus('error'),
+          failed:reload=>setStatus(reload?'reload':'error'),
           select:id=>{setFull(false);ui.current.actions.goto('vehicle',id)},
           open:change,
           pin(id,x,y){

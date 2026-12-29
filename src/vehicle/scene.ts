@@ -12,6 +12,7 @@ import { overviewOffset, focusPiece, releaseWheel } from './explosion'
 import { compositor, duration, ease, flight, lane, sequence, travel, visibility, type Cut, type Shot } from './transition'
 import { createCallouts,tailLens } from './callouts'
 import { makeLinkages } from './linkages'
+import { modelFile } from './modelFile'
 
 export type Hooks={
   callouts:HTMLDivElement
@@ -20,7 +21,7 @@ export type Hooks={
   open:(id:Motion)=>void
   pin:(id:PartId,x?:number,y?:number)=>void
   ready:()=>void
-  failed:()=>void
+  failed:(reload?:boolean)=>void
 }
 export type Viewer={
   configure:(pose:Pose,finish:Finish)=>void
@@ -585,12 +586,26 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
   controls.addEventListener('end',end)
   controls.addEventListener('change',request)
 
+  const download=new AbortController()
   async function load(){
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const [car,stage]=await Promise.all([
-      loader.loadAsync('/model/forester.glb?v='+import.meta.env.VITE_FORESTER_ASSET),lightStage(renderer,scene),
+    const url='/model/forester.glb?v='+import.meta.env.VITE_FORESTER_ASSET
+    // Local Blender exports can change while the dev server stays open.
+    const integrity=import.meta.env.PROD?import.meta.env.VITE_FORESTER_INTEGRITY:''
+    const [vehicle,environment]=await Promise.allSettled([
+      modelFile(url,integrity,download.signal).then(bytes=>loader.parseAsync(bytes,'/model/')),
+      lightStage(renderer,scene),
     ])
-    if(disposed){release(car.scene);stage.dispose();return}
+    if(disposed||vehicle.status==='rejected'||environment.status==='rejected'){
+      if(vehicle.status==='fulfilled')release(vehicle.value.scene)
+      if(environment.status==='fulfilled')environment.value.dispose()
+      if(!disposed){
+        for(const result of [vehicle,environment])if(result.status==='rejected')console.error(result.reason)
+        hooks.failed(vehicle.status==='rejected'&&import.meta.env.PROD)
+      }
+      return
+    }
+    const car=vehicle.value,stage=environment.value
     model=car.scene
     lights=stage
     lights.studio(!!pose.photo)
@@ -661,6 +676,7 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
     reset:()=>{if(solo)piece();else fit()},
     dispose(){
       disposed=true
+      download.abort()
       cancelAnimationFrame(frame)
       window.clearTimeout(idleTimer)
       ro.disconnect()
