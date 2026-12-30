@@ -52,16 +52,21 @@ def photo_timeline(scene, cameras, set_ups):
     scene.frame_set(144)
     scene.frame_end=144+len(cameras)
     scene.timeline_markers['Closed'].camera=scene.camera
-    wheels=re.compile(r'^(?:Tire|Rim|Steel wheel|Wheel cover|Lug nuts|Hub|Knuckle|Disc|Caliper|Inner pad|Outer pad) (F[LR])$')
+    wheels=re.compile(r'^(Tire|Rim|Steel wheel|Wheel cover|Lug nuts|Hub|Disc|Knuckle|Caliper|Inner pad|Outer pad) ([FR][LR])$')
+    stationary={'Knuckle','Caliper','Inner pad','Outer pad'}
     movers={obj.name:obj for obj in scene.objects if wheels.match(obj.name) or
             obj.name in ('Front seatback L','Front seatback R','Left front seat','Right front seat')}
     homes={name:obj.location.copy() for name,obj in movers.items()}
 
-    def pose(name,frame,pivot,axis,angle,slide=0.):
+    def pose(name,frame,pivot,axis,angle,slide=0.,roll=0.):
         obj=movers[name]
         q=Quaternion(axis,angle)
         p=Vector(pivot)
         obj.rotation_mode='QUATERNION'
+        # The hub's local axle is -Y in Blender (+Z in Three.js).
+        # The steering pivot lies on it, so the combined quaternion
+        # turns the rotating stack without spinning the brake caliper.
+        q=q@Quaternion((0,-1,0),radians(roll))
         obj.rotation_quaternion=q
         obj.location=p+q@(homes[name]-p)+Vector((slide,0,0))
         for prop in ('location','rotation_quaternion'):
@@ -84,9 +89,13 @@ def photo_timeline(scene, cameras, set_ups):
         for name,obj in movers.items():
             wheel=wheels.match(name)
             if wheel:
-                left=wheel.group(1)=='FL'
-                pivot=(-1.3475,-.734 if left else .734,.351)
-                pose(name,frame,pivot,(0,0,1),-steer if left else -outer)
+                component,corner=wheel.groups()
+                left=corner[1]=='L'
+                front=corner[0]=='F'
+                pivot=(-1.3475 if front else 1.3225,-.734 if left else .734,.351)
+                yaw=(-steer if left else -outer) if front else 0.
+                roll=0 if component in stationary else shot.get('wheelRoll',{}).get(corner,0)
+                pose(name,frame,pivot,(0,0,1),yaw,roll=roll)
             else:
                 obj.hide_viewport=obj.hide_render=name in shot.get('cutaway',())
                 for prop in ('hide_viewport','hide_render'):
@@ -97,6 +106,32 @@ def photo_timeline(scene, cameras, set_ups):
                        else driver.get('slide',0))
                 pose(name,frame,(.1025,-.381,.681),(0,1,0),radians(angle),slide)
     scene.frame_set(1)
+
+
+def reflection_workspaces():
+    """Keep both stripe directions available without changing the paint."""
+    # The builder uses factory startup. Duplicate Layout in this file only.
+    # A windowless Python module may have no viewport to duplicate.
+    if not bpy.ops.workspace.duplicate.poll():
+        return
+    for axis in ('horizontal', 'vertical'):
+        previous = set(bpy.data.workspaces)
+        bpy.ops.workspace.duplicate()
+        workspace, = set(bpy.data.workspaces) - previous
+        workspace.name = 'Stripes ' + axis[0].upper()
+        for screen in workspace.screens:
+            for area in screen.areas:
+                if area.type != 'VIEW_3D':
+                    continue
+                view = area.spaces.active
+                view.overlay.show_overlays = False
+                view.shading.type = 'SOLID'
+                view.shading.light = 'MATCAP'
+                view.shading.studio_light = 'check_reflection_' + axis + '.exr'
+                view.shading.color_type = 'SINGLE'
+                view.shading.single_color = (.86, .86, .86)
+                view.shading.show_object_outline = False
+                view.region_3d.view_perspective = 'CAMERA'
 
 
 def prepare():
@@ -183,3 +218,4 @@ def prepare():
             view.region_3d.view_location = (0,0,.83)
             view.region_3d.view_distance = 6.7
             view.region_3d.view_rotation = scene.camera.rotation_euler.to_quaternion()
+    reflection_workspaces()

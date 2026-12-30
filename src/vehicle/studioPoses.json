@@ -1,5 +1,10 @@
 {
-  "front-angle": { "steering": 31.72 },
+  "front-angle": { "steering": 29.623, "wheelRoll": { "FL": 7.5, "RL": 74.5 } },
+  "side": { "wheelRoll": { "RL": 72.7 } },
+  "rear-angle": { "wheelRoll": { "FR": -143, "RR": -48.2 } },
+  "front-passenger": { "wheelRoll": { "FR": -167, "RR": 3.4 } },
+  "rear-driver": { "wheelRoll": { "FL": 5, "RL": -15.4 } },
+  "passenger": { "wheelRoll": { "FR": -166.5, "RR": 3 } },
   "cargo": { "open": ["hatch"] },
   "dashboard": {
     "cutaway": ["Front seatback L", "Front seatback R"],

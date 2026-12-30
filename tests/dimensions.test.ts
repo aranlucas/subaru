@@ -641,6 +641,24 @@ test('the liftgate uncovers a recessed rain channel behind each rear pillar', as
   }
 })
 
+test('the quarter and drain channel sit under the fixed lamp casing', async () => {
+  const shells = await surfacesFor(/^(Rear gate frame|Quarter |Lamp surround |Tail light |Gate light |Liftgate$)/)
+  const opened = registeredSurfaces(shells, references.find((v) => v.id === 'cargo')!)
+  const ray = new Raycaster()
+  // Look down each painted channel towards the lamp crown. A thin strip
+  // of the steel ledge used to come through the case at this angle.
+  for (const [hand, side] of [['L', 1], ['R', -1]] as const) {
+    const eye = new Vector3(5.1168, 3.0568, side * 2.93)
+    for (const [x, y, z] of [[4423, 802, 1203], [4374, 814, 1206], [4366, 812, 1205],
+      [4361, 815, 1206], [4357, 809, 1205], [4347, 818, 1206], [4322, 818, 1207]]) {
+      const aim = new Vector3(x - 2312.5, z, side * y).multiplyScalar(.001)
+      ray.set(eye, aim.sub(eye).normalize())
+      const first = ray.intersectObjects(opened, false)[0]?.object.name
+      assert.equal(first, 'Tail light ' + hand + ' / Polymer', 'lamp crown at ' + [x, y, z])
+    }
+  }
+})
+
 test('the raised liftgate clears the painted roof, antenna and optional roof rails', async () => {
   const paint = 'Crystal White Pearl'
   const roof = new Box3().setFromPoints((await positionsFor('Roof panel', paint)).points)
@@ -737,6 +755,18 @@ test('the rear indicators show through the clear ribs on both sides', async () =
       }
     }
     assert(amber > samples * 0.25 && amber < samples * 0.85, hand + ' indicator coverage ' + amber / samples)
+  }
+})
+
+test('paint separates the far insert from the lower apron in the front three-quarter view', async () => {
+  const parts = await surfacesFor(/^(Front bumper|Front insert |Lower grille|Front absorber|Front reinforcement)/)
+  const first = sightlines(parts, 'front-angle')
+  // Three adjacent materials, in projection. The shell must return
+  // between the detachable insert and the moulded lower apron.
+  for (const [y, paint] of [[426, 53], [438, 51], [446, 50], [452, 50], [458, 49]]) {
+    assert.match(first(43, y)[0], /^Front insert R \/ (Trim|Satin|Gunmetal|Liner)$/, 'insert at ' + y)
+    assert.equal(first(paint, y)[0], 'Front bumper / Crystal White Pearl', 'return at ' + y)
+    assert.equal(first(65, y)[0], 'Front bumper / Trim', 'apron at ' + y)
   }
 })
 

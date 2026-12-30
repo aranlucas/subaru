@@ -11,7 +11,7 @@ import { cabinFinish, cabinResponse } from './cabinMaterials'
 import { finishes, type Finish } from '../data/finish'
 export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
-type FinishType = 'interior' | 'garnish' | 'carpet' | 'wing' | 'frame' | 'louver' | 'ceramic' | 'reveal' | 'lampCase' | 'lightPipe' | 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens'
+type FinishType = 'interior' | 'garnish' | 'carpet' | 'wing' | 'frame' | 'louver' | 'ceramic' | 'reveal' | 'lampCase' | 'lightPipe' | 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'steelRim' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens'
 const vertex = /* glsl */ `
   varying vec2 vXZ;
   void main(){
@@ -135,7 +135,7 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         float strip = smoothstep(.23,.27,ray.y) * (1.-smoothstep(.375,.405,ray.y));
         float over = smoothstep(.72,.99,ray.y);
         vec3 softbox = vec3(.027,.025,.024) +
-          vec3(.44,.424,.39)*skyStrip + vec3(.47,.46,.447)*strip +
+          vec3(.45,.437,.415)*skyStrip + vec3(.47,.46,.447)*strip +
           vec3(.27,.25,.24)*over + vec3(.09)*smoothstep(.18,.55,-ray.y);
         forest=mix(forest,softbox,studio);
         float f = pow(1.-facing,4.);
@@ -164,7 +164,11 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
               float overhead=1.-smoothstep(.023,.063,abs(worldPoint.y-1.516+.039*wing));
               float pillarFlag=1.-smoothstep(.01,.115,abs(abs(worldPoint.z)-.523));
               reflection+=.084*overhead+.095*pillarFlag;
-              reflection*=.62+.33*oblique;
+              reflection*=.51+.31*oblique;
+              // Tall banks along the sides of the light tent catch the
+              // rounded A-post. The broad part of the glass stays dark.
+              float softEdge=1.-smoothstep(.033,.103,abs(abs(ray.z)-.72));
+              reflection+=.19*softEdge*wing*(1.-flag);
               // The high, raked view past the open hood sees the ceiling
               // diffuser in the glass, including the bright side returns.
               float ceiling=smoothstep(.105,.325,sight.y)*smoothstep(.63,.92,-sight.x);
@@ -200,7 +204,11 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             diffuseColor.a=.19+.15*rear;
             if(studio>.5){
               outgoingLight=vec3(.011,.011,.012);
-              diffuseColor.a=mix(screenSide?.042:.097,.004,cabin);
+              // The ray has already crossed a pane when seen from outside.
+              // The cabin cameras look through only one piece of glass.
+              float pass=smoothstep(.32,.82,abs(sight.x));
+              float shade=screenSide?.078+.09*pass:.173+.108*pass;
+              diffuseColor.a=mix(shade,.004,cabin);
             }
           }
         ` : kind === 'projector' ? `
@@ -292,7 +300,10 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             outgoingLight+=vec3(.14,.14,.129)*cowl*horizontal*sweep;
             float folds=1.-smoothstep(.005,.086,abs(abs(ray.z)-.243));
             outgoingLight+=vec3(.236,.234,.212)*cowl*horizontal*folds;
-            outgoingLight*=1.-(.32*forward+.12)*valance;
+            // The white sweep returns diffuse light under the corners.
+            // Keep the return proportional to the paint and baked occlusion.
+            outgoingLight*=1.-(.147*forward+.043)*valance;
+            outgoingLight+=diffuseColor.rgb*(.047+.117*forward)*valance;
             float line=1.-smoothstep(.013,.139,abs(ray.y+.062*abs(ray.z)-.332));
             outgoingLight+=vec3(.035,.036,.032)*line;
             vec3 scrim=vec3(1.12,1.10,1.07);
@@ -322,7 +333,7 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         ` : kind === 'louver' ? `
           float polished=smoothstep(-.38,.68,ray.y);
           float glint=1.-smoothstep(.011,.09,abs(ray.y-.326));
-          outgoingLight=.078*outgoingLight+vec3(.012+.031*polished)+.009*forest
+          outgoingLight=.064*outgoingLight+vec3(.010+.021*polished)+.006*forest
                         +vec3(.029*glint);
         ` : kind === 'wing' || kind === 'frame' ? `
           // The broad left flag is reflected across the curve of the
@@ -331,7 +342,7 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           float level=smoothstep(-.26,.35,ray.y);
           float card=smoothstep(-.24,.327,ray.z+.58*worldPoint.z);
           float key=1.-smoothstep(.043,.131,abs(ray.y-.21+.21*ray.z));
-          float metal=${kind==='wing'?'.073+.238*card+.139*level+.74*key*card':'.108+.239*card+.19*level+.32*roll'};
+          float metal=${kind==='wing'?'.096+.31*card+.193*level+.86*key*card':'.12+.26*card+.217*level+.48*roll'};
           vec3 band=vec3(.982,.992,1.027)*metal;
           outgoingLight=mix(.57*outgoingLight+forest*(.53+.35*f),
                             band+.09*outgoingLight+.048*softbox,studio);
@@ -382,8 +393,14 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         ` : kind === 'chrome' ? `
           outgoingLight = outgoingLight*mix(.8,.435,studio) + forest*(.49+1.12*f) + vec3(.0025);
         ` : kind === 'matte' ? `
-          outgoingLight*=.144+f*.39;
+          outgoingLight*=.128+f*.30;
           outgoingLight+=vec3(.0025+.003*studio)*(.61+.45*f);
+          // Slats and the condenser below the crash bar receive only
+          // indirect light while the bumper is fitted.
+          float duct=(1.-smoothstep(-2.07,-1.98,worldPoint.x))*
+                     (1.-smoothstep(.407,.515,abs(worldPoint.z)))*
+                     (1.-smoothstep(.584,.803,worldPoint.y));
+          outgoingLight*=1.-assembled*duct*(.36+.427*smoothstep(-2.305,-2.113,worldPoint.x));
         ` : kind==='undercarriage' ? `
           float below = 1.-smoothstep(.27,.52,worldPoint.y);
           float center = 1.-smoothstep(.61,.81,abs(worldPoint.z));
@@ -416,9 +433,24 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         ` : kind==='garnet' ? `
           outgoingLight*=vec3(.48,.114,.131);
           outgoingLight+=vec3(.172,.094,.083)*pow(smoothstep(.49,.81,ray.y),3.)*(.28+f);
+        ` : kind==='rubber' ? `
+          // The inboard sidewall sits in the shadow of the chassis.
+          // Recover the tread detail as the wheel pulls away.
+          float inner=1.-smoothstep(.67,.817,abs(worldPoint.z));
+          outgoingLight *= (.631-.11*studio)*(1.+grain*.077)*(1.-.84*assembled*inner);
+          outgoingLight += vec3(.0029+.0021*studio)*smoothstep(.06,.29,worldPoint.y);
+        ` : kind==='steelRim' ? `
+          // Gloss black enamel over the stamped crown. Keep the long
+          // side strip narrow enough to read through the cover openings.
+          float bank=1.-smoothstep(.028,.154,abs(ray.y-.371));
+          float rimStrip=1.-smoothstep(.014,.049,abs(ray.y-.625));
+          float highlight=bank*.079+rimStrip*.096;
+          float light=mix(1.,smoothstep(.758,.845,abs(worldPoint.z)),assembled);
+          outgoingLight=(outgoingLight*.392+forest*.032+vec3(highlight*light))*(.32+.68*light);
         ` : kind==='wheel' ? `
           float polish=smoothstep(.165,.349,ray.y)*(1.-smoothstep(.5,.8,ray.y));
-          outgoingLight=outgoingLight*(.73+.17*f)+vec3(.245)*polish;
+          outgoingLight=outgoingLight*(.66+.14*f)+vec3(.166)*polish;
+          outgoingLight+=vec3(.025+.048*studio)*smoothstep(-.84,.23,ray.y);
         ` : `
           outgoingLight *= (.631-.11*studio)*(1.+grain*.077);
           outgoingLight += vec3(.0029+.0021*studio)*smoothstep(.06,.29,worldPoint.y);
@@ -564,7 +596,8 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     const signal=part.startsWith('Reflector ')
     const lampCase=part.startsWith('LED headlight ')
     const blade=part==='Grille'&&name==='Chrome'
-    const key=[name,source.vertexColors,rim,headlight,rearLamp,letter,plate,signal,lampCase,blade].join('-')
+    const steelRim=name==='Wheel Black' && part.startsWith('Steel wheel ')
+    const key=[name,source.vertexColors,rim,steelRim,headlight,rearLamp,letter,plate,signal,lampCase,blade].join('-')
     const cached=materials.get(key)
     if(cached) {object.material=cached;return}
     const m=new MeshPhysicalMaterial({
@@ -608,6 +641,17 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
       m.envMapIntensity = 1.19
       m.roughness = Math.min(m.roughness,.195)
       surface(m,'chrome',panorama)
+    } else if (steelRim) {
+      m.clearcoat = .53
+      m.clearcoatRoughness = .19
+      m.roughness = .31
+      m.envMapIntensity = .26
+      surface(m,'steelRim',panorama)
+    } else if (name==='Wheel Black') {
+      // Enamel inside the barrel sees the wheel well and suspension.
+      m.roughness = .58
+      m.envMapIntensity = .12
+      surface(m,'undercarriage',panorama)
     } else if (['Tire','Tire flank','Tread','Molded rubber'].includes(name)) {
       m.roughness = .66
       surface(m,'rubber',panorama)

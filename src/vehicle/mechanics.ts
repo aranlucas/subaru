@@ -20,6 +20,7 @@ type StudioPose = {
   near?: number
   driverSeat?: { slide: number; recline: number }
   passengerSlide?: number
+  wheelRoll?: Partial<Record<Corner, number>>
 }
 const byShot = studioPoses as Partial<Record<Reference['id'], StudioPose>>
 const studio = (photo?: Reference) => photo && byShot[photo.id]
@@ -73,6 +74,20 @@ export function toggleMotion(open:Motion[],id:Motion):Motion[]{
   }
   const parent:Partial<Record<Motion,Motion>>={airbox:'hood',fuseLid:'hood',cargoFloor:'hatch',glovebox:'frontR'}
   return [...new Set([...open,...(parent[id]?[parent[id]]:[]),id])]
+}
+
+// Photo-specific wheel orientation. The valve, cover, studs and disc
+// rotate about the hub together before the front assembly steers.
+// The caliper, pads and knuckle follow steering only.
+const rotatingWheel=/^(?:Tire|Rim|Steel wheel|Wheel cover|Lug nuts|Hub|Disc) ([FR][LR])$/
+export function wheelPosition(component: string, photo?: Reference) {
+  const roll = studio(photo)?.wheelRoll
+  if (!roll) return
+  const corner = rotatingWheel.exec(component)?.[1] as Corner | undefined
+  if (!corner || !roll[corner]) return
+  const center = new Vector3(corner[0] === 'F' ? -1.3475 : 1.3225, .351, 0)
+  const rotation = new Matrix4().makeRotationZ(roll[corner] * Math.PI/180)
+  return rotation.setPosition(center.clone().sub(center.clone().applyMatrix4(rotation)))
 }
 
 // The studio front three-quarter shot has the wheels turned toward the

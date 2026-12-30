@@ -212,7 +212,7 @@ def projector(sg, f):
     # the optical axis onto the circular opening. The intermediate rows
     # are all connected, including the deep inboard wall at the signal.
     deep=[(687,855),(702,914),(725,930),(855,947),(871,922),(849,842),
-          (815,822),(722,809),(695,821)]
+          (815,817),(760,807),(722,805),(695,817)]
     rim=[]
     lip=[]
     for w,z in densify(rounded(deep,19,6),6,True):
@@ -394,25 +394,32 @@ def front_insert(sg):
     grid('Satin',rings,True,outside=-BACK)
     tube('Gap',rings[1],2.1,7,True)
     # Slope the upper band into the mouth and round the lower corners.
-    d=fascia(sg*824,453)-fascia(sg*792,453)
-    right=V((d.x,d.y,0)).normalized()
+    # The plug faces more forward than the outer edge of the pocket.
+    # Section the recess around its collar so the upper brow, flutes and
+    # lower scoop are all part of the moulding, including in profile.
+    right=V((.61,sg*.7924,0)).normalized()
     normal=UP.cross(right)*sg
-    up=right.cross(normal)*sg
-    p=fascia(sg*817,451,-25)
+    w,z=824,450
+    p=fascia(sg*w,z,-21)
     def mouth(q):
-        a=atan2(q.y-451,q.x-817)
-        return p+44*(right*cos(a)+up*sin(a))
-    collar=[mouth(q) for q in points]
+        v=q-p
+        a=atan2(v.z,v.dot(right))
+        return p+44*(right*cos(a)+UP*sin(a))
+    collar=[mouth(q) for q in rings[-1]]
     def shell(t):
         row=[]
-        for i,(a,b) in enumerate(zip(rings[-1],collar)):
-            # The funnel is recessed inside the painted opening. Carry
-            # the bevel over the rim, then fall away into the lamp blank.
-            accent=ease((points[i].y-486)/108)
-            z=sin(pi*t)*(1.5+1.7*accent)
-            row.append(mix(a,b,t)+normal*z)
+        for a,b in zip(rings[-1],collar):
+            q=mix(a,b,t)
+            u=(q-p).dot(right)
+            h=q.z-p.z
+            # A rounded triangular socket below the two horizontal ribs.
+            edge=max(h-49,-h-47,-.66*u-.74*h-59,u-48)
+            inset=12*ease((6-edge)/16)*ease((t-.02)/.22)*ease((1-t)/.25)
+            flutes=sum(2.7*exp(-((h-peak-.046*u)/8.6)**2) for peak in (93,141))
+            brow=7*exp(-((h-55)/12)**2)*ease((56-u)/48)
+            row.append(q+normal*(sin(pi*t)*(3+flutes+brow)-inset))
         return row
-    grid('Trim',[shell(t) for t in seq(19)],True,outside=-BACK)
+    grid('Trim',[shell(t) for t in seq(36)],True,outside=-BACK)
     grid('Satin',[collar,[p+(q-p)*.91-normal*6 for q in collar],
                   [p+(q-p)*.86-normal*22 for q in collar]],True)
     ring('Trim',p,normal,43.7,2.1,44,8)
@@ -421,8 +428,8 @@ def front_insert(sg):
     lathe('Satin',p,normal,[(18,-19),(15,-9),(12,-5),(8,-3),(3,-2)],32,False,True)
     for k in range(5):
         a=tau*k/5
-        radial=right*cos(a)+up*sin(a)
-        tangent=up*cos(a)-right*sin(a)
+        radial=right*cos(a)+UP*sin(a)
+        tangent=UP*cos(a)-right*sin(a)
         q=p-normal*17
         grid('Trim',[[q+radial*r+tangent*offset+normal*depth for r in (14,38)]
                     for offset,depth in [(-2,0),(-1,6),(1,6),(2,0)]])
@@ -448,23 +455,101 @@ def front_insert(sg):
         grid('Trim',[rows[0],[q.lerp(rings[-1][idx],.94) for q in rows[0]]],True,smooth=False)
 
 
+def lower_valance():
+    # The rolled lower edge turns into the underside, with a small step
+    # at the ends of the centre air dam. The lower rail is specified in
+    # body coordinates because the lip doesn't follow the painted skin.
+    stations=[  # bumper station, top height, lower X, lateral span, lower Z
+        (0,355,139,0,285),(340,355,157,330,289),(496,355,171,480,292),
+        (613,358,173,593,293),(643,359,169,628,296),(664,361,165,646,314),
+        (684,367,164,661,318),(735,374,162,717,318),(787,372,179,758,317),
+        (844,369,213,809,315),(909,370,258,850,307),(963,372,317,879,299),
+        (1009,373,373,878,285),(1054,373,433,871,272),(1100,375,510,862,269)]
+    keys=[[(s,row[i]) for s,*row in stations] for i in range(4)]
+    cols=[s for (a,*_),(b,*_) in zip(stations,stations[1:])
+          for s in seq(max(4,round((b-a)/11)),a,b)[:-1]]+[1100]
+    cols=[-s for s in cols[:0:-1]]+cols
+    rim=[]
+    for w in cols:
+        h,x,y,z=[curve(k,abs(w)) for k in keys]
+        top=fascia(w,h,11-5.4*ease((abs(w)-627)/124))
+        out=(top-fascia(w,h)).normalized()
+        foot=V((x,y if w>0 else -y,z))
+        rim.append((top,foot,out))
+    def line(t,d,dz):
+        return [mix(a,b,t)+n*d+UP*dz for a,b,n in rim]
+    profile=[(0,-23,-5),(0,-4,-1),(0,-1,0),(0,1,-1),(.045,1.3,-.6),
+             (.21,1.8,0),(.48,3.3,0),(.77,3.3,0),(.925,2.6,0),(.99,1,0),
+             (1,-1.4,-.7),(1,-4.5,-.7),(1,-19,.5),(1,-39,4.3)]
+    rows=[line(*q) for q in profile]
+    grid('Trim',rows[:3],outside=UP)
+    grid('Satin',rows[2:5],outside=-BACK)
+    grid('Trim',rows[4:],outside=-BACK)
+    # Curl the ends into the wheel openings, then return down onto
+    # the air deflectors ahead of the tires. Carry the lower wall back
+    # to the liner even where the painted cover has already turned up.
+    for i,sg in [(0,-1),(-1,1)]:
+        end=[row[i] for row in rows]
+        def turn(t):
+            result=[]
+            for j,p in enumerate(end):
+                ratio=ease((p.z-294)/43)
+                x=543-28*ratio
+                depth=mix(4,14,ratio)
+                result.append(p+V(((x-p.x)*t,-sg*depth*t,(9-44*ratio)*t)))
+            return result
+        wall=[end]+[turn(t) for t in (.31,.63,.91,1)]
+        grid('Trim',wall,outside=sg*RIGHT)
+        grid('Liner',[wall[-1],[p-RIGHT*sg*73 for p in wall[-1]]])
+        def tab(x,t):
+            height=curve([(438,273),(462,257),(485,251),(525,250),(551,252)],x)
+            return V((x,sg*(840+19*t),mix(318,height,t)))
+        outer=[[tab(x,t) for x in seq(16,438,551)] for t in seq(6)]
+        grid('Liner',outer,outside=RIGHT*sg)
+        for idx in [0,-1]:
+            path=[row[idx] for row in outer]
+            grid('Liner',[path,[p-RIGHT*sg*213 for p in path]])
+        grid('Liner',[outer[-1],[p-RIGHT*sg*210+UP*11 for p in outer[-1]]],outside=-UP)
+    # The guard continues under the cooling opening with five shallow
+    # stiffening channels. End it inside the fixed duct at the radiator.
+    us=seq(132,-1,1)
+    def floor(u,t):
+        width=mix(621,522,t)
+        y=u*width
+        z=mix(292+3*u*u,281,t)+7*ease((t-.89)/.11)
+        ribs=ease((cos(u*5*pi)+.53)/.65)*ease(t/.22)*ease((1-t)/.34)
+        return V((mix(155+39*u*u,464,t),y,z-10*ribs))
+    grid('Liner',[[floor(u,t) for u in us] for t in seq(19)],outside=-UP)
+    for u in [-1,1]:
+        edge=[floor(u,t) for t in seq(19)]
+        grid('Satin',[edge,[p+UP*19 for p in edge]],outside=RIGHT*u)
+    for u in [-.97,-.605,-.2,.2,.605,.97]:
+        disc('Blackout',floor(u,.35),-UP,9,3.5,16,1.2)
+
+
 def chin():
     section('Front bumper')
     # Urethane lower apron. Build around the lower cooling opening so
     # removal of the insert reveals a hole through both painted and black parts.
     def apron(w,z,depth):
-        return fascia(w,z,depth)
+        # The raised corner of the black moulding stands proud of
+        # the painted cover, then turns back under the lower lip.
+        reveal=ease((abs(w)-492)/89)*ease((z-331)/69)
+        return fascia(w,z,depth+10.6*reveal)
     def cap(w):
-        return curve([(0,585),(293,585),(347,599),(480,599),(525,586),
-                      (563,540),(624,430),(677,360),(697,349)],abs(w))
+        return curve([(0,581),(314,581),(370,598),(488,601),(544,593),
+                      (577,539),(629,432),(660,387),(675,378),(696,373),(721,371)],abs(w))
     def margin(w):
         return curve([(0,474),(362,474),(424,471),(448,443),(481,358),(487,314)],abs(w))
     for sg in [-1,1]:
-        for a,b in [(0,487),(487,697)]:
+        for a,b in [(0,487),(487,721)]:
             cols=seq(48,sg*a,sg*b)
             surface=[[apron(w,mix(margin(w),cap(w),t),11+3*ease(t)) for w in cols] for t in seq(17)]
             grid('Trim',surface,outside=-BACK)
-            grid('Satin',[surface[-1],[p+BACK*15 for p in surface[-1]]])
+            edge=surface[-1]
+            def flange(y,length):
+                return [p+BACK*length-RIGHT*(y*sg*ease((abs(w)-477)/87)) for p,w in zip(edge,cols)]
+            grid('Satin',[edge,flange(1,1),flange(9,8),flange(18,22)])
             grid('Liner',[surface[0],[p+BACK*18 for p in surface[0]]])
     section('Lower grille','body',(-1149,0,-92),'frontBumper')
     outline=[(-492,338),(-440,479),(440,479),(492,338)]
@@ -473,13 +558,19 @@ def chin():
         return [fascia(p.x*scale,402+(p.y-402)*(1+(scale-1)*1.59),d) for p in frame]
     grid('Air guide',[lower(1,8),lower(.994,16),lower(.975,18),lower(.82,12),lower(.814,-31)],True,outside=-BACK)
     for z in [371,419]:
-        strip('Air guide',[(-425,z),(-103,z-2),(103,z-2),(425,z)],2,4.2)
+        strip('Blackout',[(-425,z),(-103,z-2),(103,z-2),(425,z)],-6,4.2)
     # The lower inlet turns up behind its lip. Keep an open passage between
     # the two flanges and hide the white edge behind the insert.
-    grid('Air guide',[[fascia(w,h,d) for w in seq(58,-388,388)]
+    grid('Air guide',[[fascia(w,h,d) for w in seq(60,-406,406)]
                        for h,d in [(346,14),(361,7),(372,-16),(368,-85)]])
     grid('Air guide',[[fascia(w,h,d) for w in seq(58,-398,398)]
                        for h,d in [(459,10),(444,12),(433,-31),(435,-92)]])
+    # Close the ends of the duct against the rolled edges. From
+    # three-quarter angles the unlined aperture shows through here.
+    for sg in (-1,1):
+        grid('Air guide',[[fascia(sg*w,h,d) for w,d in
+                           [(393,9),(387,1),(382,-28),(379,-88)]]
+                          for h in (358,378,417,445)],outside=-sg*RIGHT)
     for x in [-300,-207,-102,0,102,207,300]:
         strip('Liner',[(x,349),(x,457)],-18,3.9)
     skin('Air guide',[(-28,353),(-29,462),(29,462),(28,353)],3,r=5)
@@ -501,12 +592,8 @@ def chin():
             disc('Gloss',p,-BACK,9,4,16,2)
             bolt(p-BACK*2,-BACK,5.4,'Steel' if h>554 else 'Gunmetal')
     section('Front bumper')
+    lower_valance()
     for sg in [-1,1]:
-        pts=[(0,355),(493,355),(571,356),(679,359),(728,358),(817,358),
-             (915,364),(1013,371),(1100,374),(1100,307),(934,293),
-             (854,302),(787,313),(725,310),(619,292),(518,280),(0,274)]
-        skin('Trim',pts,11,sg,r=11,lip='Liner')
-        strip('Satin',pts[:6],12,3.4,sg)
         section('Front insert '+('L' if sg<0 else 'R'),'body',(-1090,sg*116,-44),'frontBumper')
         front_insert(sg)
         section('Front bumper')
@@ -515,8 +602,8 @@ def chin():
     for x in [-369,-188,0,188,369]:
         skin('Trim',[(x-68,335),(x+68,335),(x+73,287),(x-73,287)],25,r=7)
     # Square tow-eye door on the passenger side, flush with the black panel.
-    toe=[(439,565),(500,560),(504,498),(440,502)]
-    tube('Gap',skin('Trim',toe,15.8,r=8),1.55,7,True)
+    toe=[(453,564),(514,560),(516,501),(454,504)]
+    tube('Satin',skin('Trim',toe,15.2,r=7),.84,6,True)
 
 def tail():
     from rear import build_rear

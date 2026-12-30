@@ -17,28 +17,38 @@ def steel(c,n):
     barrel(c,n)
     ring('Gunmetal',c+n*98,n,221,1.4,96,6)
     flange('Wheel Black',c,n,85,WHEEL_SEAT,77,28.05,9.7)
-    lathe('Wheel Black',c,n,[(70,71),(85,75),(104,91),(126,95),(139,91),
-                             (143,87),(128,85),(110,83),(90,65),(75,63)],72)
-    lathe('Wheel Black',c,n,[(175,68),(188,52),(199,48),(199,30),(190,38),(172,59)],72)
+    # A single pressed disc turns outwards to a rolled crown under
+    # the trim, then drops into the barrel. Sixteen oval vents pierce
+    # the sloped land, each with a narrow pressed-in return.
+    lathe('Wheel Black',c,n,[(70,71),(79,74),(84,78),(90,83),(101,88),
+          (114,92),(122,92.5),(129,91),(134,88),(137,83),(139,81),
+          (142,80),(144,78),(141,76),(134,78),(128,86),(110,86),(91,79),(75,66)],96)
+    lathe('Wheel Black',c,n,[(182,61),(188,55),(194,51),(199,48),(199,37),(188,43),(179,57)],96)
     for a in STUD_ANGLES:
         p=c+radial(a,PITCH_RADIUS)
         ring('Gunmetal',p+n*77,n,15.2,2.5,24,7)
-    for k in range(15):
-        b=k*tau/15-pi/2
-        def arch(a,r,depth):
-            return c+n*depth+radial(a+b,r)
-        edge=[]
-        for a,r in rounded([(-.079,138),(-.074,148),(-.063,165),(-.047,176),
-                            (.047,176),(.063,165),(.074,148),(.079,138)],.009,3):
-            edge.append(arch(a,r,92-.585*(r-131)))
-        tube('Wheel Black',edge,3.2,7)
+    count=16
+    step=tau/count
+    profile=[(141,78),(147,74),(156,68),(165,65),(177,63),(183,60)]
+    # Place the valve midway between successive cutouts.
+    start=-pi/2+n.y*VALVE_ANGLE-step/2
+    for k in range(count):
+        a=start+step*k
+        def press(theta,r,offset=0):
+            return c+radial(a+theta,r)+n*(curve(profile,r)+offset)
         rows=[]
-        for r,d,w in [(131,94,.083),(140,90,.078),(150,84,.072),(164,75,.063),(178,65,.045),(190,49,.041)]:
-            rows.append([arch(a,r,d) for a in seq(6,w,tau/15-w)])
+        edge=[]
+        section_rows=[(141,0),(146,0)]+[(156+9.5*sin(q),asin(11.8*cos(q)/156))
+                  for q in seq(12,-pi/2,pi/2)]+[(171,0),(178,0),(183,0)]
+        for r,span in section_rows:
+            rows.append([press(x,r) for x in seq(7,span,step-span)])
         grid('Wheel Black',rows,outside=n)
-        for j in [0,-1]:
-            path=[row[j] for row in rows]
-            grid('Gunmetal',[path,[p-n*4 for p in path]])
+        for q in seq(24)[:-1]:
+            r=156+9.5*sin(tau*q)
+            x=asin(11.8*cos(tau*q)/156)
+            edge.append(press(x,r))
+        tube('Wheel Black',edge,1.25,5,True)
+        grid('Wheel Black',[edge,[p-n*4 for p in edge]],True)
     # Valve stem faces the access hole in the trim.
     a=-pi/2+n.y*VALVE_ANGLE
     p=c+radial(a,VALVE_RADIUS)
@@ -68,10 +78,10 @@ def wheel_cover(c,n):
                 return at(a+sign*deg*pi/180,r,h)
             def line(row):
                 return [f(*p) for p in row]
-            pocket=[(88,0,103),(91,6.3,102),(103,11.8,101),(131,15.2,98),
-                    (149,16.6,94),(158,15.3,92),(164,11.4,92),(163,5,91),(162,0,91)]
-            ridge=[(41,0,120),(48,12,119),(78,16.2,117),(114,19,118),
-                   (172,22.4,120),(202,21.6,118),(203,14,117),(168,6.4,113),(168,0,113)]
+            pocket=[(94,0,103),(95,5.8,103),(101,12.1,102),(125,15.9,100),
+                    (146,16.9,99),(153,15.5,99),(153,11.1,99),(153,5,99),(153,0,99)]
+            ridge=[(43,0,120),(49,11.1,120),(72,16.4,119),(110,19.7,119),
+                   (172,22.4,120),(202,21.6,118),(203,14,117),(169,6.4,114),(169,0,114)]
             reveal=[(32,0,117),(37,14,117),(72,19,114),(108,22.6,114),
                     (178,25.5,115),(208,23.6,113),(210,13,112),(174,6.1,108),(174,0,107)]
             margin=[(27,0,112),(29,16,111),(69,20,112),(107,23.6,111),
@@ -79,7 +89,10 @@ def wheel_cover(c,n):
             lip=line(pocket)
             shadows=[p-n*5 for p in lip]
             grid('Brushed',[lip,shadows])
-            grid('Alloy',[lip,line(ridge)],smooth=False,outside=n)
+            # Roll the reveal into the rim before the narrow polished edge.
+            outer=line(ridge)
+            turned=[mix(p,q,.19)-n*1.2 for p,q in zip(lip,outer)]
+            grid('Alloy',[lip,turned,outer],outside=n)
             grid(plate,[line(ridge),line(reveal)],smooth=False,outside=n)
             grid('Brushed',[line(reveal),line(margin)],smooth=False,outside=n)
             tube('Machined',line(ridge)[1:7],1.2,6)
@@ -90,7 +103,7 @@ def wheel_cover(c,n):
                     (182,36,116),(209,36,111),(214,12,110),(214,5.8,110),(214,0,110)]
             piece=line(margin[:6])
             ridge_tip=line(middle[:6])
-            grid(plate,[piece,[mix(u,v,.27)+n*3 for u,v in zip(piece,ridge_tip)],ridge_tip],outside=n)
+            grid(plate,[piece,[mix(u,v,.18)+n*1.6 for u,v in zip(piece,ridge_tip)],ridge_tip],outside=n)
             # One aperture for the dust cap at the bottom of the wheel.
             edge=[(211,24.3,111),(212,12,111),(177,5.9,109),(177,0,108)]
             bound=[(214,24.3,111),(214,12,111),(214,5.9,111),(214,0,111)]

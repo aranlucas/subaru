@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { parts,partIds, type PartId } from '../data/catalog'
 import { finishCar, lightStage, type Finish } from './lighting'
-import { Assembly, cornerFor, detailLayout, framing, inPhoto, photoNear, projectLens, seatPosition, mainPins, steerFront, type Motion, type Pose, type Corner } from './mechanics'
+import { Assembly, cornerFor, detailLayout, framing, inPhoto, photoNear, projectLens, seatPosition, wheelPosition, mainPins, steerFront, type Motion, type Pose, type Corner } from './mechanics'
 import { overviewOffset, focusPiece, releaseWheel } from './explosion'
 import { compositor, duration, ease, flight, lane, sequence, travel, visibility, type Cut, type Shot } from './transition'
 import { createCallouts,tailLens } from './callouts'
@@ -258,7 +258,10 @@ export function createViewer(canvas:HTMLCanvasElement,initial:Pose,appearance:Fi
       const useAlloy=finish.wheelDesign==='Alloy'
       const hiddenWheel=useAlloy?/^(Steel wheel |Wheel cover )/.test(group.data.component):group.data.component.startsWith('Rim ')
       const offset=hiddenRail||hiddenWheel||!inPhoto(group.data.component,pose.photo)?null:pose.part?detailLayout(pose.part,group,corner):pose.exploded?overviewOffset(group):origin
-      if(!group.data.motion)group.rotation.copy(seatPosition(group.data.component,pose.photo)??identity)
+      if(!group.data.motion){
+        const name=group.data.component
+        group.rotation.copy(seatPosition(name,pose.photo)??wheelPosition(name,pose.photo)??identity)
+      }
       group.visible=!!offset
       if(offset){
         group.target.copy(offset).multiplyScalar(pose.exploded?pose.amount:0)

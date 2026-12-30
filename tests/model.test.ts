@@ -5,7 +5,7 @@ import { Mesh, Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { overviewOffset } from '../src/vehicle/explosion'
 import { frontLamps, pieceLabel } from '../src/vehicle/callouts'
 import { lane, travel, visibility } from '../src/vehicle/transition'
-import { Assembly, comparisonPose, detailLayout, inPhoto, motionIds, projectLens, seatPosition, steerFront } from '../src/vehicle/mechanics'
+import { Assembly, comparisonPose, detailLayout, inPhoto, motionIds, projectLens, seatPosition, steerFront, wheelPosition } from '../src/vehicle/mechanics'
 import { makeLinkages } from '../src/vehicle/linkages'
 import { references } from '../src/vehicle/reference'
 
@@ -334,6 +334,26 @@ test('the cargo comparison opens only the liftgate, with lamp covers on the fixe
     assert.equal(lane(quarter, true), lane(surround, true))
   }
 })
+test('the wheel cover, valve and rotor turn together in both views of the car', () => {
+  const front = references.find((v) => v.id === 'front-angle')!
+  const side = references.find((v) => v.id === 'passenger')!
+  for (const [view, corner, x] of [[front, 'FL', -1.3475], [side, 'RR', 1.3225]] as const) {
+    const roll = wheelPosition('Wheel cover ' + corner, view)
+    assert(roll)
+    const hub = new Vector3(x, .351, .89)
+    const valve = hub.clone().add(new Vector3(0, -.204, 0))
+    assert(hub.clone().applyMatrix4(roll).distanceTo(hub) < 1e-8)
+    assert(valve.clone().applyMatrix4(roll).distanceTo(valve) > .002)
+    for (const part of ['Tire', 'Steel wheel', 'Rim', 'Lug nuts', 'Hub', 'Disc']) {
+      const name = part + ' ' + corner
+      assert(wheelPosition(name, view)?.equals(roll), name)
+      assert.equal(wheelPosition(name), undefined)
+    }
+    for (const part of ['Knuckle', 'Caliper', 'Inner pad', 'Outer pad'])
+      assert.equal(wheelPosition(part + ' ' + corner, view), undefined)
+  }
+})
+
 test('gallery steering turns each front stack rigidly about its own kingpin', () => {
   assert.equal(steerFront(), undefined)
   for (const view of references.filter((v) => v.id !== 'front-angle'))

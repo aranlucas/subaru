@@ -5,7 +5,7 @@ with different forming offsets. The painted outer edge is sampled from the
 same pressings as the bumper, the D-pillar and the roof.
 """
 from geometry import *
-from coachwork import (fascia,gate_half,header_edge,lamp_crown,lamp_shoulder,
+from coachwork import (fascia,gate_half,header_edge,lamp_crown,lamp_seat,lamp_shoulder,
                        rear_brow,rear_window,tail_top)
 
 BEAD = 16
@@ -56,12 +56,12 @@ def reveal():
         (751,(4453,LOWER,851)),(792,(4450,649,884)),(840,(4447,656,923)),
         (885,(4444,661,960)),(930,(4440,664,1006)),(989,(4438,WIDEST,1060)),
         (1038,(4430,666,1111)),(1086,(4417,665,1151)),(1120,(4402,661,1184)),
-        (1156,(4385,656,1209))]:
+        (lamp_seat(0),(4385,656,1209))]:
         rail(gate(z),inside)
     # The corner of the lamp lies in front of the gate joint. The D
     # pillar turns along its upper rim towards the side of the car.
     def crown(u):
-        return corner(*lamp_shoulder(u,lamp_crown(u)))
+        return corner(*lamp_shoulder(u,lamp_seat(u)))
     rail(crown(1/3),(4358,655,1233))
     rail(crown(2/3),(4334,648,1264))
     end=lamp_crown(1)
@@ -287,6 +287,16 @@ def lamp_trim(sign,seal):
     # The narrow side return seats behind the fixed lamp's parting wall.
     grid('Trim',[[surface(u,t)+BACK*d+RIGHT*sign*dy for t in ts] for u,d,dy in
          [(.79,1,0),(.86,4,0),(.94,6,1),(1,6,2),(1,2,11),(1,-29,9)]])
+    # Turn the corner of the trim over the end of the steel flange.
+    # The short return shares the lamp seat with the fixed quarter,
+    # leaving the forward side under the rubber edge of the housing.
+    cap=[]
+    for u in seq(16,0,.249):
+        p=corner(*lamp_shoulder(u,lamp_seat(u)))
+        cap.append([V((p.x+dx,sign*(p.y+dy),p.z+dz)) for dx,dy,dz in
+                    [(-43,-11,4),(-16,-6,4),(-1,-.8,3),(1,1,2),(0,2,-3)]])
+    grid('Trim',cap,outside=UP)
+    grid('Trim',[cap[0],[p-UP*11+RIGHT*sign*3 for p in cap[0]]])
     q=surface(.45,.291)
     q.x+=1
     block('Gap',q,(5,33,46),2.4)

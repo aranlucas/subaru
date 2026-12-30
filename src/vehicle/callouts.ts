@@ -31,10 +31,10 @@ type LampMarker = [name: string, label: string, anchor: [number, number, number]
 const rearLamps:LampMarker[]=[['Tail light','Outer lamp',tailLens],['Gate light','Liftgate lamp',gateLens]]
 export const frontLamps:LampMarker[]=[
   ['Projector','Projector',[-2.0703,.8978,.7251]],
-  ['Headlight cover','Lens',[-2.14497,.89507,.68149]],
-  ['Reflector','Turn signal',[-2.13124,.87221,.583]],
+  ['Headlight cover','Lens',[-2.14639,.89548,.68201]],
+  ['Reflector','Turn signal',[-2.13608,.87277,.5876]],
   ['Light guide','Light guide',[-2.0666,.97277,.72957]],
-  ['LED headlight','Housing',[-1.956,.919,.729]],
+  ['LED headlight','Housing',[-1.9555,.919,.729]],
 ]
 const lampPieces:Partial<Record<PartId,LampMarker[]>>={headlights:frontLamps,tailLights:rearLamps}
 export function pieceLabel(part:PartId,name:string){
