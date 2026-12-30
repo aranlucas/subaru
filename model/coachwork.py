@@ -195,6 +195,12 @@ def lamp_seat(u):
     return lamp_crown(u)-6
 
 
+def lamp_draw(w,z):
+    # Sink the shared bumper and quarter flange behind the inner edge of
+    # the fixed housing. The return curls back up under the case gasket.
+    return 18*ease((942-abs(w))/55)*ease((z-902)/21)*ease((1149-z)/8)
+
+
 def lamp_shoulder(u,z):
     w=mix(gate_half(z),1100,u)
     return w,z+ease((z-1030)/169)*(tail_top(w)-1199)
@@ -216,6 +222,7 @@ def shoulder_offset(w):
 def rear_brow(w,z):
     p=brow(fascia(w,z,0,True))
     a=abs(w)
+    p.x-=lamp_draw(w,z)
     if a>858 and z>1150:
         blend=ease((z-1150)/(tail_top(a)-1150))
         p.y+=shoulder_offset(a)*blend*(1 if w>0 else -1)
@@ -623,9 +630,9 @@ def rear_corners(sg,hand,upper,strip_patch,hem):
         return z
     us=seq(61)
     heights=[seam(u) for u in us]
-    def panel(levels,shoulder=False):
+    def panel(levels):
         return strip_patch([[upper(u,mix(a,b,t),False)
-                    for u,(a,b) in zip(us,levels)] for t in seq(49)],True,shoulder)
+                    for u,(a,b) in zip(us,levels)] for t in seq(49)],True,shoulder=True)
     section('Rear bumper')
     lower=panel([(631,z) for z in heights])
     hem([row[0] for row in lower],-BACK*85,'Handle')
@@ -633,7 +640,7 @@ def rear_corners(sg,hand,upper,strip_patch,hem):
         # Turn the inner end forward inside the lamp pocket. Extruding
         # along the lens normal here cut across the service opening.
         return [mix(fascia(w,z,0,True)-BACK*depth,fascia(w,z,-depth,True),
-                    ease((abs(w)-862)/58))
+                    ease((abs(w)-862)/58))-BACK*lamp_draw(w,z)
                 for w,z in [upper(u,z,False) for u,z in zip(us,heights)]]
     grid('Handle',[lower[-1],return_rim(28)])
     tube('Gap',return_rim(-1),1.15,7)
@@ -644,7 +651,7 @@ def rear_corners(sg,hand,upper,strip_patch,hem):
     # Above the outboard lamp, the gate has a short horizontal return.
     # Both pressings use the same coordinates along the lens crown.
     crown=[lamp_seat(u) for u in us]
-    high=panel(list(zip(heights,crown)),True)
+    high=panel(list(zip(heights,crown)))
     hem([row[0] for row in high],-BACK*112,'Handle')
     section('Liftgate')
     # Sweep down from the glass with the same tangent on both sides
@@ -1185,7 +1192,8 @@ def gate_shoulder(w,t,sg):
 @lru_cache(maxsize=768)
 def apron_rail(w,sg):
     u=(w-858)/242
-    start=lamp_crown(u)+5
+    # Extend the side hem down to the narrowing end of the lamp gasket.
+    start=lamp_crown(u)+5-6.8*ease((u-.82)/.18)
     a,z=lamp_shoulder(u,start)
     base=rear_brow(sg*a,z)+BACK*gate_gap(a)
     end=gate_shoulder(w,0,sg)

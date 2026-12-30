@@ -49,9 +49,9 @@ Wheel orientation comes from the five openings in the covers and the valve stems
 
 Use the same angle in both layers to inspect the [steering wheel](https://subaru.lucasarango.space/#vehicle/compare/driver), [rear bench](https://subaru.lucasarango.space/#vehicle/compare/rear-seats), [open hatch](https://subaru.lucasarango.space/#vehicle/compare/cargo) or [engine bay](https://subaru.lucasarango.space/#vehicle/compare/engine-bay). In **Align**, cyan marks the model and red marks the photograph. **Trace** isolates edges in the live render and photo. Bright white marks coincident edges. Use **Overlay** for natural colors or **Split** to move the dividing line. Double-click to magnify, drag to pan and press Space to hide the controls.
 
-[Camera tests](../tests/model.test.ts) check selected hub and emblem anchors within five pixels. [Geometry tests](../tests/dimensions.test.ts) cast rays from the cameras to visible controls, seat fabric, cargo trim, service points and lamps. The cabin checks apply the same door angles, lens clipping and seat positions as the viewer. Side views through both rear door openings check that the headliner and luggage panels stay behind the painted door jambs. With the liftgate up, 42 more sightlines check the painted channels above both taillights for exposed trim and flanges. Another 30 cross the channels, seals and upper trim. Across the loading sill, 62 sightlines check that the painted recess covers the bumper flange. The tests compare the recessed surface with the closed gate at five heights on each side and verify that the raised lid clears the roof, antenna and rails. During a Blender rebuild, a mesh collision check moves the entire liftgate, wiper and inner lights past the fixed roof, hinge hardware, stay mounts, outer lamps, pocket trim and upper bumper. It samples every degree from 0° through 95° with four extra positions near closure. The lower compressible seal is outside this test.
+[Camera tests](../tests/model.test.ts) check selected hub and emblem anchors within five pixels. [Geometry tests](../tests/dimensions.test.ts) cast rays from the cameras to visible controls, seat fabric, cargo trim, service points and lamps. The cabin checks apply the same door angles, lens clipping and seat positions as the viewer. Side views through both rear door openings check that the headliner and luggage panels stay behind the painted door jambs. With the liftgate up, 42 more sightlines check the painted channels above both taillights for exposed trim and flanges. Another 30 cross the channels, seals and upper trim. Across the loading sill, 62 sightlines check that the painted recess covers the bumper flange. The tests compare the recessed surface with the closed gate at five heights on each side and verify that the raised lid clears the roof, antenna and rails. During a Blender rebuild, a mesh collision check moves the entire liftgate, wiper and inner lights past the fixed roof, hinge hardware, stay mounts, outer lamps, pocket trim and upper bumper. It samples every degree from 0° through 95° with four extra positions near closure. The lower compressible seal is outside this test. At full lift the closest sampled point on the painted roof is about 9.5 mm from the gate. The antenna and optional rails have about 87 mm and 55 mm of clearance respectively. These are distances in the exported model. Subaru does not specify them in the dimensional drawings used here.
 
-The bumper check crosses the narrow strip of paint between the far insert and the apron at five heights. A second check looks along each open lamp channel to catch the steel edge showing through its trim. Both run on the decoded model. The hood checks measure clearance from the air guides, intake, fasteners and engine cover to the insulating pad. For the headlights, each ray passes through the exported assembly. The cover must be the first surface hit and the projector lens the second, including on the far side in the oblique view. The same tests check marker contact on both lamps, clearance between the red fingers and the reverse lens, the rear mount span, the direction of the connectors and where the exported rear badge appears in the photo frame.
+The bumper check crosses the narrow strip of paint between the far insert and the apron at five heights. The open-hatch checks look down each rain channel and across the inner wall of the lamp case. From both angles, the black housing must hide the painted flange. Both checks use the decoded model. The hood checks measure clearance from the air guides, intake, fasteners and engine cover to the insulating pad. For the headlights, each ray passes through the exported assembly. The cover must be the first surface hit and the projector lens the second, including on the far side in the oblique view. The same tests check marker contact on both lamps, clearance between the red fingers and the reverse lens, the rear mount span, the direction of the connectors and where the exported rear badge appears in the photo frame.
 
 For numerical comparison, save the unscaled photographs in one folder and viewer captures in another. Select **Model** and hide controls before capturing at 1024 × 676. Each PNG filename is the view ID from the end of the comparison URL. Use a Python environment with NumPy, SciPy and Pillow installed.
 
@@ -64,6 +64,23 @@ python model/compare.py --interior --reference /path/to/photos --model /path/to/
 ```
 
 The [comparison script](../model/compare.py) finds intensity crossings on local probes, then measures nearest visible contour distances in pixels. Traces include the rear window, both sections of each tail lamp, the steering wheel rim, radio, mirror, seat cushions, A-pillars, window sills, armrest insert, hatch seals, cargo lip and engine cover. Window probes start in the bright glass and stop at the first trim edge. This avoids mistaking a reflection or painted door lip for the window boundary. It reports sampling coverage, the mean and the 95th percentile. Glare, occlusion and shadows can shift or hide a crossing. The sampled curves cover only part of the car. Differences remain in the bumper returns, lamp optics, glass reflections, upper windshield corners and cabin details. The photographs use different tires.
+
+### Exterior measurements at 1024 × 676
+
+In the [front three-quarter photo](https://subaru.lucasarango.space/#vehicle/compare/front-angle), the far bumper insert is on the left of the frame. The strip of paint between this insert and the lower apron and the silhouette of the turned tire make separate edges. The [rear view](https://subaru.lucasarango.space/#vehicle/compare/rear) shows the closed hatch. Use the cargo view to examine the opening.
+
+| Camera | Sampled edge | Samples used | Mean in pixels | 95th percentile in pixels |
+| --- | --- | ---: | ---: | ---: |
+| Front three-quarter | Far insert | 60/60 | 0.73 | 1.28 |
+| Front three-quarter | Far apron | 52/52 | 0.52 | 1.04 |
+| Front three-quarter | Outer corner | 138/138 | 0.58 | 1.36 |
+| Front three-quarter | Turned tire | 44/44 | 0.94 | 1.68 |
+| Front three-quarter | Near insert | 241/241 | 2.41 | 7.96 |
+| Front three-quarter | Headlight | 202/241 | 1.23 | 4.90 |
+| Front three-quarter | Windshield | 208/241 | 2.02 | 5.62 |
+| Rear | Glass | 230/241 | 0.89 | 2.01 |
+| Rear | Combination light | 233/241 | 1.44 | 4.15 |
+| Rear | Bumper step | 241/241 | 0.66 | 1.02 |
 
 ### Interior measurements at 1024 × 676
 
@@ -79,12 +96,12 @@ The following distances are from **Model** captures in Chrome. The mean describe
 | Driver | Steering wheel rim | 0.99 | 1.92 |
 | Center stack | Radio display | 1.90 | 2.03 |
 | Front seats | Side window sill | 2.59 | 4.69 |
-| Passenger | Windshield base | 4.91 | 9.37 |
+| Passenger | Windshield base | 4.51 | 9.37 |
 | Rear seats | Side window sill | 0.39 | 0.83 |
 | Armrest | Lid insert | 2.26 | 4.18 |
-| Cargo | Left upper seal | 0.34 | 1.20 |
-| Cargo | Right upper seal | 0.38 | 0.73 |
-| Cargo | Loading lip | 0.31 | 0.60 |
+| Cargo | Left upper seal | 0.35 | 1.35 |
+| Cargo | Right upper seal | 0.39 | 0.77 |
+| Cargo | Loading lip | 0.17 | 0.49 |
 
 ## Inspect highlights and photo alignment in Blender
 

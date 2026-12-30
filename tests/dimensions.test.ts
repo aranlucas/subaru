@@ -650,11 +650,22 @@ test('the quarter and drain channel sit under the fixed lamp casing', async () =
   for (const [hand, side] of [['L', 1], ['R', -1]] as const) {
     const eye = new Vector3(5.1168, 3.0568, side * 2.93)
     for (const [x, y, z] of [[4423, 802, 1203], [4374, 814, 1206], [4366, 812, 1205],
-      [4361, 815, 1206], [4357, 809, 1205], [4347, 818, 1206], [4322, 818, 1207]]) {
+      [4361, 815, 1206], [4357, 809, 1205], [4347, 818, 1206], [4322, 818, 1207],
+      [4304, 804, 1203]]) {
       const aim = new Vector3(x - 2312.5, z, side * y).multiplyScalar(.001)
       ray.set(eye, aim.sub(eye).normalize())
       const first = ray.intersectObjects(opened, false)[0]?.object.name
       assert.equal(first, 'Tail light ' + hand + ' / Polymer', 'lamp crown at ' + [x, y, z])
+    }
+    // Looking straight into the opening revealed an exposed strip of
+    // metal between the service cover and the stationary lamp housing.
+    const behind = new Vector3(4.2025, 1.436, side * .507)
+    for (const [x, y, z] of [[4461, 794, 1155], [4458, 793, 1138], [4473, 793, 1093],
+      [4478, 789, 1066], [4485, 787, 1024]]) {
+      const aim = new Vector3(x - 2312.5, z, side * y).multiplyScalar(.001)
+      ray.set(behind, aim.sub(behind).normalize())
+      const first = ray.intersectObjects(opened, false)[0]?.object.name
+      assert.equal(first, 'Tail light ' + hand + ' / Polymer', 'lamp return at ' + [x, y, z])
     }
   }
 })

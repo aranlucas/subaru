@@ -225,13 +225,25 @@ def build_rear(skin, strip, badge):
     skin('Crystal White Pearl',brow,9,back=True,r=11,lip='Handle',step=8)
     strip_rear('Gap',[(-501,1018),(-489,1013),(-330,1015),(0,1017),(330,1015),(489,1013),(501,1018)],9.8,1.65)
     badge((4598,0,1061),V((1,0,.226)),143,68)
-    # Blank mounting frame, slotted fastener holes and plate lamps.
-    block('Blackout',(4532,-5,890),(13,332,168),7)
-    block('Liner',(4539,-5,887),(3,304,148),1.3)
+    # A blank frame with a rolled outer edge, recessed centre and four
+    # standoffs that meet the pressed shelf. Keep the face free of text.
+    block('Blackout',(4529,-5,890),(7,328,164),3.4)
+    block('Liner',(4532,-5,889),(3,305,149),1.3)
+    rim=[]
+    for x,w,h,r in [(4527,162,80,12),(4529,166,84,14),(4538,166,84,14),
+                    (4541,164,82,12),(4542,160,78,9),(4541,154,75,7),
+                    (4538,151,73,6),(4533,151,73,6)]:
+        outline=rounded([(-w,h),(w,h),(w,-h),(-w,-h)],r,7)
+        rim.append([V((x,y-5,z+890)) for y,z in outline])
+    grid('Satin',rim,True,outside=BACK)
     for sg in (-1,1):
         for z in [826,951]:
-            disc('Gap',(4543,sg*95-5,z),BACK,6.3,5,14,1)
-            bolt((4545,sg*95-5,z),BACK,4.3,'Brushed')
+            y=sg*95-5
+            mount=fascia(y,z,0,True)
+            cylinder('Satin',mount-BACK*2,(4528,y,z),14,20)
+            disc('Gap',(4534,y,z),BACK,8.3,4,18,1)
+            ring('Steel',(4536,y,z),BACK,6.3,1.05,21,6)
+            bolt((4536,y,z),BACK,5.1,'Brushed' if z>890 else 'Gunmetal')
         block('Trim',(4560,sg*243,1013),(62,102,16),7)
         block('Prism',(4564,sg*243,1006),(51,78,8),3)
     block('Trim',(4568,0,1014),(50,174,19),8)

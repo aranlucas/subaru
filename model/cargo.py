@@ -5,7 +5,7 @@ with different forming offsets. The painted outer edge is sampled from the
 same pressings as the bumper, the D-pillar and the roof.
 """
 from geometry import *
-from coachwork import (fascia,gate_half,header_edge,lamp_seat,lamp_shoulder,
+from coachwork import (fascia,header_edge,lamp_seat,lamp_shoulder,
                        rear_brow,rear_window,tail_top)
 
 BEAD = 16
@@ -19,8 +19,7 @@ def land(w,z):
 
 
 def gate(z):
-    w=gate_half(z)
-    return land(w,z+ease((z-1030)/169)*(tail_top(w)-1199))
+    return corner(*lamp_shoulder(0,z))
 
 
 def upper(u,t):
@@ -265,38 +264,54 @@ def lamp_trim(sign,seal):
                  (1184,791),(1209,782),(1235,742)],z)
         return V((x,y,z))
     def surface(u,t):
-        z=mix(921+3*u,1234-29*ease((u-.58)/.369),t)
+        z=mix(921+3*u,1231-26*ease((u-.39)/.53),t)
         p=mix(inside(z),outside(z),u)
         p.x-=14*ease((u-.69)/.23)*(1-ease((u-.96)/.04))
         p.x+=5*sin(pi*u)-6*ease((z-1057)/62)
         # Dish the cap beneath the moving socket. Taper back into the
         # upright face below the lamp and retain the slender outer lip.
         p.x-=lamp_pocket(p.y,z)
+        # Sweep the moulding over the top of the socket recess.
+        p.x+=14*ease((u-.34)/.38)*ease((z-1176)/31)
         p.y*=sign
         return p
-    ts=seq(34)
-    us=seq(22)
+    ts=seq(32,0,.93)[:-1]+seq(6,.93,1)
+    us=seq(40)
     rows=[[surface(u,t) for u in us] for t in ts]
+    # Round the upper edge into the return over the service door.
+    lip=rows.pop()
+    start=rows[-1]
+    for t in seq(6)[1:]:
+        rows.append([mix(a,b,1-(1-t)**2)-BACK*(4*t*t) for a,b in zip(start,lip)])
     grid('Garnish',rows,outside=BACK)
     for side in [0,-1]:
         wall=[row[side] for row in rows]
         grid('Garnish',[wall,[p-BACK*58 for p in wall]])
         ledge=rows[side]
         grid('Garnish',[ledge,[p-BACK*61 for p in ledge]])
-        tube('Liner',ledge,1.7,7)
+        if side==0:tube('Liner',ledge,1.7,7)
     # The narrow side return seats behind the fixed lamp's parting wall.
-    grid('Trim',[[surface(u,t)+BACK*d+RIGHT*sign*dy for t in ts] for u,d,dy in
+    grid('Trim',[[surface(u,t)+BACK*d+RIGHT*sign*dy for t in ts if t<.986] for u,d,dy in
          [(.79,1,0),(.86,4,0),(.94,6,1),(1,6,2),(1,2,11),(1,-29,9)]])
     # Turn the corner of the trim over the end of the steel flange.
     # The short return shares the lamp seat with the fixed quarter,
     # leaving the forward side under the rubber edge of the housing.
     cap=[]
-    for u in seq(16,0,.249):
+    for u in seq(36,0,.354):
         p=corner(*lamp_shoulder(u,lamp_seat(u)))
+        p.x+=4.8*ease((.141-u)/.14)
+        p.z-=6*ease((u-.145)/.194)
         cap.append([V((p.x+dx,sign*(p.y+dy),p.z+dz)) for dx,dy,dz in
-                    [(-43,-11,4),(-16,-6,4),(-1,-.8,3),(1,1,2),(0,2,-3)]])
+                    [(-46,-14,2.5),(-28,-11,3.3),(-16,-7,4),(-5,-3,3.8),(-2,-1,3.2),
+                     (-.4,.3,2),(0,1.6,.3),(-.3,3.8,-3),(-7,7,-7),(-21,8,-10)]])
     grid('Trim',cap,outside=UP)
-    grid('Trim',[cap[0],[p-UP*11+RIGHT*sign*3 for p in cap[0]]])
+    # Curl the narrow end into the vertical wall of the cover.
+    turn=[]
+    for a in seq(6,0,pi/2):
+        turn.append([p+UP*5*(cos(a)-1)-RIGHT*sign*4*sin(a) for p in cap[0]])
+    for dz,dx,dy in [(9,1,-3),(16,1,0),(22,-1,1),(29,-6,3)]:
+        turn.append([p-UP*dz+RIGHT*sign*dy+BACK*dx for p in cap[0]])
+    grid('Trim',turn)
     q=surface(.45,.291)
     q.x+=1
     block('Gap',q,(5,33,46),2.4)

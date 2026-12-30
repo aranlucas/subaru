@@ -192,8 +192,8 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
                 float pillar=smoothstep(.27,.63,abs(worldPoint.z));
                 float curved=smoothstep(-.016,.62,ray.y);
                 float rake=1.-smoothstep(.20,.69,abs(ray.z));
-                reflection=.03+.013*curved+.078*pillar+.011*rake+.055*oblique;
-                a-=.113-.099*high+.071*oblique;
+                reflection=.033+.032*curved+.094*pillar+.018*rake+.023*oblique;
+                a-=.372-.228*high+.058*oblique;
               }
             `}
             outgoingLight=vec3(reflection,reflection*.997,reflection*1.012);
@@ -311,6 +311,11 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             outgoingLight*=1.-.19*smoothstep(.45,.82,-ray.y)*wall;
             float gradient=smoothstep(.46,.76,worldPoint.y)*(1.-smoothstep(.83,1.05,worldPoint.y));
             outgoingLight*=1.-.122*gradient*smoothstep(.66,.9,abs(worldPoint.z));
+            // The overhanging handle and folded garnish shade the plate
+            // recess. The downturned rear sill sees the dark floor.
+            float aft=smoothstep(1.82,2.16,worldPoint.x);
+            float down=smoothstep(.02,.64,-n.y);
+            outgoingLight*=1.-aft*(.025+.56*down+.22*(1.-h));
             outgoingLight=outgoingLight*vec3(.965,.994,1.017);
 
           }

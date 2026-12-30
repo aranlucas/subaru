@@ -154,7 +154,11 @@ def quarter_case(sign, outline, wrap, skin):
         p=outside(w,h)
         drop=5.6+36.4*ease((w-874)/102)
         p.x=mix(p.x,4350,.035)-4
-        p.z=mix(h,1051,.048)
+        # The case narrows over the forward tip of the lens. Tuck the
+        # upper gasket under the pressed return at the foot of the pillar.
+        nose=ease((4336-p.x)/68)*ease((h-1102)/36)
+        drop-=22*nose
+        p.z=mix(h,1051,.048)-2*nose
         return p+n*(drop+d)
     def back(w,z,d=0):
         return rear(*wrap(w,z),d)
