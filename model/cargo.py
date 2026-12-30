@@ -248,7 +248,7 @@ def upper_lining(seal,normals):
 
 def lamp_trim(sign,seal):
     """Moulded infill over the lamp pocket, with a flush service flap."""
-    section('Lamp surround '+('R' if sign>0 else 'L'))
+    panel=section('Lamp surround '+('R' if sign>0 else 'L'))
     # Sample the inner rail on the nearly vertical part of the seal.
     edge=sorted((p.z,p) for p in seal if p.y>602 and 862<p.z<1310)
     def inside(z):
@@ -271,6 +271,9 @@ def lamp_trim(sign,seal):
         # Dish the cap beneath the moving socket. Taper back into the
         # upright face below the lamp and retain the slender outer lip.
         p.x-=lamp_pocket(p.y,z)
+        # Roll the outer foot forward behind the bumper below the clear
+        # lens. The side return must stay inside that painted corner.
+        p.x-=16*ease((u-.78)/.19)*ease((995-z)/26)
         # Sweep the moulding over the top of the socket recess.
         p.x+=14*ease((u-.34)/.38)*ease((z-1176)/31)
         p.y*=sign
@@ -312,8 +315,15 @@ def lamp_trim(sign,seal):
     for dz,dx,dy in [(9,1,-3),(16,1,0),(22,-1,1),(29,-6,3)]:
         turn.append([p-UP*dz+RIGHT*sign*dy+BACK*dx for p in cap[0]])
     grid('Trim',turn)
+    # Align the service door with its mounting land. A flat radial
+    # offset here buried one side of the frame under the moulding.
+    first=len(panel.vertices)
     q=surface(.45,.291)
-    q.x+=1
+    across=surface(.58,.291)-surface(.32,.291)
+    rise=surface(.45,.36)-surface(.45,.22)
+    axis=(across.cross(rise)*sign).normalized()
+    align=BACK.rotation_difference(axis)
+    q+=axis*1.4
     block('Gap',q,(5,33,46),2.4)
     block('Polymer',q+BACK*2,(5,28,41),2.31)
     block('Trim',q+BACK*4,(3,24,37),1.4)
@@ -321,6 +331,9 @@ def lamp_trim(sign,seal):
     block('Satin',q+BACK*7+UP*9,(3,18,4),1.46)
     for dz in [-9,-5,-1]:
         block('Garnish',q+BACK*5.7+UP*dz,(1.65,14,1.43),.66)
+
+    for i in range(first,len(panel.vertices)):
+        panel.vertices[i]=q+align@(panel.vertices[i]-q)
 
 
 def side_lining(sign,seal):
@@ -336,39 +349,73 @@ def side_lining(sign,seal):
                    (1314,608),(1451,541),(1549,479),(1584,389)],z)
         x=p.x-8-t*(261-116*upward)
         y=mix(p.y-4,end,t)-(16+7*lower)*sin(pi*t)*ease((p.y-376)/225)
+        # Keep the inboard return outside the lifting deck. The
+        # aft end still rolls into the original weatherstrip seat.
+        if z<765:y+=max(0,546-y)*ease(t/.09)
         return V((x,y*sign,z))
     for rising,mat in [(False,'Load liner'),(True,'Headliner')]:
         steps=[p for p in pts if (p.z>1182 if rising else p.z<1198)]
         grid(mat,[[point(p,t) for p in steps] for t in seq(15)],outside=-RIGHT*sign)
-    # Formed wheelhouse bags and vents. The innermost face maintains the
-    # published clear width, right down to the carpeted load floor.
-    edge=[(3372,744),(3381,888),(3442,925),(3508,996),(3716,1013),
-          (3826,969),(3940,883),(4016,768),(4048,701)]
-    loops=[]
-    for y,offset in [(706,33),(649,30),(602,26),(WELL+20,16),(WELL+6,8),(WELL,0)]:
-        points=spline([(x,y*sign,z+offset) for x,z in edge],6)
-        loops.append(points+[V((4040,y*sign,676)),V((3372,y*sign,676))])
-    grid('Load liner',loops,True)
-    face('Load liner',loops[-1],-RIGHT*sign)
-    block('Load liner',(3896,sign*674,910),(904,115,474),56,segs=6)
+    # Form one moulded panel over the wheel tub and up to the sill of
+    # the fixed quarterlight. The inner face sets the usable load width.
+    def at(x,y,z):
+        return V((x,sign*y,z))
+    wall=[]
+    upper_rows=[]
+    for a in seq(34,3420,4290):
+        row=[]
+        inset=1-ease((a-3420)/222)
+        for z in [690,719,725,739,767,794,815,840,859,880,902,928,947,968,986,
+                  1002,1019,1037,1058,1084,1109,1132,1147,1153]:
+            # Keep the leading edge parallel to the tilted backrest.
+            x=a+.159*(z-716)*inset
+            run=372+59*(1-ease((z-736)/108))
+            radius=sqrt(((x-3628)/run)**2+((z-737)/307)**2)
+            roll=ease((radius-.59)/.46)
+            y=mix(WELL,620+25*ease((z-794)/65),roll)+4*ease((z-1033)/98)
+            row.append(at(x,y,z))
+        wall.append(row)
+        # Roll over the ledge, then meet the underside of the glass
+        # trim and turn into the D-pillar behind the weatherstrip.
+        h=curve([(3500,1220),(3607,1241),(3757,1277),(3898,1321),
+                 (4010,1366),(4040,1375),(4110,1331),(4290,1238)],x)
+        w=curve([(3500,689),(3565,758),(3690,744),(3830,720),
+                 (3990,688),(4040,673),(4120,660),(4290,650)],x)
+        tuck=43*ease((x-3840)/165)*(1-ease((x-4040)/158))
+        upper_rows.append([row[-1],at(x,649,1159),at(x,653,1163),
+              at(x,655,1168),at(x,654,1176),at(x,651,1191),
+              at(x,645-.54*tuck,mix(1194,h,.55)),at(x,639-tuck,h-9),
+              at(x,643-tuck,h-3),at(x,w,h+1),at(x,w,h-8)])
+    grid('Load liner',wall,outside=-RIGHT*sign)
+    grid('Roof felt',upper_rows,outside=-RIGHT*sign)
+    tube('Trim',[r[-1] for r in wall],2.4,7)
+    grid('Load liner',[wall[0],[at(p.x,683,p.z) for p in wall[0]]],outside=-BACK)
+    # The shelf receiver is part of the fixed trim. The roller slides
+    # into its recess and the lower bar seats above the wheel arch.
+    block('Roof felt',at(3579,664,1196),(162,56,117),27,segs=4)
+    block('Trim',at(3609,641,1194),(112,32,68),14)
     # Close the narrow return behind each wheel bag and tuck the
     # carpet into the bottom edge with a radiused scuff strip.
-    grid('Cargo carpet',[[V((x,y*sign,z)) for x in seq(31,3470,4390)]
-         for y,z in [(529,707),(537,719),(547,723),(601,723),(618,728),(632,752)]],outside=UP)
-    tube('Load liner',[(x,sign*617,746) for x in seq(22,3972,4255)],5)
-    for z in range(862,969,14):
-        block('Liner',(4120,sign*617,z),(164,8,5),2.2,segs=2)
-    block('Trim',(3988,sign*611,1061),(128,16,59),7)
+    grid('Cargo carpet',[[at(x,y,z) for x in (3422,3890,3990,4250,4390)]
+         for y,z in [(542,702),(542,717),(547,723),(607,723),(616,727),(624,746)]],outside=UP)
+    for z in range(863,970,14):
+        block('Liner',at(4078,645,z),(144,8,5),2.2,segs=2)
+    block('Trim',at(4022,641,1061),(128,16,59),7)
     if sign<0:
-        block('White',(3988,sign*603,1061),(102,8,42),3.5)
-        for x in range(3945,4035,8):
-            block('Porcelain',(x,sign*598,1061),(2,2,40),.75)
+        block('Polymer',at(4022,633,1061),(102,8,42),3.5)
+        for x in range(3979,4069,8):
+            block('Thread',at(x,628,1061),(3,2.5,40),1)
     else:
-        disc('Satin',(3988,sign*600,1061),RIGHT,20,14,24,3)
-        lettering('Thread','12V',lambda a,b,h:(3988+a*23,sign*(592-h),1061+b*9))
-    for x in [3550,4167]:
-        block('Trim',(x,sign*516,722),(62,46,12),4)
-        ring('Machined',(x,sign*516,727),UP,14,2.4,22,7)
+        disc('Satin',at(4022,630,1061),RIGHT,20,14,24,3)
+        lettering('Thread','12V',lambda a,b,h:at(4022+a*23,622-h,1061+b*9))
+    # The lashing eyes sit in the fixed side trims. Keep them clear
+    # of the removable carpeted deck when it lifts over the spare.
+    for x,y in [(3570,WELL),(4110,620)]:
+        block('Trim',at(x,y,767),(55,5,49),2.3)
+        block('Liner',at(x,y-2.3,767),(43,1.5,35),.65)
+        tube('Gunmetal',[at(x+dx,y-4,767+dz) for dx,dz in
+             rounded([(-15,9),(-15,-9),(15,-9),(15,9)],8,3)],2.1,7,True)
+        block('Satin',at(x,y-4,776),(21,5,9),2)
     # Inner trim follows the tapered D-pillar to the top of the roof.
     trim=[]
     for t in seq(31):
@@ -504,8 +551,14 @@ def header(seal):
     # corrugated harness boots are animated between these grommets.
     for sign,(fixed,moving) in zip([-1,1],spec.GATE_LOOMS):
         center=V(fixed)
-        disc('Rubber',center,BACK,20,24,24,3)
-        ring('Garnish',center+BACK*6,BACK,16,2.7,27,7)
+        # The fixed boot exits upwards between the swinging hem and the
+        # upper weatherstrip. Flatten the foot against the shallow trough.
+        rows=[[center+V((dx+x,y,h)) for x,y in circle(rx,28,ry)]
+              for dx,h,rx,ry in [(-4,-12,10,17),(-4,-8,11,18),(-3,-6,10,16),
+                                 (-1,-3,11,14),(0,-1,13.6,13.6),(0,1,13.5,13.5)]]
+        grid('Rubber',rows,True)
+        face('Rubber',rows[0],-UP)
+        face('Rubber',rows[-1],UP)
         p=hinge+RIGHT*sign*367
         # The fixed hinge wraps below the swept leading edge of the lid.
         # Both cheeks carry the pin. Its mating sleeve is hollow and
@@ -542,8 +595,9 @@ def header(seal):
             for _ in range(7):
                 h=z-spec.aft_rise('Liftgate',x,h)
             lid.vertices[i]=V((x,y,h))
-        disc('Rubber',moving,UP,21,23,28,3)
-        ring('Garnish',V(moving)-UP*7,UP,18,3,27,8)
+        # Seat the moving cuff on the upright part of the inner pressing.
+        disc('Rubber',V(moving)+BACK*7,BACK,18.5,18,28,3)
+        ring('Garnish',V(moving)-BACK,BACK,15.5,1.9,28,8)
         section('Rear gate frame')
 
 
@@ -551,41 +605,51 @@ def shade():
     # The Cars.com cargo photograph shows the retractable shade rolled
     # up, with its pull handle and stiffened leading flap hanging down.
     section('Cargo shade','body',(111,0,371))
-    block('Garnish',(3574,0,1191),(78,1250,57),25,segs=6)
-    disc('Trim',(3583,0,1192),RIGHT,29,1259,32,3)
+    block('Garnish',(3574,0,1191),(78,1300,57),25,segs=6)
+    disc('Trim',(3583,0,1192),RIGHT,29,1301,32,3)
     for sign in [-1,1]:
-        block('Satin',(3569,sign*626,1200),(103,58,89),19)
-        block('Trim',(3610,sign*615,1193),(64,38,40),9)
-        disc('Polymer',(3638,sign*601,1196),BACK,11,17,24,3)
+        block('Satin',(3569,sign*637,1194),(103,47,57),17)
+        block('Trim',(3610,sign*638,1193),(64,38,40),9)
+        disc('Polymer',(3638,sign*626,1196),BACK,11,17,24,3)
     def flap(u,v):
         # Raised corners roll inward as the pull bar hangs off the spool.
-        y=u*(612-13*v)
+        y=u*(640-9*v)
         x=3618+38*v+8*sin(pi*v)
-        z=1198-142*v+(.53*v+.47*v*v)*(17*u*u+112*abs(u)**8)+18*v*exp(-(u/.18)**2)-5*(1-u*u)
+        z=1198-142*v+(.53*v+.47*v*v)*(14*u*u+113*abs(u)**10)+25*v*exp(-(u/.177)**2)-5*(1-u*u)
         return V((x,y,z))
     us=seq(90,-1,1)
     grid('Parcel fabric',[[flap(u,t) for u in us] for t in seq(18)],outside=BACK)
     tube('Trim',[flap(u,1) for u in us],3.1,8)
     tube('Satin',[flap(u,0) for u in us],5.2,8)
-    block('Liner',(3662,0,1073),(11,163,24),5)
-    block('Trim',(3667,0,1076),(12,158,20),5)
-    block('Garnish',(3675,0,1078),(6,125,8),2.5)
+    block('Liner',(3662,0,1080),(11,163,24),5)
+    block('Trim',(3667,0,1083),(12,158,20),5)
+    block('Garnish',(3675,0,1085),(6,125,8),2.5)
     # A second stiffener and the three tether covers are visible from
     # the liftgate. Keep each tether on its own folding seatback.
-    block('Garnish',(3550,0,1014),(52,1222,25),12)
+    block('Garnish',(3550,0,1014),(52,1291,25),12)
     for sign in [-1,1]:
-        disc('Trim',(3550,sign*600,1014),RIGHT,21,42,20,3)
-        block('Liner',(3580,sign*603,1012),(23,29,24),4)
+        disc('Trim',(3550,sign*633,1014),RIGHT,21,42,20,3)
+        block('Liner',(3580,sign*630,1012),(23,29,24),4)
     for y in [-370,28,370]:
         section('Rear seatback '+('R' if y>-125 else 'L'))
-        q=V((3432,y,934))
-        block('Liner',q,(14,66,71),7,(0,.158,0))
-        block('Garnish',q+BACK*6,(8,52,57),4,(0,.158,0))
-        block('Trim',q+BACK*10-UP*3,(7,45,43),3,(0,.158,0))
-        block('Gap',q+BACK*13+UP*18,(5,32,8),2)
-        tube('Handle',[q+V((15,y,z)) for y,z in
-             [(-8,-7),(-7,2),(0,7),(7,2),(8,-7),(-8,-7)]],.91,6)
+        # Centre the raised tether lid on its sloped carpeted board.
+        rot=(0,.158,0)
+        q=V((3440,y,941))
+        def cover(x,z):
+            return q+Euler(rot).to_matrix()@V((x,0,z))
+        block('Liner',q,(10,67,98),4.8,rot)
+        block('Garnish',cover(4,0),(6,53,86),2.8,rot)
+        block('Trim',cover(7,-10),(6,45,52),2.8,rot)
+        block('Gap',cover(7,19),(4,35,10),1.8,rot)
+        tube('Steel',[cover(10,z-12)+RIGHT*w for w,z in
+             [(-9,-6),(-7,3),(0,7),(7,3),(9,-6),(-9,-6)]],1,6)
     section('Rear seatback R')
+    # Centre belt guide on the shoulder between the two restraints.
+    for y in [126,226]:
+        block('Trim',(3432,y,1211),(27,18,16),5)
+    tube('Trim',[(3432,y,z) for y,z in spline([
+         (126,1212),(127,1233),(132,1251),(139,1256),
+         (213,1256),(220,1251),(225,1233),(226,1212)],3)],5.7,9)
     block('Carpet',(3394,-109,969),(32,28,479),11,(0,.158,0))
     # A flexible lower carpet bridge covers the seat pivots.
     section('Rear gate frame')

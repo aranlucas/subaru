@@ -9,9 +9,10 @@ def front_wipers(screen,scuttle):
         # Follow the curved screen, so the unloaded arm never floats
         # above the glass or disappears below its black ceramic edge.
         length=650 if driver else 425
-        left=.419 if driver else .924
+        # Leave a small gap between the two parked end caps.
+        left=.364 if driver else .932
         def pos(t,span):
-            h=(.004+.02*t+.002*sin(pi*t) if driver else .024-.022*t)
+            h=(.006+.018*t+.002*sin(pi*t) if driver else .015-.009*t)
             return screen(left-span*t,h)
         span=length/752
         samples=seq(58)

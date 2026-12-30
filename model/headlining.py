@@ -4,7 +4,7 @@ from cockpit import plate, rectangle, stroke, label
 
 
 def side_lining(sg,hand):
-    from coachwork import screen, wind, roof
+    from coachwork import screen, wind, roof, clear_width
     section('Pillars '+hand)
     def sweep(t):
         # Take up the entire depth between the glass and the door seal.
@@ -12,7 +12,12 @@ def side_lining(sg,hand):
         root=1-ease(t/.21)
         top=ease((t-.77)/.22)
         shoulder=ease((t-.37)/.57)
-        p=screen(sg*.998,t)+V((3,-sg,-4))
+        # Seat the garnish directly below the printed edge. Continue
+        # the same section above and below the radiused glass corners.
+        lip=min(.998,clear_width(clamp(t,.155,.76))+.006)
+        p=screen(sg*lip,t)+V((3,-sg,-4))
+        # Carry the return over the hidden door seal at the visor end.
+        roll=11*ease((t-.615)/.128)
         # The seal turns under the front header, then sweeps back to
         # the rail. The lip remains outboard of the visor's hinge.
         corner=ease((t-.56)/.43)
@@ -20,7 +25,7 @@ def side_lining(sg,hand):
         # Flare into the face of the cantrail without a square cap
         # poking through the lining above the A-pillar.
         return [p+V((dx,sg*dy,dz)) for dx,dy,dz in
-             [(0,0,0),(9,-1,-12),(21,-5-root*9,-26-top*12)]]+[
+             [(0,0,0),(9,-1,-12),(21,-5-root*9-roll,-26-top*12)]]+[
               mix(p,q,.41)+V((37,-sg*(32+root*28),-47-top*9)),
               mix(p,q,.69)+V((42,-sg*(36+root*24),-41-top*12)),
               q+V((24,-sg*26,-21)),q+V((25,-sg*13,-14)),q+V((14,-sg*3,-8)),q]
@@ -101,7 +106,8 @@ def visor(sg):
     face('Headliner',bands[0],UP)
     stroke(p,'Headliner',path,-13,1.4,True)
     # Inner retaining clip, pressed hinge and vanity cover.
-    block('Roof felt',(1936,sg*556,1536),(54,63,53),11)
+    # Recess the hinge block behind the top corner of the ceramic band.
+    block('Roof felt',(1949,sg*556,1532),(54,63,47),11)
     block('Roof felt',p(-101,-193,-48),(49,43,57),10)
     cylinder('Headliner',p(-102,-212,-13),p(-102,-156,-13),8,16)
     block('Roof felt',p(-101,-197,-4),(39,29,37),10,(0,-.119,0))
@@ -147,10 +153,10 @@ def overhead():
     section('Dashboard')
     for s in [-1,1]:
         rows=[]
-        for x,wide,bottom,top in [(1898,36,1485,1538),(1947,41,1445,1558),
-              (1984,42,1446,1565),(2000,43,1450,1571),(2042,44,1486,1581),
-              (2085,48,1535,1586),(2117,36,1561,1585)]:
-            rows.append([V((x,s*158+y,z)) for y,z in rounded(
+        for x,wide,bottom,top in [(1891,31,1494,1538),(1908,32,1466,1554),
+              (1928,33,1451,1565),(1957,34,1453,1571),(1988,37,1465,1575),
+              (2021,38,1490,1581),(2085,42,1535,1586),(2117,36,1561,1585)]:
+            rows.append([V((x,s*166+y,z)) for y,z in rounded(
                  [(-wide,bottom),(wide,bottom),(wide,top),(-wide,top)],18,5)])
         grid('Roof felt',rows,True)
         face('Roof felt',rows[-1],BACK)

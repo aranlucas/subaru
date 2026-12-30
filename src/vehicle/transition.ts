@@ -50,7 +50,10 @@ export function lane(g:Assembly,whole=false){
   if(part==='frontBumper'||part==='rearBumper'){
     if(name.endsWith('reinforcement'))return 1
     if(name.endsWith('absorber'))return .71
-    return whole||!name.endsWith('bumper')?0:.34
+    // Keep the inserts and cover on one clock so the relative pull
+    // stays aligned with the sockets when leaving an exploded overview.
+    if(whole)return 0
+    return name.endsWith('bumper')||name.startsWith('Front insert ') ? .34 : 0
   }
   if(/^(Wheel cover|Lug nuts|Headlight cover|Roof rail|Belt guard|Park brake|Fuse box lid)/.test(name))return 0
   if(/^(Bonnet|Tire|Grille|Light guide|Front bumper|Rear bumper|Air box lid|Caliper|Brake hose)/.test(name))return .16

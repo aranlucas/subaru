@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Mesh, Object3D, type PerspectiveCamera, Vector3 } from 'three'
+import { Box3, MathUtils, Matrix4, Mesh, Object3D, type PerspectiveCamera, Vector3 } from 'three'
 import studioPoses from './studioPoses.json'
 import type {Reference} from './reference'
 import { parts, type PartId, type System } from '../data/catalog'
@@ -178,7 +178,11 @@ export class Assembly {
     return m
   }
   position(mount?:Assembly,steering?:ReturnType<typeof steerFront>){
-    const m=this.transform.makeTranslation(this.offset)
+    // Withdraw both inserts along the retaining posts before lowering
+    // them. The absolute displacement works in reverse and while scrubbing.
+    const {x,y,z}=this.offset
+    const down=this.data.component.startsWith('Front insert ')?y*MathUtils.smoothstep(Math.abs(z),.027,.105):y
+    const m=this.transform.makeTranslation(x,down,z)
     if(steering&&this.steeringSide)m.multiply(steering[this.steeringSide])
     if(mount)m.multiply(mount.rotation)
     m.multiply(this.rotation)

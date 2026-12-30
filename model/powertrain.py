@@ -47,7 +47,72 @@ def harness(path,r=8,ribs=False):
         disc('Polymer',points[i],points[i+1]-points[i-1],r+1.8,8,10)
 
 
-def apron(sg,top,guides):
+def apron_rail(sg):
+    """Pressing under the lamp tab, air guide and hinge mounting plate."""
+    def point(x,y,z):return V((x,sg*y,z))
+    def seat(x):
+        # The hinge plate is 8 mm thick and flush at its upper face.
+        hinge=spec.HOOD_BRACKET[2]-8
+        return curve([(418,956),(477,974),(565,974),(640,988),(706,1013),
+                      (746,1023),(1080,1023),(1160,hinge),(1245,hinge)],x)
+
+    # X, inner and outer transverse positions, crown height.
+    profile=spline([(418,680,713,994),(480,673,718,1022),
+            (567,672,718,1039),(657,674,717,1054),(691,680,722,1059),
+            (774,682,746,1073),(923,681,746,1097),(994,666,742,1106),
+            (1050,686,739,1110),(1102,688,737,1114),(1132,685,730,1115)],5)
+    # Use the same stations for guide and pressing so the underside rib
+    # can sit on the painted ledge without two overlapping flat faces.
+    stations=[x for x,_,_,_ in profile if x>=480]+seq(10,1132,1245)[1:]
+    # The lamp housing extends aft of the lens. Narrow the rail around
+    # the housing and continue the flat under its upper mounting lug.
+    rail=[]
+    for x in stations:
+        lo=curve([(480,693),(564,700),(671,708),(724,715),(865,716),
+                  (983,696),(1134,703),(1180,715),(1245,716)],x)
+        hi=curve([(480,753),(565,758),(634,761),(710,812),(904,813),(970,800),
+                  (1100,779),(1146,772),(1205,755),(1245,748)],x)
+        h=seat(x)
+        # A shallow swage dies out before the strut dome. Roll the
+        # upper edge inwards to support the guide at its narrowest.
+        bead=4*ease((x-480)/62)*ease((991-x)/135)
+        rail.append([point(x,y,z) for y,z in [
+            (lo+10,794),(lo+3,797),(lo,804),(lo,h-61),(lo+bead,h-55),
+            (lo+bead,h-37),(lo,h-31),(lo,h-25),(lo-3,h-20),(lo-12,h-13),
+            (lo-14,h-7),(lo-13,h-3),(lo-9,h),
+            (hi-7,h),(hi-2,h-2),(hi,h-7),(hi,804),(hi-3,797),(hi-10,794)]])
+    grid('Crystal White Pearl',[row[::-sg] for row in rail],wrap=True)
+    for row,n in [(rail[0],-BACK),(rail[-1],BACK)]:face('Crystal White Pearl',row,n)
+    # Isolator beneath the rear screw of the headlamp mounting lug.
+    block('Rubber',point(549,751,975),(26,18,2.2),1,segs=2)
+    for x in (764,901,1059):
+        bolt(point(x,757,seat(x)),UP,6)
+
+    # A single moulded return seats on the pressing. Clear the battery
+    # posts and fuse lid below the lip, and taper into the cowl end cap.
+    guides=[]
+    for x,lo,hi,h in profile:
+        z=seat(x)
+        guides.append([point(x,y,v) for y,v in [
+            (lo+12,z+1.25),(lo+5,z+3),(lo+2,z+7),(lo+1,z+14),
+            (lo,h-16),(lo+1,h-9),(lo+4,h-4),(lo+10,h-1),
+            (lo+14,h),(hi-11,h),(hi-5,h-1),(hi-2,h-4),
+            (hi,h-10),(hi,z+7),(hi-2,z+3),(hi-6,z+1),(hi-10,z)]])
+    grid('Duct resin',[row[::-sg] for row in guides],wrap=True)
+    for row,n in [(guides[0],-BACK),(guides[-1],BACK)]:face('Duct resin',row,n)
+    tube('Garnish',[row[2] for row in guides],1.55,6)
+    tube('Rubber',[row[6] for row in guides],3,9)
+    tube('Engine polymer',[row[11] for row in guides],2.3,7)
+    # Seat the push clips normal to the sloped crown, inside the lip.
+    for j in (7,16,26,34,44):
+        p=mix(guides[j][8],guides[j][9],.6)
+        axis=(guides[j+1][8]-guides[j-1][8]).cross(RIGHT).normalized()
+        lathe('Instrument',p,axis,[(10,-2),(10,.2),(9.4,1.3),(8.2,1.8),
+              (6.4,1.8),(5.6,1),(5.6,-2)],20,False)
+        disc('Garnish',p+axis,axis,5,3,18,1)
+
+
+def apron(sg,top):
     """Inner fender pressings between the side rail, strut dome and cowl."""
     # The tower studs, centre and damper all share the repair drawing's
     # datum. The painted crown curves around them without a second cap.
@@ -84,16 +149,6 @@ def apron(sg,top,guides):
     for base in (497,651):
         pipe('Grip',[join[i][n] for i,n in
              [(int((base-397)/338*48),k) for k in range(2,8)]],3.9,8)
-    # The lip curls down over the air guide so the fender and wheel
-    # liner remain connected even when the hood insulation moves away.
-    wrap=[]
-    for row in guides:
-        p=row[2]
-        wall=curve([(417,873),(622,902),(838,902),(989,918),(1162,998)],p.x)
-        wrap.append([V((p.x,p.y+sg*dy,mix(p.z,wall,z))) for dy,z in
-                    [(0,0),(-5,.19),(-4,.5),(-1,.66),(5,.79),(17,.943),(40,1),(76,.91)]])
-    grid('Duct resin',wrap,outside=-sg*RIGHT)
-    tube('Garnish',[r[3] for r in wrap],1.55,6)
     cover=[]
     for t in seq(27):
         x=988+205*t
@@ -128,9 +183,7 @@ def apron(sg,top,guides):
 def bay():
     section('Engine cradle','body')
     for sg in [-1,1]:
-        # Body-side end plates, domed strut towers and stamped inner rails.
-        block('Crystal White Pearl',(836,sg*737,897),(839,112,205),34)
-        block('Crystal White Pearl',(865,sg*769,994),(788,78,58),17)
+        apron_rail(sg)
         block('Satin',(620,sg*561,661),(537,320,71),23)
         block('Crystal White Pearl',(1069,sg*577,844),(398,332,107),42)
         top = V(spec.tower(True,sg))
@@ -143,8 +196,6 @@ def bay():
             stud=V(spec.handed(point,sg))
             ring('Steel',stud,UP,10,1.5,20,6)
             bolt(stud,UP,8)
-        for x in range(497,1231,123):
-            bolt((x,sg*773,1023),UP,6)
         block('Gunmetal',(802,sg*426,516),(965,111,182),25)
         for i in [74,75]:
             foot=V(spec.handed(spec.CROSS[i],sg))
@@ -154,27 +205,9 @@ def bay():
         block('Satin',(725,sg*379,345),(511,89,94),24)
         block('Rubber',(696,sg*324,396),(142,144,84),19)
         bolt((694,sg*358,442),UP,13)
-        tube('Rubber',[(575,sg*729,1007),(906,sg*727,1031),(1238,sg*711,1063)],9)
         block('Steel',(320,sg*522,696),(77,82,496),14)
         pipe('Trim',[(280,sg*535,899),(446,sg*648,947),(746,sg*709,904),(1120,sg*699,927)],10)
-        # The longitudinal plastic air guides clip to the return on the
-        # painted rail. Their tops follow the closed hood at the wing.
-        guides=[]
-        for x,y,h,w in spline([(419,710,981,31),(498,705,1017,66),(621,706,1036,84),
-                         (807,710,1067,87),(982,704,1091,83),(1070,684,1091,63),
-                         (1161,674,1088,49)],6):
-            guides.append([V((x,sg*(y+w*u),h+dz)) for u,dz in [
-                (-.41,-57),(-.59,-25),(-.6,-11),(-.51,-2),(-.37,0),
-                (.23,-1),(.44,-6),(.51,-21),(.53,-44),(.44,-57)]])
-        grid('Duct resin',guides,True)
-        for r in (guides[0],guides[-1]):face('Duct resin',r)
-        tube('Rubber',[r[3] for r in guides],3.5,9)
-        tube('Engine polymer',[r[6] for r in guides],3,7)
-        for j in (4,13,21,27,32):
-            p=guides[j][4]
-            disc('Instrument',p,UP,9,4,18,1.5)
-            disc('Garnish',p+UP*2,UP,5,3,16,1)
-        apron(sg,top,guides)
+        apron(sg,top)
         for s in (-1,1):
             pipe('Crystal White Pearl',[top+V((-99,s*69,-76)),top+V((-78,s*74,-33)),
                        top+V((-41,s*97,-8)),top+V((9,s*103,-8))],5,8)
@@ -190,7 +223,7 @@ def bay():
     for y in range(-600,600,18):
         block('Liner',(1107,y,1086),(53,8,4),1,segs=1)
     # Radiator tie bar and hood latch. The rubber stops are on the tie bar.
-    block('Satin',(239,0,919),(137,1167,62),17)
+    block('Satin',(239,0,919),(137,1100,62),17)
     for y in [-520,-433,-298,-85,85,298,433,520]:
         disc('Steel',(245,y,948),UP,12,7,18)
         bolt((245,y,953),UP,7)
@@ -475,21 +508,21 @@ def electrical():
     for i in range(11):
         block('Liner',(484,-646+i*9,823),(2,2+i%2,32))
     section('Relay tray','electrical',(-68,-593,209),'fuses')
-    block('Satin',(789,-580,875),(185,238,93),12)
+    block('Satin',(789,-563,875),(185,204,93),12)
     for i in range(5):
         for j in range(5):
             x=725+27*i
-            y=-670+j*26
+            y=-646+j*22
             block(['Coolant','Red','Amber','Yellow','Tank'][(j+i)%5],(x,y,922),(20,15,29),3,segs=1)
             block('Brass',(x,y,937),(11,2,1))
     for x in [736,785,834]:block('Polymer',(x,-499,931),(41,46,45),6,segs=2)
     section('Fuse box lid','electrical',(-98,-455,692),'fuses')
-    block('Duct resin',(789,-580,956),(194,244,51),15)
-    block('Engine polymer',(789,-580,980),(172,218,6),3)
+    block('Duct resin',(789,-563,956),(194,210,51),15)
+    block('Engine polymer',(789,-563,980),(172,184,6),3)
     for x in (700,868):
-        tube('Trim',[(x,y,970) for y in range(-680,-458,10)],3.8,6)
-    for s in [-1,1]:block('Trim',(771,-580+120*s,944),(83,18,30),5,segs=2)
-    top_label((788,-580,984),'FUSE  RELAY',103,13,'Trim')
+        tube('Trim',[(x,y,970) for y in range(-646,-458,10)],3.8,6)
+    for s in [-1,1]:block('Trim',(771,-563+103*s,944),(83,18,30),5,segs=2)
+    top_label((788,-563,984),'FUSE  RELAY',103,13,'Trim')
     section('ABS hydraulics','brakes',(95,397,326),'lines')
     block('Cast',(829,602,909),(100,104,107),9)
     block('Trim',(829,661,913),(105,42,123),8)

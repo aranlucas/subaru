@@ -327,7 +327,7 @@ def mesh(mat, pts, faces, smooth=True, outside=None, normals=None):
         # On a wraparound panel the local outward direction can be
         # perpendicular to (or turn past) the original projection axis.
         # Use the surface tangent frame that also supplies the split normals.
-        outward = normals[f[0]] if normals is not None else outside
+        outward = normals[f[0]] if normals is not None and normals[f[0]] is not None else outside
         if (b-a).cross(c-a).dot(V(outward)) < 0:
             faces = [f[::-1] for f in faces]
     if normals is not None:

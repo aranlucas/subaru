@@ -53,6 +53,27 @@ test('covers move as assembled units, then separate from the beam, foam and inse
   }
 })
 
+test('front inserts pull through the slots before dropping in the bumper detail', () => {
+  const cover = get('Front bumper')
+  for (const hand of ['L', 'R']) {
+    const insert = new Assembly(get('Front insert ' + hand).object.clone())
+    assert.equal(lane(insert), lane(cover))
+    const end = detailLayout('frontBumper', insert)!
+    const point = (fraction: number) => {
+      insert.offset.copy(end).multiplyScalar(fraction)
+      insert.position()
+      return new Vector3().setFromMatrixPosition(insert.transform)
+    }
+    assert(point(0).equals(new Vector3()))
+    const release = point(.1)
+    assert.equal(release.y, 0)
+    assert.equal(release.x, end.x * .1)
+    assert.equal(release.z, end.z * .1)
+    assert(point(.5).equals(end.clone().multiplyScalar(.5)))
+    assert(point(1).equals(end))
+  }
+})
+
 test('each rear lamp stays on its panel at every separation and only splits in its own view', () => {
   for (const hand of ['L', 'R'] as const) {
     const inner = get('Gate light ' + hand)
@@ -178,6 +199,15 @@ test('liftgate struts and wiring boots meet the fixed body and moving eye throug
         const socket = new Vector3().fromArray(loomEyes, index * 3).applyMatrix4(hatch.rotation)
         assert(cuff(0).distanceTo(new Vector3().fromArray(loomFeet, index * 3)) < 1e-6)
         assert(cuff(vertices.count - 12).distanceTo(socket) < 1e-6)
+        // The fixed cuff sits flat on the roof channel. Its opposite
+        // end stays flush with the moving face throughout the swing.
+        const normal = new Vector3(1, 0, 0).transformDirection(hatch.rotation)
+        for (let i = 0; i < 12; i++) {
+          const base = new Vector3().fromBufferAttribute(vertices, i)
+          const tip = new Vector3().fromBufferAttribute(vertices, vertices.count - 12 + i)
+          assert(Math.abs(base.y - loomFeet[index * 3 + 1]) < 1e-6)
+          assert(Math.abs(tip.sub(socket).dot(normal)) < 1e-6)
+        }
       }
     }
     hardware.update(false)

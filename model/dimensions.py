@@ -139,8 +139,8 @@ def installed(name, point):
 # The fixed grommets sit in the finished roof channel. The moving
 # sockets are local to the gate, before applying its forming offset.
 GATE_LOOMS = (
-    ((4007,-61,1629), (4169,-178,1559)),
-    ((4007,145,1629), (4169,55,1559)),
+    ((4059,-61,1617), (4148,-178,1576)),
+    ((4059,145,1617), (4154,55,1576)),
 )
 CONSOLE_PIN = (2567,0,736)
 # BS-41 datum 59 is the upper hole in each stamped mounting foot.

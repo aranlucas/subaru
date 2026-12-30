@@ -84,16 +84,26 @@ def dash():
         for x,w,top,low,r in [(1888,31,1544,1499,9),(1893,36,1551,1495,10),
                 (1921,42,1575,1494,12),(1978,56,1606,1500,15),
                 (2051,59,1610,1526,18),(2099,51,1606,1550,16)]:
-            rows.append([V((x,s*158+y,z)) for y,z in rounded(
+            rows.append([V((x,s*166+y,z)) for y,z in rounded(
                 [(-w,low),(w,low),(w,top),(-w,top)],r,5)])
         grid('Satin',rows,True)
         face('Trim',rows[0],-BACK)
         face('Trim',rows[-1],BACK)
-        block('Trim',(1890,s*158,1522),(21,55,41),8,(0,-.24,0))
-        disc('Gloss',(1881,s*158,1522),BACK,16.7,6,28,2)
-        disc('Optic',(1879,s*158,1522),BACK,13.2,5,26,1)
-        ring('Steel',(1876,s*158,1522),BACK,13.3,.93,24,6)
-        disc('Dark Glass',(1875,s*158,1522),BACK,10,4,23,1)
+        # The camera looks out through a rectangular opening with a
+        # light-coloured, radiused rim and a black inner baffle.
+        socket=[]
+        for x,w,h,r in [(1894,36,24,13),(1884,36,24,13),(1879,34,23,11),
+                        (1877,30,21,10),(1877,25,17,8),(1879,23,15,6),
+                        (1886,22,14,6)]:
+            socket.append([V((x,s*166+y,1522+z)) for y,z in rounded(
+                     [(-w+3,-h),(w-3,-h),(w+2,h),(-w-2,h)],r,6)])
+        grid('Roof felt',socket[:3],True)
+        grid('Upper quarter trim',socket[2:6],True)
+        grid('Blackout',socket[5:],True)
+        face('Satin',socket[-1],-BACK)
+        disc('Gloss',(1884,s*166,1522),BACK,13.2,4,28,1)
+        ring('Steel',(1881,s*166,1522),BACK,11.3,.86,24,6)
+        disc('Dark Glass',(1880,s*166,1522),BACK,10,3,23,1)
     from headlining import overhead
     overhead()
     block('Satin',(1824,0,1519),(39,62,47),12,(0,-.51,0))
@@ -131,7 +141,20 @@ def luggage():
     block('Trim',(3461,0,614),(146,1046,221),27)
     block('Liner',(3949,0,477),(832,1088,96),46)
     for s in [-1,1]:
-        block('Trim',(3909,s*571,604),(925,148,183),46)
+        # The sides of the spare-wheel well wrap around the rear
+        # spring seats and rise just below the hinged carpet board.
+        tower=spec.tower(False,s)[0]
+        rows=[]
+        for x in [3447,3544]+seq(14,tower-170,tower+170)+[4140,4371]:
+            y=497-51*ease((162-abs(x-tower))/94)
+            rows.append([V((x,s*w,z)) for w,z in [
+                (y+17,511),(y+7,519),(y+1,529),(y,542),(y,646),
+                (y+2,661),(y+8,671),(y+17,678),(y+29,681),
+                (539,682),(550,684),(554,690),(555,701),(558,711),
+                (568,716),(597,717),(614,699),(630,679),
+                (641,667),(645,645),(645,520),(634,511)]])
+        grid('Trim',list(zip(*rows)),outside=UP)
+        for row,side in [(rows[0],-BACK),(rows[-1],BACK)]:face('Trim',row,side)
         disc('Cast',(3540,421*s,701),RIGHT,15,111,15)
     section('Temporary spare','body',(245,0,141))
     c=V((3937,0,593))

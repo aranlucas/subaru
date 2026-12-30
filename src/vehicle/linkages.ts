@@ -36,7 +36,7 @@ function harness(foot: Vector3, eye: Vector3, hatch: Assembly, rubber: MeshStand
   for (let i = 0; i <= rings; i++) {
     const t = i / rings
     const ridge = 0.0103 + 0.0018 * Math.cos((i * Math.PI) / 2)
-    radii.push(t <= 0.08 || t >= 0.92 ? 0.0145 : ridge)
+    radii.push(t <= 0.08 || t >= 0.92 ? 0.013 : ridge)
     for (let j = 0; j < sides && i < rings; j++) {
       const a = i * sides + j,
         b = i * sides + ((j + 1) % sides)
@@ -50,6 +50,8 @@ function harness(foot: Vector3, eye: Vector3, hatch: Assembly, rubber: MeshStand
   const axis = new Vector3(),
     u = new Vector3(),
     v = new Vector3()
+  const socket = new Vector3(),
+    chord = new Vector3()
   const anchor = new Vector3(),
     last = new Vector3(NaN, 0, 0)
   const center = new Vector3(),
@@ -62,15 +64,27 @@ function harness(foot: Vector3, eye: Vector3, hatch: Assembly, rubber: MeshStand
     anchor.copy(eye).applyMatrix4(hatch.transform)
     if (anchor.equals(last)) return
     last.copy(anchor)
-    const bow = 0.027 + 0.042 * Math.min(1, Math.max(0, (anchor.y - foot.y + 0.025) * 16))
+    // The cubic leaves the header vertically and enters the gate along
+    // its rotating socket axis. This clears the lip as it swings down.
+    const rise = 0.072,
+      reach = 0.043
+    chord.subVectors(anchor, foot)
+    socket.set(1, 0, 0).transformDirection(hatch.transform)
     for (let i = 0; i <= rings; i++) {
-      const t = i / rings
-      center.lerpVectors(foot, anchor, t)
-      center.x += 4 * bow * t * (1 - t)
-      axis.subVectors(anchor, foot)
-      axis.x += 4 * bow * (1 - 2 * t)
-      axis.normalize()
-      u.crossVectors(up, axis).normalize()
+      const t = i / rings,
+        h = 1 - t
+      center
+        .copy(foot)
+        .addScaledVector(chord, t * t * (3 - 2 * t))
+        .addScaledVector(up, 3 * rise * t * h * h)
+        .addScaledVector(socket, -3 * reach * h * t * t)
+      axis
+        .copy(chord)
+        .multiplyScalar(2 * t * h)
+        .addScaledVector(up, rise * h * (1 - 3 * t))
+        .addScaledVector(socket, reach * t * (3 * t - 2))
+        .normalize()
+      u.set(-axis.y, axis.x, 0).normalize()
       v.crossVectors(axis, u)
       for (let j = 0; j < sides; j++) {
         const [x, y] = directions[j]

@@ -670,6 +670,20 @@ test('the quarter and drain channel sit under the fixed lamp casing', async () =
   }
 })
 
+test('the painted bumper covers both lamp trim returns below the indicators', async () => {
+  const parts = await surfacesFor(/^(Rear bumper$|Lamp surround |Tail light )/)
+  const ray = new Raycaster(new Vector3(), new Vector3(-1, 0, 0))
+  for (const side of [-1, 1]) {
+    for (const height of [948, 954, 960]) {
+      for (const width of [788, 791, 794]) {
+        ray.ray.origin.set(3, height / 1000, side * width / 1000)
+        const first = ray.intersectObjects(parts, false)[0]?.object.name
+        assert.equal(first, 'Rear bumper / Crystal White Pearl', 'below lamp at ' + side * width + ', ' + height)
+      }
+    }
+  }
+})
+
 test('the raised liftgate clears the painted roof, antenna and optional roof rails', async () => {
   const paint = 'Crystal White Pearl'
   const roof = new Box3().setFromPoints((await positionsFor('Roof panel', paint)).points)
@@ -821,6 +835,73 @@ test('the cover and projector are visible through both headlamp apertures', asyn
   }
 })
 
+test('the painted bumper covers its five retainers below each headlamp', async () => {
+  const bumper = await surfacesFor(/^Front bumper$/)
+  const paint = bumper.filter((mesh) => mesh.name.endsWith(' / Crystal White Pearl'))
+  const clips = bumper.filter((mesh) => mesh.name.endsWith(' / Satin'))
+  const ray = new Raycaster()
+  // Probe the outer lip of each clip from the side, including the
+  // two that follow the corner of the headlamp towards the wheel.
+  for (const side of [-1, 1]) {
+    ray.ray.direction.set(0, 0, -side)
+    for (const [x, z] of [[108, 815], [159, 825], [195, 816], [265, 830], [381, 864]]) {
+      ray.ray.origin.set((x - 2312.5) / 1000, z / 1000, side * 1.06)
+      const skin = ray.intersectObjects(paint, false)[0]
+      const clip = ray.intersectObjects(clips, false)[0]
+      assert(skin && clip && clip.distance - skin.distance > .001, 'exposed bumper clip at ' + [side, x, z])
+    }
+  }
+})
+
+test('the hood rolls into both headlamp tips without a folded face or exposed trim', async () => {
+  const parts = await surfacesFor(/^(Bonnet|Cowl|LED headlight|Headlight cover|Light guide|Engine cradle|Fender |Front bumper)/)
+  const paint = ' / Crystal White Pearl'
+  const bonnet = parts.find((part) => part.name === 'Bonnet' + paint)!
+  const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  for (const [id, hand, side, seam] of [
+    ['front-angle', 'L', 1, [[547, 258], [565, 254], [583, 250], [591, 247]]],
+    ['front-passenger', 'R', -1, [[459, 263], [443, 258.5], [428, 254.5], [420, 252]]],
+  ] as const) {
+    // Bracket the photographed gap in both 1024 × 676 views. A doubled
+    // brow, mounting rail or protruding gasket must not break the paint.
+    const at = sightlines(parts, id)
+    const wing = 'Fender ' + hand
+    for (const [x, y] of seam) {
+      assert.equal(at(x, y - 3)[0], 'Bonnet' + paint, id + ' above seam at ' + x)
+      assert.equal(at(x, y + 3)[0], wing + paint, id + ' below seam at ' + x)
+    }
+
+    // Seven-millimetre sections across the roll. The slope should
+    // increase progressively from the crown to the folded edge.
+    for (const x of [612, 648, 685, 722, 769, 820, 872, 935]) {
+      let previous = 0
+      let angle = 0
+      for (let width = 747; width <= 789; width += 7) {
+        down.ray.origin.set((x - 2312.5) / 1000, 1.5, side * width / 1000)
+        const hits = down.intersectObject(bonnet, false)
+        const where = hand + ' hood at ' + [x, width]
+        assert.equal(hits.length, 1, where + ' doubles back or is missing')
+        const height = hits[0].point.y
+        if (previous) {
+          const slope = Math.atan2(previous - height, .007)
+          assert(slope > 0 && slope < Math.PI / 3, where + ' reverses or pinches')
+          if (angle) assert(slope > angle - .015 && slope < angle + .17, where + ' has a sharp crease')
+          angle = slope
+        }
+        previous = height
+      }
+    }
+
+    // The painted cowl and wing continue past the hood corner. The
+    // hidden hem previously emitted black triangles right on this join.
+    const nearCowl = (p: Vector3) => p.x > -1337.5 && p.x < -965.5 && p.y > 1036 && p.z * side > 775
+    const steel = (await positionsFor(wing, 'Crystal White Pearl')).points.filter(nearCowl)
+    const trim = (await positionsFor(wing, 'Trim')).points.filter(nearCowl)
+    assert(steel.length > 300, wing + ' has no painted cowl return')
+    assert(!trim.some((p) => steel.some((q) => p.distanceTo(q) < .1)), wing + ' trim breaks through paint')
+  }
+})
+
 test('both front wings face out around the pointed return behind the headlight', async () => {
   for (const hand of ['L', 'R']) {
     const name = 'Fender ' + hand
@@ -831,14 +912,16 @@ test('both front wings face out around the pointed return behind the headlight',
     const side = hand === 'L' ? 1 : -1
     for (let j = 0; j < indices.getCount(); j += 3) {
       const a = points[indices.getScalar(j)]
-      if (a.x < -1940 || a.x > -1700 || a.y < 790 || a.y > 938 || a.z * side < 870) continue
+      // Cover the whole corner from the lower bumper cut up to
+      // the tucked lens tip and out to its join with the side skin.
+      if (a.x < -1940 || a.x > -1583 || a.y < 790 || a.y > 1052 || a.z * side < 785) continue
       const b = points[indices.getScalar(j + 1)]
       const c = points[indices.getScalar(j + 2)]
       const signed = side * b.clone().sub(a).cross(c.clone().sub(a)).z * 0.5
       area += Math.abs(signed)
       if (signed < 0) reversed -= signed
     }
-    assert(area > 18000, name + ' has no lamp return')
+    assert(area > 42000, name + ' has no lamp return')
     assert(reversed < 0.001 * area, name + ' exposes ' + reversed.toFixed(1) + ' mm² of back faces')
   }
 })
