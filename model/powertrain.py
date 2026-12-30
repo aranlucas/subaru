@@ -406,10 +406,11 @@ def accessories():
     disc('Cast',(556,-157,692),BACK,84,216,28,9)
     for j in range(4):disc('Aluminum',(475+j*47,-157,692),BACK,86,9,26)
     for i in range(2):
-        pipe('Aluminum',[(536,-148-i*31,769),(521,-191-i*27,838),(503,-233-i*45,926),
+        # Black refrigerant hose, crimped into bright ends at the pump.
+        pipe('Rubber',[(536,-148-i*31,769),(521,-191-i*27,838),(503,-233-i*45,926),
                     (539,-361-i*37,931),(470,-413-i*45,877),(344,-434-i*42,790)],9-i,10)
         disc('Steel',(536,-164-i*37,799),UP,16,29,15)
-    disc('Coolant',(534,-314,954),UP,12,28,14,3)
+    disc('Amber',(534,-314,954),UP,12,28,14,3)
     # Upper plenum and four molded intake runners curve into the two banks.
     section('Intake manifold','engine',(-101,31,395))
     block('Gloss',(750,0,843),(246,211,171),53)

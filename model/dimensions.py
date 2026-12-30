@@ -11,6 +11,9 @@ LENGTH = 4625
 WIDTH = 1815
 HEIGHT = 1715
 RAIL_HEIGHT = 1730
+# Fitted to the side and rear photographs. Subaru does not say whether the
+# published height includes the antenna.
+ANTENNA_HEIGHT = 1736
 WHEELBASE = 2670
 FRONT = 965
 REAR = FRONT + WHEELBASE
@@ -121,7 +124,7 @@ def aft_rise(name, x, z):
     upper=blend((z-743)/184)
     run=blend((x-4005)/276)*(1-upper)+upper*blend((x-3790-92*high)/(384-127*high))
     if z>1635:
-        # The fin is already at the specified 1715 mm at its apex.
+        # The fin is already at the specified height at its apex.
         rise*=1-blend((z-1635)/(HEIGHT-1635))
     filler=blend((z-772)/101)*blend((1190-z)/109)
     around=.235*blend((x-3655)/163)+.765*blend((x-4041)/144)

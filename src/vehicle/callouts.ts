@@ -25,7 +25,7 @@ export const fasciaPieces: Partial<Record<PartId, Marker[]>> = {
 }
 // Pin the lens faces. The socket, studs and bracket move their box
 // centres far enough inboard for a centre pin to miss the lamp entirely.
-export const tailLens:[number,number,number]=[2.145,1.126,.834]
+export const tailLens:[number,number,number]=[2.1405,1.1193,.836]
 export const gateLens:[number,number,number]=[2.179,1.137,.758]
 type LampMarker = [name: string, label: string, anchor: [number, number, number]]
 const rearLamps:LampMarker[]=[['Tail light','Outer lamp',tailLens],['Gate light','Liftgate lamp',gateLens]]

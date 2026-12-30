@@ -132,7 +132,7 @@ def pad(front, upright, y, offset=0):
         if upright:
             pipe('Stitch',[pt(.997*s,t)+outward*.22 for t in long[1:-1]],.85,5,2)
         # Two lines of topstitching and a much finer welt at the insert.
-        for a,r,mat in [(.53,.76,'Thread'),(.825,.84,'Stitch'),(.85,.62,'Thread')]:
+        for a,r,mat in [(.53,.76,'Thread'),(.832,.95,'Stitch'),(.858,.95,'Stitch')]:
             path=[pt(a*s,t)+outward*.34 for t in long if a<.8 or not upright or t<=(.68 if front else .76)]
             tube(mat,path,r,5)
     tube('Thread',[pt(u,seam)+outward*.2 for u in across if abs(u)<=.53],.72,5)

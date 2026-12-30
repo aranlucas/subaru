@@ -119,16 +119,19 @@ def build_rear(skin, strip, badge):
         tube('Red lens',edge,3.2,8,True)
         face_on('Ruby',[(875,1163),(938,1173),(1110,1167),(1194,1149),(1182,1124),
                         (1093,1125),(1020,1026),(879,1021)],16,10)
-        rail('Stop',spline([(878,1156),(920,1165),(1051,1163),(1152,1152),(1181,1146)],5),19,2.4)
-        for w in [886,901,916,929,946,961]:
+        # The gate side is a deep, smoked chamber. Next to it a bright
+        # reflector turns the corner around a darker window.
+        for w in [888,908,929]:
             rail('Red lens',[(w,1033),(w+7,1154)],17.8,3.5)
-            rail('Ruby',[(w+4,1035),(w+10,1153)],17.6,1.8)
-        rail('Red lens',rounded([(883,1023),(1017,1024),(1086,1127),(1184,1122)],[0,18,24,0]),18.7,4.15)
-        reflector=[(1056,1029),(1104,1115),(1181,1112),(1151,1054),(1118,1029)]
+        face_on('Red prism',[(960,1030),(966,1158),(1024,1158),(1028,1112),(1008,1030)],18.6,5)
+        face_on('Red prism',[(1022,1158),(1148,1151),(1186,1141),(1174,1115),(1026,1112)],18.6,5)
+        rail('Gloss',rounded([(1012,1030),(1033,1111),(1174,1111)],[0,9,0]),19.4,2.8)
+        rail('Red lens',[(958,1030),(964,1159)],19.2,2.6)
+        reflector=[(1018,1029),(1039,1105),(1174,1104),(1151,1054),(1118,1029)]
         face_on('Red lens',reflector,18)
         for j in range(12):
             z=1035+j*6.5
-            rail('Ruby',[(1066+j*3.9,z),(1112+j*5.2,z)],19.2,1.1)
+            rail('Ruby',[(1030+j*1.6,z-2),(1116+j*4.6,z-2)],19.2,.9)
         turn=[(870,1002),(1115,1002),(1012,938),(934,931),(862,925)]
         edge=face_on('Prism',turn,15,9)
         tube('Brushed',edge,2.35,7,True)
@@ -151,20 +154,15 @@ def build_rear(skin, strip, badge):
         rail('Chrome',[(871,1005),(1112,1005)],18,2.55)
         parting_wall([(861,917),(871,1020),(866,1165)],18,2.55)
         section('Rear reflectors','body',(1100,0,0),'rearBumper')
-        # The red prism sits inside a sloping rim. Narrow vertical
-        # facets are angled alternately to return a high and low glint.
+        # The red reflector sits inside a sloping rim.
         edge=[(715,449),(754,452),(931,447),(942,439),(935,348),(766,346)]
         face_on('Gap',edge,23,14,'Trim')
         optic=[(738,437),(922,434),(914,359),(778,361)]
-        red=face_on('Red lens',optic,25,11)
+        red=face_on('Red prism',optic,25,11)
         tube('Red lens',red,2.8,8,True)
-        face_on('Ruby',[(742,434),(916,431),(911,362),(781,364)],27,8)
-        for j in range(19):
-            t=j/18
-            a=mix(784,904,t)
-            b=mix(751,908,t)
-            rail('Ruby' if j%4 else 'Red lens',[(a,367),(b,429)],27.9,.86)
-        face_on('Red prism',[(798,432),(831,430),(844,364),(816,365)],28.6,5)
+        face_on('Red prism',[(742,434),(916,431),(911,362),(781,364)],27,8)
+        # One shallow vertical break separates the two reflector fields.
+        rail('Red prism',[(836,366),(828,430)],27.6,1.3)
     section('Rear bumper')
     def strip_rear(mat,coords,depth,radius,closed=False):
         strip(mat,coords,depth,radius,1,True,closed)
@@ -216,8 +214,10 @@ def build_rear(skin, strip, badge):
     skin('Satin',sill,8,back=True,r=7,lip='Trim',step=9)
     for j in range(-4,5):
         x=j*135
-        strip_rear('Trim',[(x-57,619),(x-36,616),(x+31,612),(x+57,601)],10.05,2.55)
-        strip_rear('Satin',[(x-34,616),(x+37,609)],11.9,1.49)
+        # Broad raised treads, cut at an angle, lean out from the centre.
+        lean=0 if not j else (1 if j>0 else -1)
+        tread=[(x-59,624),(x+59,624),(x+59,597),(x-59,597)]
+        skin('Trim',[(w-lean*(z-610)*.9,z) for w,z in tread],14.5,back=True,r=5,lip='Satin',step=9)
     section('Liftgate')
     # Broad painted brow between the two light units.
     brow=[(-783,1099),(-589,1103),(0,1106),(589,1103),(783,1099),(776,1043),

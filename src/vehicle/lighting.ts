@@ -11,7 +11,7 @@ import { cabinFinish, cabinResponse } from './cabinMaterials'
 import { finishes, type Finish } from '../data/finish'
 export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
-type FinishType = 'interior' | 'garnish' | 'carpet' | 'wing' | 'frame' | 'louver' | 'ceramic' | 'reveal' | 'lampCase' | 'lightPipe' | 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'steelRim' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens'
+type FinishType = 'interior' | 'garnish' | 'carpet' | 'wing' | 'frame' | 'louver' | 'ceramic' | 'reveal' | 'lampCase' | 'lightPipe' | 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'steelRim' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens' | 'redPrism'
 const vertex = /* glsl */ `
   varying vec2 vXZ;
   void main(){
@@ -315,8 +315,11 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             // recess. The downturned rear sill sees the dark floor.
             float aft=smoothstep(1.82,2.16,worldPoint.x);
             float down=smoothstep(.02,.64,-n.y);
-            outgoingLight*=1.-aft*(.025+.56*down+.22*(1.-h));
-            outgoingLight=outgoingLight*vec3(.965,.994,1.017);
+            outgoingLight*=1.-aft*(.025+.56*down+.07*(1.-h));
+            // The studio floor fills the rounded rear corners evenly.
+            outgoingLight+=diffuseColor.rgb*.085*aft*valance*(1.-down);
+            // Match the warm white and the exposure of the gallery photos.
+            outgoingLight=outgoingLight*vec3(.80,.826,.80);
 
           }
           outgoingLight *= mix(vec3(.826,.83,.83),vec3(1.018,1.,.972),smoothstep(.18,.80,worldPoint.y));
@@ -347,7 +350,7 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
           float level=smoothstep(-.26,.35,ray.y);
           float card=smoothstep(-.24,.327,ray.z+.58*worldPoint.z);
           float key=1.-smoothstep(.043,.131,abs(ray.y-.21+.21*ray.z));
-          float metal=${kind==='wing'?'.096+.31*card+.193*level+.86*key*card':'.12+.26*card+.217*level+.48*roll'};
+          float metal=${kind==='wing'?'.082+.25*card+.158*level+.74*key*card':'.10+.21*card+.176*level+.42*roll'};
           vec3 band=vec3(.982,.992,1.027)*metal;
           outgoingLight=mix(.57*outgoingLight+forest*(.53+.35*f),
                             band+.09*outgoingLight+.048*softbox,studio);
@@ -414,7 +417,9 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
         ` : kind==='cladding' ? `
           outgoingLight *= mix(.79,.55,studio);
           outgoingLight = outgoingLight/(vec3(1.)+outgoingLight*5.3);
-          outgoingLight+=.0052*softbox+.0018*studio;
+          // Grained polypropylene scatters the white floor sweep upwards.
+          float bounce=smoothstep(-.7,.6,ray.y);
+          outgoingLight+=.0052*softbox+vec3(.0065+.0065*bounce)*studio;
         ` : kind==='rearLens'||kind==='reverseLens' ? `
           // The ribbed insert sits under a smooth, glossy outer lens.
           // Average the pitch at a distance to prevent shimmer on orbit.
@@ -435,6 +440,12 @@ function surface(m: MeshStandardMaterial, kind: FinishType, panorama: Texture) {
             outgoingLight = outgoingLight*vec3(.71,.68,.66)*(.21+1.41*facet)
               + forest*(.45+1.3*f) + vec3(.003+1.16*glint);
           `}
+        ` : kind==='redPrism' ? `
+          // Corner-cube panels return saturated orange-red. A white
+          // clearcoat over them would wash the colour out to pink.
+          float cube=smoothstep(-.35,.72,ray.y);
+          outgoingLight=.16*outgoingLight*vec3(1.,.42,.3)
+            +vec3(.50,.026,.002)*(.24+.76*cube)*(.45+.55*facing)+vec3(.05,.012,.006)*f;
         ` : kind==='garnet' ? `
           outgoingLight*=vec3(.48,.114,.131);
           outgoingLight+=vec3(.172,.094,.083)*pow(smoothstep(.49,.81,ray.y),3.)*(.28+f);
@@ -699,6 +710,7 @@ export function finishCar(root:Object3D,panorama:Texture,settings:Finish) {
     if(m.name==='Trim'){m.roughness=.63;m.metalness=.04}
     if(['Trim','Satin','Steel','Gunmetal','Brushed','Cast','Upholstery','Headliner'].includes(m.name))m.envMapIntensity=.65
     if(m.name==='Ruby'||m.name==='Red lens'){m.clearcoat=.68;m.clearcoatRoughness=.074;surface(m,rearLamp?'rearLens':'garnet',panorama)}
+    if(name==='Red prism')surface(m,'redPrism',panorama)
     if(rearLamp&&['Reflector','Prism','Machined','Chrome','Brushed'].includes(name))surface(m,'reverseLens',panorama)
     if(cabinFinish[name]){
       surface(m,'interior',panorama)

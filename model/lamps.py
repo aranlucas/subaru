@@ -105,15 +105,15 @@ def grille():
     skin('Air guide',[(-408,975),(408,975),(451,916),(423,888),(0,832),(-425,888),(-451,916)],2,r=19)
     # The folded surround meets the shroud above the condenser.
     grid('Air guide',[rim(.917,5),rim(.887,-9),rim(.835,-39)],True,outside=-BACK)
-    for j in range(6):
-        z=695+j*33.1
-        w=361+j*12.4
+    for j in range(5):
+        z=697+j*39.5
+        w=362+j*14.8
         def bar(u,h,d):
             rise=14*(abs(u)/385)**1.53
             return fascia(u,z+h+rise,d)
         # A raised rectangular detent interrupts each bright edge. Its
         # shallow ramp is part of the louvre, including the lower return.
-        tabs=[82+5*j,172+6*j,276+6*j]
+        tabs=[96+8*j,212+8*j,318+8*j]
         stations=sorted(set(seq(52,0,w)+[x+dx for x in tabs for dx in [-23,-17,-12,12,17,23]]))
         span=[-x for x in reversed(stations[1:])]+stations
         def fin(x,h,d,offset):
@@ -121,13 +121,15 @@ def grille():
             step=1-ease((gap-12)/11)
             return bar(x,h+offset*step,d+step*2)
         grid('Slat',[[fin(x,h,d,step) for x in span] for h,d,step in [
-              (-9,-34,0),(-6,13,0),(-3,19,0),(2,21,5),(5,17,7),(7,-32,4)]],outside=-BACK)
-        grid('Louver edge',[[fin(x,h,d,step) for x in span] for h,d,step in
-              [(-1,21,0),(.55,21.8,5),(2.5,20.5,6),(3.6,18.8,6)]],outside=-BACK)
+              (-11,-34,0),(-8,12,0),(-5,19,0),(2,22,0),(7,17,7),(9,-32,4)]],outside=-BACK)
+        # Only the rolled lower lip of each bar catches the light. The
+        # raised tabs stay dark and interrupt it from above.
+        grid('Louver edge',[[bar(x,h,d) for x in span] for h,d in
+              [(-6.2,18.4),(-4.6,20.3),(-1.9,21.6),(.2,21.9)]],outside=-BACK)
     for sg in [-1,1]:
-        for k in range(4):
-            a=80+k*85
-            p=[fascia(sg*(a+(z-690)*(.034+.019*k)),z,-38) for z in seq(19,658,917)]
+        for k in range(2):
+            a=132+k*166
+            p=[fascia(sg*(a+(z-690)*(.05+.04*k)),z,-58) for z in seq(19,658,917)]
             grid('Air guide',[[v+V((d,b,0)) for d,b in [(-17,-3),(-18,3),(11,5),(11,-5)]]
                          for v in p],True)
         for w in [66,192,337,396]:
@@ -471,7 +473,7 @@ def front_insert(sg):
             # A rounded triangular socket below the two horizontal ribs.
             edge=max(h-49,-h-47,-.66*u-.74*h-59,u-48)
             inset=12*ease((6-edge)/16)*ease((t-.02)/.22)*ease((1-t)/.25)
-            flutes=sum(2.7*exp(-((h-peak-.046*u)/8.6)**2) for peak in (93,141))
+            flutes=sum(.7*exp(-((h-peak-.046*u)/8.6)**2) for peak in (93,141))
             brow=7*exp(-((h-55)/12)**2)*ease((56-u)/48)
             row.append(q+normal*(sin(pi*t)*(3+flutes+brow)-inset))
         return row
@@ -632,7 +634,7 @@ def chin():
                           for h in (358,378,417,445)],outside=-sg*RIGHT)
     for x in [-300,-207,-102,0,102,207,300]:
         strip('Liner',[(x,349),(x,457)],-18,3.9)
-    skin('Air guide',[(-28,353),(-29,462),(29,462),(28,353)],3,r=5)
+    skin('Satin',[(-30,353),(-31,462),(31,462),(30,353)],5,r=5,lip='Trim')
     # Neutral US bracket, with recessed top fasteners and no identifying marks.
     section('Front plate bracket','body',(-1115,0,0),'frontBumper')
     # The plate sits on a shallow plinth. Taper the sides in behind

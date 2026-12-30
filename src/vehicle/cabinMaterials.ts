@@ -15,6 +15,8 @@ export const cabinFinish: Record<string, number> = {
   'LCD black': 9,
   'LCD white': 10,
   'Printed ink': 10,
+  Paper: 10,
+  'Warning stripe': 10,
   'Tell-tale': 10,
   Hazard: 11,
   'Seat binding': 12,
@@ -60,7 +62,7 @@ export const cabinResponse = /* glsl */ `
     if(finishCode==1.)outgoingLight*=mix(1.,.78+.22*aperture,cabin);
     if(finishCode==2.){
       float brow=1.-smoothstep(.016,.21,abs(ray.y-.386+.24*ray.z));
-      outgoingLight+=albedo*(.51+1.37*tilt)*fill+(.021*lip+.051*brow)*cabin;
+      outgoingLight+=albedo*(.47+1.02*tilt)*fill+(.021*lip+.051*brow)*cabin;
       outgoingLight*=1.-.175*abs(n.z)*cabin;
     }else if(finishCode==3.){
       float high=smoothstep(.87,1.16,worldPoint.y);
@@ -86,8 +88,10 @@ export const cabinResponse = /* glsl */ `
     outgoingLight+=cabin*vec3(.0039+.009*tilt)*fill;
   }else if(finishCode==8.){
     float roll=smoothstep(-.85,.5,ray.y);
-    outgoingLight=fill*(.44*outgoingLight+.021+.21*softbox+
+    outgoingLight=.76*fill*(.44*outgoingLight+.021+.21*softbox+
       vec3(.18*roll+.127*lip+.26*lobe+.09*strip));
+    // Upward faces on the console sit in the shadow of the roof.
+    outgoingLight*=1.-.36*max(0.,n.y);
   }else if(finishCode==9.){
     // Backlighting under a slightly reflective cover, with a grazing
     // highlight that moves independently of the illuminated lettering.
@@ -135,7 +139,7 @@ export const cabinResponse = /* glsl */ `
       float side=1.-frontal;
       float windowLight=side*cabin*(.139*back+.072*nearSeat-.102*max(n.y,0.)+.028);
       light+=windowLight+edgeLit*.42;
-      if(finishCode==17.)light*=.863+.216*crossLight;
+      if(finishCode==17.)light*=.94+.2*crossLight;
       // The open front door lights the near side of the reclined seat.
       float window=smoothstep(.42,.96,n.y)*smoothstep(.28,.85,n.z);
       light+=side*cabin*nearSeat*window*.317;
@@ -155,9 +159,9 @@ export const cabinResponse = /* glsl */ `
       float window=smoothstep(.65,.92,abs(sight.z))*smoothstep(.44,.84,sight.y);
       light+=cabin*window*head*(.123+.124*tilt);
     }
-    if(finishCode==14.)light*=.82+.28*tilt;
+    if(finishCode==14.)light*=.70+.24*tilt;
     if(finishCode==22.)light=.235+.236*cabin;
-    if(finishCode==15.)light=(.32+.46*cabin)*(1.-.64*throughGlass);
+    if(finishCode==15.)light=(.32+.70*cabin)*(1.-.64*throughGlass);
     if(finishCode==12.)light=.42+.2*cabin;
     vec3 nap=(soft*outgoingLight+.18*diffuseColor.rgb)*light;
     if(finishCode==15.)nap+=vec3(.032*cabin)*(.5+.6*tilt);

@@ -20,8 +20,10 @@ body_section = Cubic([(250,829),(406,860),(620,878),(796,879),(975,875),
                       (1115,868),(1250,859)])
 shoulder_section = Cubic([(-40,-65),(0,-64),(30,-28),(73,-6),(134,0),
                           (216,-1.1),(362,0),(650,0)],0,0)
-rocker_section = Cubic([(-184,0),(-97,0),(-38,1.3),(-6,3.8),(15,1.3),
-                        (59,-12),(77,-13),(145,-8),(258,-1.2),(390,0)],0,0)
+# A pressed crease rises along the lower doors. Its upper face falls away
+# quickly, then recovers over the broad flat panel below the handles.
+rocker_section = Cubic([(-184,0),(-97,.2),(-44,2.2),(-14,5.6),(-3,6.2),(8,4.4),
+                        (24,-2.6),(46,-9.6),(72,-12.6),(112,-11),(180,-5.2),(280,-.8),(390,0)],0,0)
 door_fold = Cubic([(-170,0),(-69,0),(-21,2.1),(-5,3.7),(8,3.4),(45,-.9),
                    (133,-1.4),(206,0),(316,0)],0,0)
 GRIPS = ((2380,1008),(3362,1059))
@@ -114,6 +116,18 @@ def side_path(points,sg,d=0,step=16):
     return [side(x,z,sg,d) for x,z in densify(points,step)]
 
 
+def linear(keys,x):
+    for (a,p),(b,q) in zip(keys,keys[1:]):
+        if x<=b:return mix(p,q,clamp((x-a)/(b-a)))
+    return keys[-1][1]
+
+
+def fold(x,k=.11):
+    """A ramp from zero whose corner is rounded over plus or minus k."""
+    if abs(x)<k:return (x+k)**2/(4*k)
+    return max(0,x)
+
+
 def fascia(s,z,d=0,back=False):
     """Wrap the bumper skin all the way to its tangent on the fender."""
     w = abs(s)
@@ -128,15 +142,16 @@ def fascia(s,z,d=0,back=False):
         dx += 47*ease((z-652)/126)*ease((993-w)/232)
         # Stamped recess. The horizontal reveal casts an actual shadow
         # on the mounting bosses, with a rolled 3D return at each end.
-        surround=curve([(777,265),(792,308),(811,338),(852,368),(904,392),
-                        (929,398),(948,394),(985,366),(1018,335),(1041,320)],z)
-        # A softened intersection of the three walls rolls the stamped
-        # corners into the floor of the pocket.
-        side_run=(surround+24-w)/78
-        vertical_run=min((z-774)/43,(1034-z)/34)
-        corner=.5*(side_run+vertical_run-sqrt((side_run-vertical_run)**2+.23))
-        indentation=51*ease(corner)
-        dx+=indentation
+        # Flat facets meet at folded edges. The outline is widest just
+        # above the plate, while the floor narrows towards the handle.
+        surround=linear([(780,326),(794,333),(918,414),(1013,374),(1041,362)],z)
+        floor=linear([(780,322),(794,326),(990,304),(1041,300)],z)
+        side_run=(surround+4-w)/max(38,surround-floor)
+        vertical_run=min((z-782)/40,(1034-z)/34)
+        # Round each fold by a few millimetres. A sheet cannot crease. The
+        # blend is exactly zero outside, where this skin joins the quarters.
+        corner=.5*(side_run+vertical_run-sqrt((side_run-vertical_run)**2+.03))
+        dx+=51*(fold(corner) if corner<.5 else 1-fold(1-corner))
         # Embossed rib over the load sill and the chamfer under the crest.
         line=703-74*ease((w-462)/154)
         dx+=18*ease((line+19-z)/39)*ease((z-631)/21)*ease((657-w)/77)
@@ -1129,15 +1144,20 @@ def fascia_panels():
         # Share the glass sill and the 21 intervals of each jamb exactly.
         # Only the hatch perimeter is a shut line. The painted shoulder
         # beside the glass continues to the lamp without a horizontal gap.
-        split=722/gate_half(1199)
-        across=seq(64,0,split)[:-1]+seq(21,split,1)
+        # The folded walls of the plate recess run diagonally across the
+        # mesh, so sample that band several times more closely.
+        half=gate_half(1199)
+        split=722/half
+        across=(seq(20,0,284/half)[:-1]+seq(53,284/half,436/half)[:-1]+
+                seq(27,436/half,split)[:-1]+seq(21,split,1))
+        glass=across.index(split)+1
         rows = strip_patch([[upper(u,z,True) for u in across] for z in levels],True)
         edge = [row[-1] for row in rows]
         # The lamp's own divider takes over behind the clear chamber.
         tube('Gap',[q+RIGHT*(sg*2.5)-BACK*1.9 for q in edge if q.z<977],
              spec.HATCH_SIDE/2)
         tube('Gap',rows[0],spec.HATCH_SILL/2)
-        for line in [rows[0],rows[-1][:65]]:
+        for line in [rows[0],rows[-1][:glass]]:
             hem(line,-BACK*64,'Crystal White Pearl')
         def gate_back(p):
             roll=ease((p.z-713)/178)*ease((abs(p.y)-635)/127)
@@ -1763,11 +1783,12 @@ def glazing():
         for u,v in circle(1,48):
             x=mix(nose,tail,(1+u)*.5)
             r=roof(0,(x-1954)/(4167-1954))
-            ring.append(V((x,h*v*(1+.18*u),mix(r.z-5,spec.HEIGHT,t))))
+            ring.append(V((x,h*v*(1+.18*u),mix(r.z-5,spec.ANTENNA_HEIGHT,t))))
         return ring
-    antenna=[fin(*s) for s in [(3731,3944,36,0),(3730,3946,37,.131),(3732,3944,36,.18),
-                               (3741,3942,30,.26),(3771,3939,23,.53),(3817,3936,15,.81),
-                               (3846,3934,11,.944),(3864,3932,9,.989),(3879,3929,6,1)]]
+    antenna=[fin(*s) for s in [(3731,3944,36,0),(3729,3946,37.5,.10),(3732,3944,36,.13),
+                               (3744,3942,31,.20),(3764,3940,24.5,.34),(3787,3938,18.5,.50),
+                               (3812,3937,13.5,.67),(3834,3936,9.8,.82),(3850,3935,7.4,.93),
+                               (3862,3933,5.6,.985),(3872,3930,3.6,1)]]
     grid('Rubber',antenna[:2],True)
     grid('Grip',antenna[1:],True)
     face('Grip',antenna[-1],UP,True)
@@ -1927,7 +1948,7 @@ def glazing():
     grid('Gap',[[third(u,t) for u in seq(49,-1,1)] for t in [.95,1.08]])
     for i in range(17):
         p=third(i/8.7-.922,.44)
-        block('Stop',p,(6,19,9),2,rot=(0,.32,0))
+        block('Red lens',p,(6,19,9),2,rot=(0,.32,0))
     tube('Ruby',[third(u,.08)+BACK*2 for u in seq(28,-.988,.988)],2.6,8)
     block('Gloss',third(.68,.77)+BACK*3,(11,32,6),2)
     disc('Trim',third(.68,.78)+BACK*9,BACK,3,4,10)

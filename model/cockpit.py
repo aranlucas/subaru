@@ -448,17 +448,15 @@ def wheel():
     def p(y,z,d=0):return c+RIGHT*y+up*z+n*d
     lathe('Dash grain',c,n,[(52,-224),(67,-178),(57,-93),(54,-57),(47,-42)],38,False,True)
     cylinder('Steel',(1537,-365,908),p(0,0,-150),22,17)
-    # A soft oval section swells around both thumb rests. The seam and
-    # stitching follow the inner circumference, including the swells.
+    # A soft oval section swells around both thumb rests. The base trim
+    # has a plain moulded rim with one parting line and no stitching.
     def rim(a,b):
         swell=exp(-((abs(sin(a))-.398)/.141)**2)
-        thick=17.3+3.08*swell
-        r=171+thick*cos(b)-5*swell
-        return p(r*cos(a),r*sin(a),thick*1.171*sin(b)+swell*1.45)
+        thick=17.3+1.3*swell
+        r=171+thick*cos(b)-1.7*swell
+        return p(r*cos(a),r*sin(a),thick*1.171*sin(b)+swell*.5)
     grid('Wheel skin',[[rim(a,b) for b in seq(18,0,tau)[:-1]] for a in seq(116,0,tau)[:-1]],True,True)
     tube('Dash grain',[rim(a,2.88) for a in seq(96,0,tau)[:-1]],1.35,7,True)
-    for a in seq(110,0,tau)[:-1]:
-        cylinder('Thread',rim(a,2.77),rim(a+.019,2.78),.62,4)
     # Lower spoke, brushed inner bezel and the padded central pad.
     bottom=rounded([(-68,-45),(68,-45),(47,-94),(34,-161),(-34,-161),(-47,-94)],10)
     plate(p,'Dash grain',bottom,10,30)
@@ -469,9 +467,9 @@ def wheel():
         bridge.append([p(y,z,depth) for y,z in
                        rounded([(-width,-62),(width,-62),(width-21,low),(21-width,low)],11)])
     grid('Interior silver',bridge,True)
-    plate(p,'Wheel skin',rounded([(-49,-61),(49,-61),(27,-131),(-27,-131)],10),21,6)
+    plate(p,'Wheel skin',rounded([(-55,-60),(55,-60),(33,-134),(-33,-134)],9),23.4,8)
     stroke(p,'Instrument',spline([(-51,-60),(-41,-94),(-29,-133),(0,-135),
-                                (29,-133),(41,-94),(51,-60)],5),22,2.8)
+                                (29,-133),(41,-94),(51,-60)],5),18,1.2)
     for s in [-1,1]:
         def side(y,z,d=0):return p(s*y,z,d)
         arm=rounded([(50,58),(111,37),(150,27),(173,-8),(166,-39),(112,-52),(55,-51)],15,6)

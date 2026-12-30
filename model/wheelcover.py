@@ -1,7 +1,7 @@
 """Forester 17-inch pressed wheel and clip-on face.
 
-The five fold lines, different inner and outer radii, air openings, valve
-notch and inset centre medallion follow the 28811SJ000 cover. The five lugs
+The five flat blades, stepped pocket borders, notched rim, vents, valve hole
+and plain centre cap follow the 28811SJ000 cover. The five lugs
 remain on the metal wheel when the trim is pulled off.
 """
 from math import asin
@@ -10,7 +10,6 @@ from rolling import radial, flange, barrel, WHEEL_SEAT, STUD_ANGLES, PITCH_RADIU
 
 VALVE_RADIUS = 204
 VALVE_ANGLE = .248
-FACE_SCALE = 1.092
 
 
 def steel(c,n):
@@ -58,89 +57,137 @@ def steel(c,n):
         ring('Trim',p+n*d,n,6,1,16,6)
 
 
+def polar(r,deg):
+    """Point on the face: X across the pocket, Y out along its centreline."""
+    return V((r*sin(deg*pi/180),r*cos(deg*pi/180),0))
+
+
+def parallel(path,distance):
+    """Offset an open outline towards the blade and rim.
+
+    The first point slides along the blade axis and the last one along the
+    pocket centreline, so mirrored halves still meet edge to edge.
+    """
+    out=[]
+    for i,p in enumerate(path):
+        legs=[(path[j+1]-path[j]).normalized() for j in (i-1,i) if 0<=j<len(path)-1]
+        normals=[V((u.y,-u.x,0)) for u in legs]
+        if i==0:
+            axis=p.normalized()
+            shift=axis*(distance/axis.dot(normals[0]))
+        elif i==len(path)-1:
+            shift=V((0,distance/normals[0].y,0))
+        else:
+            m=(normals[0]+normals[1]).normalized()
+            shift=m*(distance/max(.5,m.dot(normals[0])))
+        out.append(p+shift)
+    return out
+
+
+def subdivide(row,count):
+    return [mix(a,b,t) for a,b in zip(row,row[1:]) for t in seq(count)[:-1]]+[row[-1]]
+
+
+# Half of one pocket, traced from a square-on photograph of a loose cover.
+# Radii are millimetres and angles are degrees from the pocket centreline.
+# The neighbouring blade is centred on 36 degrees. The two outlines have
+# matching stations: around the hub, out along the blade, then the notch.
+VENT=[(96,0),(96.6,4),(98,8.5),(101,13),(105,16.6),(111,19.2),(122,20.4),
+      (148,19.4),(166,17.6),(177,15.6),(175.5,8.8),(171,5.8),(171,0)]
+WALL=[(27,0),(27,18),(27,36),(43,36),(58,36),(63,26.4),(84,25.2),
+      (120,24.7),(170,24.7),(211,23.2),(205,12.6),(189,9),(189,0)]
+WALL_DEPTH=[111.5,111.5,111.5,111.3,111,111,111,110.8,109.4,106.8,105.8,105.3,105.3]
+TIP=4  # the blade starts here. Earlier stations lie on the open hub floor
+RIM=229
+
+
 def wheel_cover(c,n):
-    # Front surface, radius and relief measured from the plane of the
-    # wheel. Each opening has a folded edge with a 4 mm moulded return.
-    def at(a,r,depth):
-        # The plastic face laps over the rolled steel flange. The bead
-        # seat and brake/hub geometry keep the 17-inch wheel diameter.
-        return c+radial(a,r*FACE_SCALE)+n*depth
     plate='Wheel cover'
     lathe(plate,c,n,[(221,98),(231,103),(239,105),(241.4,107),(240,109),
-                    (236,110),(232,111),(218,112),(216,109),(220,103)],144)
-    lathe(plate,c,n,[(16,105),(29,106),(31,114),(26,113),(23.5,111),(21,109)],64)
-    # The pattern alternates deep triangular pockets and wide polished
-    # spokes. Each spoke has its own ridge tapering from the centre.
+                    (236,110.6),(232,111.3),(RIM,111.4),(219,108.5),(216,106),(219,101)],144)
+    # The blades are broad and almost flat, falling gently to the rim and
+    # more steeply over the last few centimetres to their blunt tips.
+    crown=[(48,112.4),(62,114.6),(76,117.6),(95,118.6),(140,117.6),(195,114.6),(RIM,111.4)]
+    steps=4
     for k in range(5):
-        a=k*tau/5-pi/2+n.y*VALVE_ANGLE
+        centre=k*tau/5-pi/2+n.y*VALVE_ANGLE
+        wall=[polar(*q) for q in WALL]
+        if k==0:
+            # The rim lands on a boss around the valve in one pocket.
+            wall[-2:]=[polar(182,9),polar(182,0)]
+        lip=subdivide([polar(*q) for q in VENT],steps)
+        edge=subdivide(wall,steps)
+        heights=subdivide(WALL_DEPTH,steps)
+        def vent_depth(p):
+            return 97.5-3*ease((p.length-96)/76)
         for sign in [-1,1]:
-            def f(r,deg,h):
-                return at(a+sign*deg*pi/180,r,h)
-            def line(row):
-                return [f(*p) for p in row]
-            pocket=[(94,0,103),(95,5.8,103),(101,12.1,102),(125,15.9,100),
-                    (146,16.9,99),(153,15.5,99),(153,11.1,99),(153,5,99),(153,0,99)]
-            ridge=[(43,0,120),(49,11.1,120),(72,16.4,119),(110,19.7,119),
-                   (172,22.4,120),(202,21.6,118),(203,14,117),(169,6.4,114),(169,0,114)]
-            reveal=[(32,0,117),(37,14,117),(72,19,114),(108,22.6,114),
-                    (178,25.5,115),(208,23.6,113),(210,13,112),(174,6.1,108),(174,0,107)]
-            margin=[(27,0,112),(29,16,111),(69,20,112),(107,23.6,111),
-                    (180,26.6,111),(211,24.3,111),(212,12,111),(177,5.9,109),(177,0,108)]
-            lip=line(pocket)
-            shadows=[p-n*5 for p in lip]
-            grid('Brushed',[lip,shadows])
-            # Roll the reveal into the rim before the narrow polished edge.
-            outer=line(ridge)
-            turned=[mix(p,q,.19)-n*1.2 for p,q in zip(lip,outer)]
-            grid('Alloy',[lip,turned,outer],outside=n)
-            grid(plate,[line(ridge),line(reveal)],smooth=False,outside=n)
-            grid('Brushed',[line(reveal),line(margin)],smooth=False,outside=n)
-            tube('Machined',line(ridge)[1:7],1.2,6)
-            tube('Wheel Black',shadows,1.5,6)
-            # Sweep to the middle of the adjacent spoke. The matching
-            # halves meet on the same radial and form a rounded arris.
-            middle=[(27,0,112),(27,36,113),(77,36,118),(122,36,118),
-                    (182,36,116),(209,36,111),(214,12,110),(214,5.8,110),(214,0,110)]
-            piece=line(margin[:6])
-            ridge_tip=line(middle[:6])
-            grid(plate,[piece,[mix(u,v,.18)+n*1.6 for u,v in zip(piece,ridge_tip)],ridge_tip],outside=n)
-            # One aperture for the dust cap at the bottom of the wheel.
-            edge=[(211,24.3,111),(212,12,111),(177,5.9,109),(177,0,108)]
-            bound=[(214,24.3,111),(214,12,111),(214,5.9,111),(214,0,111)]
-            if k:
-                grid(plate,[line(edge),line(bound)],outside=n)
+            def place(p,depth):
+                return c+radial(centre+sign*atan2(p.x,p.y),p.length)+n*depth
+            def top(row):
+                return [place(p,curve(crown,p.length)) for p in row]
+            cut=[place(p,vent_depth(p)) for p in lip]
+            grid('Brushed',[cut,[p-n*4 for p in cut]])
+            # Roll over the moulded lip of the vent. The floor then rises
+            # towards the hub and climbs steeply beside each blade.
+            floor=[]
+            for t,h in [(0,0),(.07,.03),(.18,.13),(.36,.33),(.58,.58),(.8,.82),(1,1)]:
+                floor.append([place(mix(p,q,t),mix(vent_depth(p),z,h)-1.2*sin(pi*t)*ease((q.length-80)/60))
+                              for p,q,z in zip(lip,edge,heights)])
+            grid(plate,floor,outside=n)
+            # A fine stepped border follows the blade and the notched rim.
+            shoulder=wall[TIP:]
+            levels=heights[TIP*steps:]
+            line=[subdivide(parallel(shoulder,d),steps) for d in (1.8,7.6,10.4)]
+            wire=[place(p,z) for p,z in zip(edge[TIP*steps:],levels)]
+            bead=[place(p,z+1.7) for p,z in zip(line[0],levels)]
+            groove=[place(p,min(z+2.6,curve(crown,q.length)-1.4))
+                    for p,q,z in zip(line[1],line[2],levels)]
+            face_edge=line[2]
+            grid('Alloy',[wire,bead],smooth=False,outside=n)
+            grid(plate,[bead,groove],smooth=False,outside=n)
+            grid('Brushed',[groove,top(face_edge)],smooth=False,outside=n)
+            # Fill the blade across to its axis, then out to the rim.
+            corner=max(range(len(face_edge)),key=lambda j:face_edge[j].length)
+            flank=face_edge[:corner+1]
+            axis=[polar(p.length,36) for p in flank]
+            grid(plate,[top([mix(p,q,t) for p,q in zip(flank,axis)]) for t in seq(5)],outside=n)
+            head=[mix(axis[-1],flank[-1],t) for t in seq(6)]
+            def to_rim(row):
+                return [p.normalized()*RIM for p in row]
+            grid(plate,[top(head),top(to_rim(head))],outside=n)
+            land=face_edge[corner:]
+            if k==0:
+                # The valve hole is a true opening through the rim land.
+                hole=11.5
+                inner,last=land[-steps-1],land[-1]
+                row=[p for p in land if p.x>hole]+[mix(last,inner,hole/inner.x)]
+                # Share the station at the widest point of the hole.
+                t=(VALVE_RADIUS-row[-1].y)/(sqrt(RIM*RIM-hole*hole)-row[-1].y)
+                middle=[mix(p,q,t) for p,q in zip(row,to_rim(row))]
+                middle[-1]=V((hole,VALVE_RADIUS,0))
+                far_row=to_rim(row)
+                far_row[-1]=V((hole,sqrt(RIM*RIM-hole*hole),0))
+                grid(plate,[top(row),top(middle),top(far_row)],outside=n)
+                arc=[(hole*cos(a),hole*sin(a)) for a in seq(12,0,pi/2)]
+                near=[mix(last,inner,x/inner.x) for x,_ in arc]
+                low=[V((x,VALVE_RADIUS-y,0)) for x,y in arc]
+                high=[V((x,VALVE_RADIUS+y,0)) for x,y in arc]
+                far=[V((x,sqrt(RIM*RIM-x*x),0)) for x,_ in arc]
+                grid(plate,[top([mix(p,q,t) for p,q in zip(near,low)]) for t in seq(4)],outside=n)
+                grid(plate,[top([mix(p,q,t) for p,q in zip(high,far)]) for t in seq(4)],outside=n)
+                # Turn the edge of the hole inwards.
+                bore=top(low[::-1]+high[1:])
+                grid('Wheel Black',[bore,[p-n*6 for p in bore]])
             else:
-                # Cut a semicircle in each half. The rubber stem stays
-                # with the wheel when the cover moves away.
-                cutout=10.0
-                end=asin(cutout/VALVE_RADIUS)
-                lower,upper=[],[]
-                for t in seq(10,0,pi/2):
-                    angle=end*sin(t)
-                    center=VALVE_RADIUS*cos(angle)
-                    half=sqrt(max(0,cutout**2-(VALVE_RADIUS*sin(angle))**2))
-                    lower.append((angle*180/pi,center-half))
-                    upper.append((angle*180/pi,center+half))
-                inside=line([(177,d,109) for d,_ in lower])
-                outside=line([(214,d,111) for d,_ in upper])
-                low=line([(r/FACE_SCALE,d,109) for d,r in lower])
-                high=line([(r/FACE_SCALE,d,109) for d,r in upper])
-                grid(plate,[inside,low],outside=n)
-                grid(plate,[high,outside],outside=n)
-                grid(plate,[line(edge[:3])+[inside[-1]],
-                            line(bound[:3])+[outside[-1]]],outside=n)
-                path=low+high[-2::-1]
-                grid('Wheel Black',[path,[p-n*5 for p in path]])
-        for sg in [-1,1]:
-            tube('Steel',[at(a+sg*.44,r,100) for r in [184,193,209]],2.5,5)
-    # Lower valve recess. The black rubber cap projects through the well.
+                grid(plate,[top(land),top(to_rim(land))],outside=n)
     hole=c+radial(-pi/2+n.y*VALVE_ANGLE,VALVE_RADIUS)
-    ring('Brushed',hole+n*110,n,10.7,.8,32,6)
-    ring(plate,hole+n*111,n,12.2,1.05,32,7)
-    disc(plate,c+n*109,n,22.9,7,48,2)
-    ring('Brushed',c+n*112,n,22.1,1.25,48,7)
-    tube('Machined',[c+n*113+V((x,0,z)) for x,z in circle(17,38,9)],1,6,True)
-    for x,z,s in [(-6,2,6),(6,4,3),(10,.5,3),(3,-1,3),(-3,-4,3),(8,-4,3)]:
-        p=c+n*113+V((x,0,z))
+    ring(plate,hole+n*112.4,n,12.4,1.2,36,8)
+    # A plain domed cap covers the centre. The six-star oval is moulded in
+    # the same silver and reads only from its shallow relief.
+    disc(plate,c+n*110,n,25.5,8,48,2.6)
+    ring('Brushed',c+n*110.6,n,26.6,.9,48,6)
+    tube(plate,[c+n*114.1+V((x,0,z)) for x,z in circle(15,38,9)],.9,6,True)
+    for x,z,s in [(-6,2,5),(5,3.6,2.4),(9.5,.5,2.4),(3,-1,2.4),(-3,-4,2.4),(7.5,-3.8,2.4)]:
+        p=c+n*114.35+V((-n.y*x,0,z))
         face('Brushed',[p+V((-n.y*dx*s,0,dz*s)) for dx,dz in [(1,0),(.17,.18),(0,.77),(-.17,.18),
                 (-1,0),(-.17,-.18),(0,-.77),(.17,-.18)]],n)

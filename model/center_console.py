@@ -28,7 +28,7 @@ def console():
                            (2111,669,113,67),(2188,653,112,47),(2207,644,111,22)]:
             cover.append([V((x,(w+dy)*s,z+h)) for dy,h in
                          [(1,-depth),(3,-depth+10),(4,-14),(2,-4),(-3,0),(-12,1),(-17,-4)]])
-        grid('Interior silver',cover)
+        grid('Door fabric',cover)
         block('Interior silver',(1801,141*s,761),(42,29,35),8,rot=(s*.198,-.244,0))
     # Power outlet, twin USB panel and the dark cubby ahead of the lever.
     block('Instrument',(1772,0,723),(58,260,91),19)

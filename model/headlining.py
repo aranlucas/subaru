@@ -102,7 +102,9 @@ def visor(sg):
     bands=[[p(x*f,y*f,z) for x,y in path] for z,f in
            [(-34,.94),(-29,.993),(-17,1),(-8,.991),(-4,.976),(-2,.94)]]
     grid('Roof felt',bands,True)
-    face('Roof felt',bands[-1],-UP)
+    # The pad is slightly twisted. Carry the skin inwards on the same
+    # surface so it cannot rise through the decal on either side.
+    grid('Roof felt',[[p(x*f,y*f,-2) for x,y in path] for f in (.94,.7,.45,.2,.002)],True)
     face('Headliner',bands[0],UP)
     stroke(p,'Headliner',path,-13,1.4,True)
     # Inner retaining clip, pressed hinge and vanity cover.
@@ -120,12 +122,16 @@ def visor(sg):
     # instructions that someone might rely on in the actual vehicle.
     def tag(u,v,d=0):
         return p(v+3,u*sg+24,d)
+    # Bilingual warning: two yellow headings, each above its own text.
     plate(tag,'Paper',rectangle(0,0,155,79,2),-.59)
-    plate(tag,'Warning stripe',rectangle(0,28,151,14,1),-.08)
-    label(tag,'WARNING',0,28,57,7,.4,'Instrument')
-    for j in range(7):
-        y=14-j*7
-        plate(tag,'Dash pad',rectangle(3,y,134 if j%3 else 111,2.25,.5),.09)
+    for top,title in [(33,'WARNING'),(-7,'AVERTISSEMENT')]:
+        plate(tag,'Warning stripe',rectangle(0,top,151,11,1),-.08)
+        label(tag,title,4,top,7.4*len(title),5.6,.4,'Instrument')
+        stroke(tag,'Instrument',[(-5.6*len(title)*.72-8,top-3),(-5.6*len(title)*.72-4,top+4),
+                                 (-5.6*len(title)*.72,top-3)],.4,.5,True)
+        plate(tag,'Instrument',rectangle(-60,top-19,24,20,2),.05)
+        for j in range(4):
+            plate(tag,'Dash pad',rectangle(16,top-11-j*5.2,112 if j%3 else 96,1.9,.4),.09)
     if sg<0:
         plate(tag,'Paper',rectangle(130,6,81,43,2),-.54)
         for n in range(4):
