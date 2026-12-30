@@ -74,15 +74,32 @@ def grille():
     # Extrude a hollow grille frame. The louvres have a front edge and
     # a shadowed return, so the fins behind them are visible at grazing angles.
     profile=densify(rounded(outer,[17,34,8,34,17,39,32,12,32,39],10),11,True)
-    def rim(scale,depth):
-        return [fascia(p.x*scale,826+(p.y-826)*(1+(scale-1)*2.025),depth) for p in profile]
-    for mat,points in [
-        ('Trim',[(.986,-22),(1,1),(1,8),(.989,13)]),
-        ('Frame chrome',[(.989,13),(.979,16),(.945,17),(.929,14)]),
-        ('Air guide',[(.929,14),(.917,10),(.901,3),(.872,-27)])]:
-        grid(mat,[rim(*p) for p in points],True,outside=-BACK)
-    tube('Gap',rim(1,6),3.1,8,True)
-    tube('Frame chrome',rim(.981,16),1.6,7,True)
+    # The rolled lip turns forward at the two upper corners, leaving
+    # space behind it for the hood hem to sweep past as the lid lifts.
+    def rim(scale,depth,drop=0,inset=0,draw=0):
+        row=[]
+        for p in profile:
+            w=p.x*scale
+            q=fascia(w,826+(p.y-826)*(1+(scale-1)*2.025),depth)
+            corner=ease((abs(p.x)-422)/38)*ease((p.y-808)/90)
+            q.z-=drop*ease((p.y-917)/43)
+            q.x-=draw*corner*(.61+.39*ease((p.y-897)/30))
+            q.y-=inset*corner*(1 if w>0 else -1)
+            row.append(q)
+        return row
+    # Drop the inner flange below the shut line at the crown. The
+    # extra row rolls the return inboard behind the gasket.
+    outer_lip=rim(.989,13,draw=4.5)
+    grid('Trim',[rim(.986,-22,1,8),rim(1,1,5.3,15),rim(1,6,2.4,14,8),
+                 rim(1,8,.6,-2,11.7),outer_lip],True,outside=-BACK)
+    grid('Frame chrome',[outer_lip,rim(.979,16,draw=3.5),rim(.945,17),
+                         rim(.929,14)],True,outside=-BACK)
+    grid('Air guide',[rim(.929,14),rim(.917,10),rim(.901,3),rim(.872,-27)],True,outside=-BACK)
+    seal=rim(1,6,1.3,-2,14)
+    for q,p in zip(seal,profile):
+        q.x-=1.6*ease((p.y-820)/76)
+    tube('Gap',seal,[3.1-.6*ease((p.y-820)/76) for p in profile],8,True)
+    tube('Frame chrome',rim(.981,16,draw=3.7),1.6,7,True)
     tube('Smoked chrome',rim(.918,10),2,7,True)
     # Upper insert under the latch, with a real open area behind the bars.
     skin('Air guide',[(-408,975),(408,975),(451,916),(423,888),(0,832),(-425,888),(-451,916)],2,r=19)
@@ -113,7 +130,7 @@ def grille():
             p=[fascia(sg*(a+(z-690)*(.034+.019*k)),z,-38) for z in seq(19,658,917)]
             grid('Air guide',[[v+V((d,b,0)) for d,b in [(-17,-3),(-18,3),(11,5),(11,-5)]]
                          for v in p],True)
-        for w in [66,192,337,401]:
+        for w in [66,192,337,396]:
             p=fascia(w*sg,962,-32)
             block('Satin',p,(61,39,15),3)
             disc('Trim',p+BACK*18+UP*8,UP,6,3,12)

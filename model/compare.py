@@ -222,6 +222,46 @@ def luminance(path):
     return (pixels[:, :, :3] @ [.2126, .7152, .0722]) * alpha + (1 - alpha) * 255
 
 
+# Thin panel gaps have two edges. Probe the center of the dark line,
+# perpendicular to the guide, so stroke weight does not bias the fit.
+JOINTS = {
+    ("front-angle", "hood seam"): [
+        (545, 259), (567, 254), (586, 249), (593, 245), (597, 236), (599, 225),
+    ],
+    ("side", "hood seam"): [(155, 299), (179, 296), (210, 292), (219, 289), (231, 282)],
+    ("front-passenger", "hood seam"): [
+        (461, 263), (439, 257.5), (422, 253), (417, 248), (414, 237), (413, 228),
+    ],
+    ("passenger", "hood seam"): [(863, 293), (835, 290), (807, 287), (797, 284), (787, 277)],
+    ("front-angle", "bumper seam"): [(527, 317), (538, 329), (547, 341), (556, 354)],
+    ("side", "bumper seam"): [(113, 339), (123, 350), (130, 357)],
+    ("front-passenger", "bumper seam"): [(476, 325), (466, 337), (458, 349), (453, 358)],
+    ("passenger", "bumper seam"): [(910, 329), (899, 340), (887, 353)],
+}
+
+
+def gap_center(image, points, normals):
+    # Require contrast on both sides of the trough. An isolated edge,
+    # such as a lamp or wheel outline, cannot count as a panel gap.
+    offsets = np.linspace(-14, 14, 113)
+    rays = points[:, None] + normals[:, None] * offsets[None, :, None]
+    samples = map_coordinates(image, np.moveaxis(rays[..., ::-1] - .5, -1, 0), order=1)
+    width = 12  # three pixels at quarter-pixel intervals
+    core = samples[:, width:-width]
+    contrast = np.minimum(samples[:, 2 * width:], samples[:, :-2 * width]) - core
+    score = contrast / (1 + (offsets[width:-width] / 4) ** 2)
+    peak = np.argmax(score, axis=1)
+    rows = np.arange(len(points))
+    # Interpolate the center of the stroke after removing the local slope.
+    section = samples[rows[:, None], peak[:, None] + np.arange(2 * width + 1)]
+    delta = offsets[:2 * width + 1] - offsets[width]
+    base = np.linspace(section[:, 0], section[:, -1], len(delta)).T
+    mass = np.maximum(base - section - 2, 0)
+    shift = offsets[peak + width] + mass @ delta / np.maximum(1, mass.sum(axis=1))
+    shift[contrast[rows, peak] < 8] = np.nan
+    return points + normals * shift[:, None]
+
+
 def crossings(image, points, normals, offsets, threshold, from_white=False):
     """Find subpixel crossings without counting a missed sample as a match."""
     rays = points[:, None, :] + normals[:, None, :] * offsets[None, :, None]
@@ -253,15 +293,21 @@ def measure(folder, key, photo=False):
         normals = np.tile([np.sign(end - x), 0], (len(points), 1))
         length = abs(end - x)
         return crossings(image, points, normals, np.linspace(0, length, 5 * length + 1), level, descending)
-    level, radius, guide = INTERIOR[key] if key in INTERIOR else TRACES[key]
-    if photo:
-        radius = 9 if key[1].endswith("arch") else 5
+    if key in JOINTS:
+        guide = JOINTS[key]
+    else:
+        level, radius, guide = INTERIOR[key] if key in INTERIOR else TRACES[key]
+        if photo:
+            radius = 9 if key[1].endswith("arch") else 5
     steps = np.linalg.norm(np.diff(guide, axis=0), axis=1)
     stations = np.r_[0, np.cumsum(steps)]
     curve = CubicSpline(stations, guide, bc_type="natural")
-    t = np.linspace(0, stations[-1], 241)
+    count = round(stations[-1]) + 1 if key in JOINTS else 241
+    t = np.linspace(0, stations[-1], count)
     normals = curve(t, 1)[:, ::-1] * [1, -1]
     normals /= np.linalg.norm(normals, axis=1)[:, None]
+    if key in JOINTS:
+        return gap_center(image, curve(t), normals)
     if key in INTERIOR and key[1] in ("window sill", "screen base"):
         # Start in the bright glass and follow it down to the first
         # dark edge. A painted door hem or highlight on the dash can
@@ -292,8 +338,9 @@ def distances(photo, render):
 
 def compare(reference, model, interior=False):
     results = []
-    for view, feature in ([*INTERIOR, *PILLARS] if interior else [*TRACES, *CORNERS, *FRONT_DETAIL]):
-        key = (view, feature)
+    probes = [*INTERIOR, *PILLARS] if interior else [*TRACES, *CORNERS, *FRONT_DETAIL, *JOINTS]
+    for key in probes:
+        view, feature = key
         photo = measure(reference, key, photo=True)
         errors = distances(photo, measure(model, key))
         results.append(dict(

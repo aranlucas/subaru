@@ -24,7 +24,8 @@ Mirror width converts Subaru's rounded 80.9 inches to millimetres. The model use
 
 - The [SK body repair manual](https://jdmfsm.info/Auto/Japan/Subaru/Forester/SK%20Forester%20%282019-2024%29/) gives spans, offsets and diagonals in BS-31–34, BS-41, BS-43 and BS-45–46. [The dimension module](../model/dimensions.py) checks 26 distances during a build. The diagrams constrain tower, subframe, camera plate, light, hood and liftgate mounts. Absolute datum placement and some angles are inferred.
 - The [SK panel fit diagrams](https://www.manualslib.com/manual/1509372/Subaru-Forester-2019.html?page=321) inform nominal seam widths. Painted surfaces, glass curvature, hinge travel and internal hardware are reconstructed. This is a visual reference. Use Subaru service information for actual repairs.
-- [Front fascia](https://www.duraforce.com/products/for-2019-2020-2021-subaru-forester-front-bumper-cover-fascia-w-trailer-hole) and [rear cover](https://www.subieshop.com.au/products/genuine-subaru-forester-sk-19-21-factory-rear-back-bumper-bar-cover-silver-g1u) photos inform the panel boundaries. The assembled cover and inserts move together in the overview. Select a bumper to inspect the cover, inserts, absorber and beam separately.
+- The [hood and front fenders](../model/coachwork.py) share an edge that runs from the tip of the lamp to the cowl. A rolled hem and recessed gasket follow this curve. The inner stamping returns around the lamp housing, and the two hinge arms pass through slots in the black cowl cover. The pivot supports extend from the measured mounting feet. The grille has an inset return under the hood. The striker lifts out of a recess in the radiator support.
+- [Front fascia](https://www.duraforce.com/products/for-2019-2020-2021-subaru-forester-front-bumper-cover-fascia-w-trailer-hole) and [rear cover](https://www.subieshop.com.au/products/genuine-subaru-forester-sk-19-21-factory-rear-back-bumper-bar-cover-silver-g1u) photos inform the panel boundaries. The assembled cover and inserts move together in the overview. Select a bumper to inspect the cover, inserts, absorber and beam separately. In that view, the front inserts pull out along their retaining posts before dropping. The animation assumes the catches have already been released.
 - The [17 × 7 steel wheel](https://www.subaru.com/content/dam/subaru/downloads/pdf/brochures/2020/2020_Forester_Brochure.pdf#page=9) has a [pressed face with 16 oval openings](https://www.hubcaphaven.com/mm5/graphics/00000001/2019_subaru_forester_steel_wheels_rims.jpg). The [28811SJ000 cover](https://www.hubcaphaven.com/p/25442/h60547-subaru-forester-oem-hubcap-wheelcover-17-inch-inch-28811sj000.html) clips over it and has a separate valve opening. The vent shape, spoke folds and cap thickness are estimates from photographs.
 - In [LED headlights](https://subaru.lucasarango.space/#vehicle/headlights), the cover and guide separate from the projector, turn signal and housing. Select a label or click a piece to inspect it. [Photos of the non-adaptive lamp](https://www.ebay.com/itm/194250387912) inform the stepped rear case, mounting webs, plug and wiring. The inboard tabs use the 733 mm span from the body drawing. Internal optics, wire routing and mounting depths are estimates.
 - The split rear lights follow the [outer and liftgate lamp layout](https://subaru.oempartsonline.com/v/2020/subaru/forester/electrical--lighting-exterior). The outer lamps stay on the quarter panels and the inner lamps travel with the liftgate. In [Tail lights](https://subaru.lucasarango.space/#vehicle/tailLights), select **Outer lamp** or **Liftgate lamp** and rotate to inspect its back. [Inner](https://www.ebay.com/itm/144837837503) and [outer](https://www.ebay.com/itm/134331007973) part photos inform the [cases, sockets, reinforcing ribs and harnesses](../model/taillamps.py). The 1,411 mm distance between upper mounts comes from BS-41. The depth of each case and the location of each connector are estimates.
@@ -34,7 +35,7 @@ Mirror width converts Subaru's rounded 80.9 inches to millimetres. The model use
 - The [cargo lining](../model/cargo.py) runs from the lamp pockets through the side panels to the floor and sill. The painted flange, weatherstrip, molded lamp covers and trim stay on the body. The rubber section narrows above the lamps. A light molded edge follows the inside of the seal across the roof. The hatch carries its inner lamps and strut sockets. The two wiring boots and struts follow both ends of the opening in Three.js. As the hatch opens, the [cabin materials](../src/vehicle/cabinMaterials.ts) brighten the parcel shade and the upper faces of the rear head restraints. This lighting approximation follows the angle of the hinge. The [cargo opening tests](../tests/dimensions.test.ts) use the widths and lift-over height from [Subaru’s dimensions](https://s3.amazonaws.com/subarumedia.iconicweb.com/mediasite/specs/2020_Forester_Specs_111819.pdf#page=2).
 - The [seat cushions](../model/seating.py), [instrument panel](../model/cockpit.py), [roof lining](../model/headlining.py), [door trims](../model/door_card.py) and [console](../model/center_console.py) use the cloth interior in the gallery. The rear bench follows Subaru’s [60/40 split](https://www.subaru.com/content/dam/subaru/downloads/pdf/brochures/2020/2020_Forester_Brochure.pdf#page=10). The [backrest frames](https://www.subaruparts.com/v/2020/subaru/forester/body--rear-seat-components) move independently. The center head restraint travels with the larger section. The two cushions share the same rounded front profile and meet along the welt under the seatback split. The side belts attach to the pillars. The upholstery, switches, screen graphics, mounts and running clearances are estimates.
 - As each backrest folds, [two Blender shape keys](../model/seat_contact.py) compress the softer upholstery near the hinge and then at the front roll. The exported glTF morph targets use the same hinge angle ranges in Three.js. The hinge positions, pressure profile, buckle travel and contact clearances are visual estimates. The tests sample the gap between the decoded surfaces during the fold and check that the other side remains at rest.
-- The [engine cover](../model/intake_cover.py) has a formed edge, three rib banks and registration bosses over the intake manifold. It lifts separately in the parts view. The [engine compartment](../model/powertrain.py) and [cowl](https://www.subarupartsdeal.com/parts-list/2020-subaru-forester/outer_accessories/cowl_panel.html) include the hood lining, air guides, filter housing, duct and wiring. The formed inner fenders wrap around the measured tower mounts and turn up under the cowl. Their curvature and the fastener positions on the plastic guides are estimates.
+- The [engine cover](../model/intake_cover.py) has a formed edge, three rib banks and registration bosses over the intake manifold. It lifts separately in the parts view. The [engine compartment](../model/powertrain.py) and [cowl](https://www.subarupartsdeal.com/parts-list/2020-subaru-forester/outer_accessories/cowl_panel.html) include the hood lining, air guides, filter housing, duct and wiring. The formed inner fenders wrap around the measured tower mounts and turn up under the cowl. The air guides and fuse box lid are shaped to clear the hood, air filter lid and adjoining rail when opened in the viewer. Their curvature and the fastener positions on the plastic guides are estimates.
 - The [parked front wipers](../model/wipers.py) follow the curved glass. Their 650 mm and 425 mm working lengths use the [2020 blade guide](https://yourwiper.com/wiper-sizes/subaru/forester/2020/). The spindle and saddle positions are estimated from the [wiper assembly diagram](https://www.subarupartsdeal.com/parts-list/2020-subaru-forester/body_electronics/wiper_windshilde.html) and engine-bay photograph.
 - [Motion definitions](../model/motion.py) supply Blender and Three.js with the same pivots. Windows travel on arcs inside their doors. In Blender, play frames 1–144 to see the controls open and return. The viewer computes support rod endpoints as panels move.
 - The outdoor view uses [Shudu Lake by Alex Radosnov](https://polyhaven.com/a/shudu_lake) from Poly Haven, a prefiltered environment map and ACES filmic tone mapping. Studio lighting uses broad reflected light sources. The [Three.js car materials example](https://threejs.org/examples/webgl_materials_car.html) informed the paint and glass setup.
@@ -51,11 +52,17 @@ Use the same angle in both layers to inspect the [steering wheel](https://subaru
 
 [Camera tests](../tests/model.test.ts) check selected hub and emblem anchors within five pixels. [Geometry tests](../tests/dimensions.test.ts) cast rays from the cameras to visible controls, seat fabric, cargo trim, service points and lamps. The cabin checks apply the same door angles, lens clipping and seat positions as the viewer. Side views through both rear door openings check that the headliner and luggage panels stay behind the painted door jambs. With the liftgate up, 42 more sightlines check the painted channels above both taillights for exposed trim and flanges. Another 30 cross the channels, seals and upper trim. Across the loading sill, 62 sightlines check that the painted recess covers the bumper flange. The tests compare the recessed surface with the closed gate at five heights on each side and verify that the raised lid clears the roof, antenna and rails. During a Blender rebuild, a mesh collision check moves the entire liftgate, wiper and inner lights past the fixed roof, hinge hardware, stay mounts, outer lamps, pocket trim and upper bumper. It samples every degree from 0° through 95° with four extra positions near closure. The lower compressible seal is outside this test. At full lift the closest sampled point on the painted roof is about 9.5 mm from the gate. The antenna and optional rails have about 87 mm and 55 mm of clearance respectively. These are distances in the exported model. Subaru does not specify them in the dimensional drawings used here.
 
-The bumper check crosses the narrow strip of paint between the far insert and the apron at five heights. The open-hatch checks look down each rain channel and across the inner wall of the lamp case. From both angles, the black housing must hide the painted flange. Both checks use the decoded model. The hood checks measure clearance from the air guides, intake, fasteners and engine cover to the insulating pad. For the headlights, each ray passes through the exported assembly. The cover must be the first surface hit and the projector lens the second, including on the far side in the oblique view. The same tests check marker contact on both lamps, clearance between the red fingers and the reverse lens, the rear mount span, the direction of the connectors and where the exported rear badge appears in the photo frame.
+The bumper check crosses the narrow strip of paint between the far insert and the apron at five heights. The open-hatch checks look down each rain channel and across the inner wall of the lamp case. From both angles, the black housing must hide the painted flange. Both checks use the decoded model. The hood checks measure clearance from the air guides, intake, fasteners and engine cover to the insulating pad. They also check the direction of the painted surfaces at both lamp tips, the slope of the hood shoulder and the position of the seam in both front three-quarter views. For the headlights, each ray passes through the exported assembly. The cover must be the first surface hit and the projector lens the second, including on the far side in the oblique view. The same tests check marker contact on both lamps, clearance between the red fingers and the reverse lens, the rear mount span, the direction of the connectors and where the exported rear badge appears in the photo frame.
+
+The [Blender hood test](../model/check_hood.py) checks the complete moving mesh against 18 fixed parts with the service lids closed. It samples 317 positions through 61° of travel, every 0.025° for the first 2° and every 0.25° thereafter. It found no intersections at these positions. The test includes both light assemblies, the grille, radiator support, cowl, front glass and wipers. Run it on a finished scene from the project root.
+
+```sh
+blender --background model/Forester.blend --python-exit-code 1 --python model/check_hood.py
+```
 
 For numerical comparison, save the unscaled photographs in one folder and viewer captures in another. Select **Model** and hide controls before capturing at 1024 × 676. Each PNG filename is the view ID from the end of the comparison URL. Use a Python environment with NumPy, SciPy and Pillow installed.
 
-- The exterior check reads `front-angle.png`, `side.png`, `rear-angle.png`, `front.png`, `front-passenger.png` and `rear.png`.
+- The exterior check reads `front-angle.png`, `side.png`, `rear-angle.png`, `front.png`, `front-passenger.png`, `passenger.png` and `rear.png`.
 - The interior check reads `cargo.png`, `dashboard.png`, `driver.png`, `center-stack.png`, `front-seats.png`, `passenger-dash.png`, `rear-seats.png`, `armrest.png` and `engine-bay.png`.
 
 ```sh
@@ -65,21 +72,34 @@ python model/compare.py --interior --reference /path/to/photos --model /path/to/
 
 The [comparison script](../model/compare.py) finds intensity crossings on local probes, then measures nearest visible contour distances in pixels. Traces include the rear window, both sections of each tail lamp, the steering wheel rim, radio, mirror, seat cushions, A-pillars, window sills, armrest insert, hatch seals, cargo lip and engine cover. Window probes start in the bright glass and stop at the first trim edge. This avoids mistaking a reflection or painted door lip for the window boundary. It reports sampling coverage, the mean and the 95th percentile. Glare, occlusion and shadows can shift or hide a crossing. The sampled curves cover only part of the car. Differences remain in the bumper returns, lamp optics, glass reflections, upper windshield corners and cabin details. The photographs use different tires.
 
+### Hood and bumper seams at 1024 × 676
+
+The script samples the center of each dark joint in the photo and the render. Each probe crosses the line at a right angle and requires brighter paint on both sides. This distinguishes a panel gap from a single edge on a lens or tire. The hood probes follow the fender from the lamp toward the windshield. The lower probes follow the painted joint between the lamp and the wheel arch.
+
+| Camera | Hood samples | Hood mean / 95th percentile in px | Bumper samples | Bumper mean / 95th percentile in px |
+| --- | ---: | ---: | ---: | ---: |
+| [Driver three-quarter](https://subaru.lucasarango.space/#vehicle/compare/front-angle) | 72/72 | 0.26 / 0.65 | 48/48 | 0.85 / 1.32 |
+| [Driver side](https://subaru.lucasarango.space/#vehicle/compare/side) | 80/80 | 0.79 / 1.64 | 26/26 | 1.18 / 2.00 |
+| [Passenger three-quarter](https://subaru.lucasarango.space/#vehicle/compare/front-passenger) | 69/69 | 0.67 / 1.05 | 41/41 | 0.60 / 1.75 |
+| [Passenger side](https://subaru.lucasarango.space/#vehicle/compare/passenger) | 80/80 | 0.14 / 0.37 | 34/34 | 0.72 / 1.92 |
+
+Across the four views, the mean distance is 0.46 px for the 301 hood samples and 0.81 px for the 149 bumper samples. These distances describe the visible edges in those photographs. They do not establish a physical tolerance for a real vehicle.
+
 ### Exterior measurements at 1024 × 676
 
 In the [front three-quarter photo](https://subaru.lucasarango.space/#vehicle/compare/front-angle), the far bumper insert is on the left of the frame. The strip of paint between this insert and the lower apron and the silhouette of the turned tire make separate edges. The [rear view](https://subaru.lucasarango.space/#vehicle/compare/rear) shows the closed hatch. Use the cargo view to examine the opening.
 
 | Camera | Sampled edge | Samples used | Mean in pixels | 95th percentile in pixels |
 | --- | --- | ---: | ---: | ---: |
-| Front three-quarter | Far insert | 60/60 | 0.73 | 1.28 |
-| Front three-quarter | Far apron | 52/52 | 0.52 | 1.04 |
-| Front three-quarter | Outer corner | 138/138 | 0.58 | 1.36 |
+| Front three-quarter | Far insert | 60/60 | 0.71 | 1.25 |
+| Front three-quarter | Far apron | 52/52 | 0.40 | 1.23 |
+| Front three-quarter | Outer corner | 138/138 | 0.67 | 1.44 |
 | Front three-quarter | Turned tire | 44/44 | 0.94 | 1.68 |
-| Front three-quarter | Near insert | 241/241 | 2.41 | 7.96 |
-| Front three-quarter | Headlight | 202/241 | 1.23 | 4.90 |
-| Front three-quarter | Windshield | 208/241 | 2.02 | 5.62 |
+| Front three-quarter | Near insert | 241/241 | 1.60 | 4.64 |
+| Front three-quarter | Headlight | 202/241 | 1.27 | 4.80 |
+| Front three-quarter | Windshield | 209/241 | 1.80 | 5.17 |
 | Rear | Glass | 230/241 | 0.89 | 2.01 |
-| Rear | Combination light | 233/241 | 1.44 | 4.15 |
+| Rear | Combination light | 233/241 | 1.43 | 4.00 |
 | Rear | Bumper step | 241/241 | 0.66 | 1.02 |
 
 ### Interior measurements at 1024 × 676
@@ -88,20 +108,20 @@ The following distances are from **Model** captures in Chrome. The mean describe
 
 | Camera | Sampled edge | Mean in pixels | 95th percentile in pixels |
 | --- | --- | ---: | ---: |
-| Dashboard | Left windshield pillar | 1.59 | 5.08 |
-| Dashboard | Right windshield pillar | 1.43 | 4.74 |
+| Dashboard | Left windshield pillar | 1.08 | 2.31 |
+| Dashboard | Right windshield pillar | 0.48 | 1.11 |
 | Dashboard | Rearview mirror | 0.75 | 1.21 |
 | Dashboard | Driver’s seat cushion | 1.00 | 2.51 |
 | Dashboard | Passenger’s seat cushion | 1.80 | 4.95 |
 | Driver | Steering wheel rim | 0.99 | 1.92 |
 | Center stack | Radio display | 1.90 | 2.03 |
 | Front seats | Side window sill | 2.59 | 4.69 |
-| Passenger | Windshield base | 4.51 | 9.37 |
+| Passenger | Windshield base | 4.60 | 9.77 |
 | Rear seats | Side window sill | 0.39 | 0.83 |
 | Armrest | Lid insert | 2.26 | 4.18 |
 | Cargo | Left upper seal | 0.35 | 1.35 |
 | Cargo | Right upper seal | 0.39 | 0.77 |
-| Cargo | Loading lip | 0.17 | 0.49 |
+| Cargo | Loading lip | 0.18 | 0.49 |
 
 ## Inspect highlights and photo alignment in Blender
 

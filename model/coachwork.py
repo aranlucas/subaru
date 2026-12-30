@@ -27,10 +27,6 @@ door_fold = Cubic([(-170,0),(-69,0),(-21,2.1),(-5,3.7),(8,3.4),(45,-.9),
 GRIPS = ((2380,1008),(3362,1059))
 
 
-def fender_edge(x):
-    return belt(x) if x>=1230 else fender_z(x)
-
-
 fender_z=Cubic([(510,1048.6),(590,1055),(670,1059.5),(750,1062.8),(830,1066.1),
                 (910,1070.3),(980,1075.2),(1080,1086),(1160,1102.5),(1230,belt(1230))],
                .099,(belt(1231)-belt(1229))/2)
@@ -44,12 +40,15 @@ fender_flare=Cubic([(510,18.4),(550,17.1),(590,15.8),(630,14.8),(670,13.9),
 pocket_inset=Cubic([(510,32.4),(615,32.5),(745,31.2),(885,26.2),
                     (990,18.2),(1090,13),(1210,0)],0,0)
 
-
-
 # Near the lamp, tuck the crown progressively into the sweep. The offsets
 # are measured down from the moving hood seam, which remains fixed.
 fender_tuck=Cubic([(0,0),(11,1.8),(20,.8),(30,-2.6),(45,-6.4),
                    (60,-7.5),(90,-5.2),(120,-2.3),(145,-.6),(180,0)],.2,0)
+
+
+def fender_edge(x):
+    return belt(x) if x>=1230 else fender_z(x)
+
 
 def pocket_taper(z):
     # Retain width on the wall below the lamps, then roll into
@@ -324,10 +323,10 @@ def leading_width(a):
     return curve([(0,0),(.39,330),(.58,509),(.78,708),(.90,844),(.97,960),(1,1061)],a)
 
 
-def leading_lip(u):
+def leading_lip(u,rise=0):
     w=leading_width(abs(u))
     z=grille_hood(w) if w<=523 else lamp_edge(w,True)
-    return fascia(-w if u<0 else w,z)
+    return fascia(-w if u<0 else w,z+rise)
 
 
 @lru_cache(maxsize=1024)
@@ -337,9 +336,7 @@ def hood_section(u):
     a=leading_lip(u)
     b=bonnet(u,0)
     along=(bonnet(u,.002)-b).normalized()
-    w=leading_width(abs(u))
-    h=grille_hood(w) if w<=523 else lamp_edge(w,True)
-    lower=(fascia(-w if u<0 else w,h+1)-a).normalized()
+    lower=(leading_lip(u,1)-a).normalized()
     d=b-a
     tip=ease((abs(u)-.926)/.074)
     first=mix(lower*d.length,d,tip)
@@ -470,7 +467,7 @@ def scuttle(u,t):
 def press_normal(p):
     # Use the transverse section itself at the tight turn beside the
     # cowl. Faces here run nearly parallel with the long cut.
-    x,y,z=p
+    x,y,_=p
     if x<335 or abs(y)<649:
         return None
     return V((rolled_height(x-1,y)-rolled_height(x+1,y),
@@ -492,7 +489,10 @@ def fender_cap(sg,xs,join):
     grid('Crystal White Pearl',rows,outside=UP,normals=normals)
 
 
-def hood_rim(rows):
+HINGE_Y=642
+
+
+def hood_rim(rows,inner_skin):
     # Walk continuously from one lamp, across the cowl and back to
     # the other lamp. Offsets here are measured along the sheet.
     last,end=len(rows)-1,len(rows[0])-1
@@ -523,38 +523,75 @@ def hood_rim(rows):
                     for p,n,inner in frames])
         normals.extend(n*cos(a)-inner*sin(a) for _,n,inner in frames)
     grid('Crystal White Pearl',arc,outside=UP,normals=normals)
-    grid('Handle',[arc[-1],[p-n*12 for p,(_,n,_) in zip(arc[-1],frames)]])
+    # Crimp the outer panel over the inset flange of the inner stamping.
+    folded=[p-n*3+v*4.5 for p,(_,n,v) in zip(arc[-1],frames)]
+    def flange(j,i):
+        k,r=divmod(j*(len(inner_skin)-1),last)
+        a=inner_skin[k][i]
+        return mix(a,inner_skin[k+1][i],r/last) if r else a
+    inner=[flange(j,i) for j,i in rim]
+    grid('Handle',[arc[-1],folded,inner])
     # The groove sits below the paint and stays on the fixed aperture.
     gasket=[[p+inner*d-n*h for p,n,inner in frames] for d,h in
-            [(0,0),(.45,1.65),(1.5,2.7),(3.4,2.5),(3.4,10)]]
+            [(0,0),(.4,1.6),(.9,2.4),(.9,4.5)]]
     # Keep each run with its mounting flange when the body comes apart.
     cut=last+stations.index(-.804)
     for sg,span in [(1,slice(0,cut+1)),(-1,slice(-cut-1,None))]:
         section('Fender '+('R' if sg>0 else 'L'),'body',(0,sg*326,155))
         grid('Liner',[row[span] for row in gasket])
     section('Cowl','body')
-    grid('Liner',[row[cut:-cut] for row in gasket])
+    # End each section of the fixed return at the hinge slot.
+    lip=[row[cut:-cut] for row in gasket]
+    k=next(i for i,p in enumerate(lip[0]) if p.y<HINGE_Y+6)
+    j=next(i for i,p in enumerate(lip[0]) if p.y<HINGE_Y-6)
+    for span in (slice(None,k),slice(j,-j),slice(-k,None)):
+        grid('Liner',[row[span] for row in lip])
     section('Bonnet')
+    return [[row[i] for row in arc]+[folded[i],inner[i]] for i in (-1,0)]
 
 
 def hood_shell():
     section('Bonnet','engine',(-146,0,875))
     us=hood_stations()
-    lip=[[hood_turn(a,t) for a in us] for t in seq(FOLD_STEPS)[:-1]]
+    # The outer bulb seals against the rolled hem. Follow the slope
+    # of the painted edge as the cut turns the corner of the light.
+    def setback(u):
+        w=leading_width(abs(u))
+        amount=mix(spec.HOOD_BUMPER,spec.HOOD_LAMP,ease((w-542)/106))
+        inner=UP
+        if w>860:
+            edge=leading_lip(min(1,u+.0016))-leading_lip(max(-1,u-.0016))
+            tangent=edge.cross(press_normal(leading_lip(u))).normalized()
+            inner=mix(UP,tangent,ease((w-860)/82))
+        step=mix(inner*amount,BACK*4,ease((w-973)/52))
+        return step*ease((w-460)/8)
+    shifts=[setback(u) for u in us]
+    lip=[[hood_turn(a,t)+d*(1-t)**2 for a,d in zip(us,shifts)] for t in seq(FOLD_STEPS)[:-1]]
     rows=lip+[[hood(a,t) for a in us] for t in seq(60)]
-    hood_rim(rows)
+
+    def underside(u,t):
+        return hood(u,t)-UP*(13.5+10*sin(pi*t)*(1-u**4))
+    # Start the inner skin behind the outboard lamp housing. One
+    # stamping section spans four rows of the exterior highlight.
+    inner=[[underside(u*.977,mix(.23*u**22,.965,t)) for u in us]
+           for t in seq((len(rows)-1)//4)]
+    ends=hood_rim(rows,inner)
     normals=[press_normal(p) if p.x>480 else None for row in lip for p in row]
     normals.extend(press_normal(p) for row in rows[len(lip):] for p in row)
     grid('Crystal White Pearl',rows,outside=UP,normals=normals)
     front=rows[0]
-    hem=[p+BACK*mix(33,22,ease((abs(u)-.5)/.18))-RIGHT*(13*u) for u,p in zip(us,front)]
-    grid('Handle',[front,hem])
-    tube('Gap',front,[mix(spec.HOOD_BUMPER,spec.HOOD_LAMP,ease((abs(u)-.54)/.08))/2
-                      for u in us],8)
+    def fold(u,p):
+        a=abs(u)
+        height=6*ease((a-.48)/.09)*(1-ease((a-.78)/.12))
+        return p+BACK*7+UP*height-RIGHT*(8*u)
+    hem=[fold(u,p) for u,p in zip(us,front)]
+    grid('Liner',[front,hem])
+    grid('Handle',[hem,inner[0]])
+    for end,p in zip(ends,(hem[0],hem[-1])):
+        face('Liner',end+[p])
+    tube('Gap',[p for u,p in zip(us,front) if leading_width(abs(u))<466],spec.HOOD_BUMPER*.5,8)
     # Stamped underside, perimeter crimp, sound insulation and retaining clips.
-    def underside(u,t):
-        return hood(u,t)-UP*(13.5+10*sin(pi*t)*(1-u**4))
-    patch('Handle',underside,seq(69,-1,1),25,-UP)
+    grid('Handle',inner,outside=-UP)
     def pad(u,t):
         # The front of the insulator is scalloped around both rubber
         # stops on the tie bar. The metal inner skin sits above them.
@@ -563,8 +600,8 @@ def hood_shell():
     patch('Hood blanket',pad,seq(72,-1,1),28,-UP)
     # Flanged lip, weather seal and the fastener holes across the back.
     def return_edge(u):
-        return underside(u,.987)-UP*6
-    lip=[return_edge(u) for u in seq(104,-.941,.941)]
+        return underside(u,.954)-UP*6
+    lip=[return_edge(u) for u in seq(104,-.735,.735)]
     tube('Crystal White Pearl',lip,8.1,9)
     tube('Duct resin',[p+BACK*9-UP*4 for p in lip],4.4,8)
     for s in (-1,1):
@@ -590,19 +627,42 @@ def hood_shell():
             tube('Liner',[pad(sg*t,r) for t in seq(21)],5)
         for p in [hood(sg*.85,.96),hood(sg*.45,.097)]:
             disc('Rubber',p-UP*22,UP,14,19,14,2)
-        # Hinge arm and inner mounting plate actually meet at the pin.
-        joint = V(motion.pivot('Bonnet')) + RIGHT*(sg*spec.HOOD_BRACKET[1])
-        base = underside(sg*.907,.953)
-        block('Steel',base,(116,34,9),3,rot=(0,-.07,0))
-        pipe('Handle',[base-BACK*51,base+BACK*25,joint-BACK*9,joint],8)
-        disc('Cast',joint,RIGHT,14,32,18,2)
-        for d in [-36,26]:
-            bolt(base+BACK*d-UP*4,-UP,7)
-    p = hood(0,.055)
-    tube('Steel',[p+RIGHT*25-UP*14,p+RIGHT*24-UP*75,p-RIGHT*24-UP*75,p-RIGHT*25-UP*14],5,10)
+        # The stamped arm drops around the end of the firewall. The
+        # bend keeps it below the glass even at full bonnet travel.
+        joint=V(motion.pivot('Bonnet'))+RIGHT*(sg*HINGE_Y)
+        base=underside(sg*.776,.894)-UP*3
+        block('Steel',base,(110,35,8),3,rot=(0,-.07,0))
+        for d in (-35,32):
+            bolt(base+BACK*d-RIGHT*(sg*6)+UP*(.07*d-4),-UP,7)
+        path=[V((x,joint.y,z)) for x,z in [
+            (995,1125),(1055,1129),(1118,1123),(1164,1108),(1195,1088),
+            (1225,1075),(1240,1069),(1259,1050),(1279,1045),(1305,1081)]]
+        spine=spline(path+[joint-BACK*8-UP*8],5)
+        arm=[]
+        for i,p in enumerate(spine):
+            tangent=spine[min(i+1,len(spine)-1)]-spine[max(0,i-1)]
+            normal=tangent.cross(RIGHT).normalized()
+            h=6-1.8*ease((p.x-1200)/37)+4*ease((p.x-1296)/30)
+            edge=rounded([(-2.8,-h),(2.8,-h),(2.8,h),(-2.8,h)],1.3,2)
+            arm.append([p+RIGHT*w+normal*d for w,d in edge])
+        grid('Handle',arm,True)
+        face('Handle',arm[0][::-1])
+        face('Handle',arm[-1])
+        lathe('Cast',joint,RIGHT,[(7.8,-7),(12,-7),(14,-5),
+                                  (14,5),(12,7),(7.8,7)],24)
+    p = hood(0,.069)
+    loop=rounded([(15,-13),(15,-56),(-15,-56),(-15,-13)],[0,8,8,0],5)
+    tube('Steel',[p+RIGHT*y+UP*z for y,z in loop],4.2,12)
     section('Cowl','body')
-    patch('Duct resin',scuttle,seq(98,-.804,.804),29,UP)
+    # Narrow slots in the detachable plastic cover follow the arms.
+    inside,outside=.7805,.7965
+    patch('Duct resin',scuttle,seq(96,-inside,inside),29,UP)
     for sg in [-1,1]:
+        patch('Duct resin',scuttle,[sg*outside,sg*.804],29,UP)
+        patch('Duct resin',scuttle,[sg*inside,sg*outside],seq(2,27/29,1),UP)
+        edge=[scuttle(sg*u,t) for u in (inside,outside)
+              for t in (seq(27,0,27/29) if u==inside else seq(27,27/29,0))]
+        grid('Liner',[edge,[p-UP*4 for p in edge]])
         tube('Trim',[scuttle(sg*.804,t) for t in seq(30)],3.5,7)
         # The vented end caps overlap the exposed steel at each hinge.
         patch('Duct resin',lambda u,t:scuttle(sg*(.797+u*(.04+.096*t)),t)+UP*4,
@@ -625,11 +685,16 @@ def hood_shell():
         cylinder('Steel',q,mount,12,12)
         block('Steel',mount-UP*4,(83,47,8),3)
         bolt(mount,UP,8)
-        disc('Steel',q,RIGHT,9,50,16)
+        center=V(motion.pivot('Bonnet'))+RIGHT*(sg*HINGE_Y)
+        cylinder('Steel',q+RIGHT*(sg*25),center-RIGHT*(sg*9),7,20,1)
+        cylinder('Cast',q,center+RIGHT*(sg*8),12,20,1)
+        bolt(center-RIGHT*(sg*9),-RIGHT*sg,8)
         bolt(q+RIGHT*24*sg,RIGHT*sg,8)
-    rail = [hood(u,1)-UP*28 for u in seq(55,-1,1)]
-    grid('Liner',[rail,[v+BACK*132-UP*106 for v in rail]])
-    tube('Rubber',rail,11)
+    # Interrupt the rubber bead and lower shield around each arm.
+    for us in (seq(5,-1,-.804),seq(44,-.77,.77),seq(5,.804,1)):
+        rail=[hood(u,1)-UP*28 for u in us]
+        grid('Liner',[rail,[v+BACK*132-UP*106 for v in rail]])
+        tube('Rubber',rail,11)
     for s in [-1,1]:
         q=V((1074,s*619,1061))
         block('Trim',q,(87,124,39),19)

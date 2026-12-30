@@ -227,12 +227,43 @@ def bay():
     for y in [-520,-433,-298,-85,85,298,433,520]:
         disc('Steel',(245,y,948),UP,12,7,18)
         bolt((245,y,953),UP,7)
-    block('Steel',(215,0,931),(122,177,47),14)
-    block('Liner',(206,0,953),(69,81,12),5)
-    pipe('Cast',[(185,-48,956),(196,-19,975),(224,6,961),(234,42,967)],9)
+    # Open striker pocket. Keep the barrel of the release on the
+    # driver's side, clear of the snorkel on the other side of the slot.
+    def rim(x0,x1,y0,y1,z,r):
+        return [V((x,y,z)) for x,y in rounded([(x0,y0),(x1,y0),
+                (x1,y1),(x0,y1)],r,5)]
+    base=rim(171,248,-68,24,947,8)
+    mouth=rim(178,201,-22,22,970,5)
+    floor=[p-UP*19 for p in mouth]
+    face('Steel',base,-UP)
+    grid('Steel',[base,rim(171,248,-68,24,968,8),rim(170,249,-69,25,969,9),
+         rim(170,249,-69,25,971,9),rim(171,248,-68,25,972,8),
+         rim(172,247,-67,24.5,972,7),rim(175,204,-24,23.8,972,6),
+         rim(177,202,-23,23,971.6,6),mouth],wrap=True)
+    grid('Gunmetal',[mouth,floor],wrap=True)
+    face('Liner',floor,UP)
+    # A transverse fork cradles the cross pin. Its forward jaw is
+    # shorter so the pin can sweep forwards as the bonnet rises.
+    fork=rounded([(178,951),(178,961),(181,961),(185,954),(195,954),
+                  (198,966),(201,966),(201,951)],1.3,3)
+    slab('Cast',[(x,-4,z) for x,z in fork],RIGHT*8)
+    # Pivot, release paddle and two flanged mounting bolts.
+    for x,y in [(230,9),(233,-51)]:
+        bolt((x,y,972),UP,6)
+    pivot=V((202,-40,974))
+    disc('Gunmetal',pivot,UP,11,6,20,1)
+    pipe('Cast',[pivot+BACK*13,pivot,pivot+V((-15,-4,4)),
+            pivot+V((-26,-12,6))],4.5,10)
+    disc('Steel',pivot+UP*3,UP,6.2,6,16,1)
+    ring('Brushed',pivot+UP*6,UP,4,1,16,6)
+    block('Trim',(176,-53,980),(14,30,9),4,rot=(0,0,-.28))
+    # The front hood pads just meet the flat tops of the rubber stops.
     for sg in [-1,1]:
-        disc('Trim',(211,sg*376,969),UP,16,45,20,4)
-        for z in range(956,981,6):ring('Rubber',(211,sg*376,z),UP,16,1.6,18,5)
+        foot=V((210.5,sg*371.35,950))
+        lathe('Trim',foot,UP,[(13,-2),(13,3),(12.5,4),(11,5),(11,24)],24,False,True)
+        for z in (8,13,18):ring('Rubber',foot+UP*z,UP,11,1.6,20,6)
+        lathe('Rubber',foot,UP,[(12,21),(13,22),(13,30.4),(12,32.4),
+              (10,33.35)],24,False,True)
     block('Yellow',(260,-198,951),(41,129,2))
     for i in range(4):block('Trim',(247+i*7,-197,952.4),(2,109-i%2*18,.9))
     # Front subframe, steering rack ends and the interconnecting shaft.
