@@ -5,7 +5,7 @@ with different forming offsets. The painted outer edge is sampled from the
 same pressings as the bumper, the D-pillar and the roof.
 """
 from geometry import *
-from coachwork import (fascia,gate_half,header_edge,lamp_crown,lamp_seat,lamp_shoulder,
+from coachwork import (fascia,gate_half,header_edge,lamp_seat,lamp_shoulder,
                        rear_brow,rear_window,tail_top)
 
 BEAD = 16
@@ -64,7 +64,7 @@ def reveal():
         return corner(*lamp_shoulder(u,lamp_seat(u)))
     rail(crown(1/3),(4358,655,1233))
     rail(crown(2/3),(4334,648,1264))
-    end=lamp_crown(1)
+    end=lamp_seat(1)
     first_corner=len(pairs)
     rail(crown(1),(4306,638,1294))
     rail(upper(1,0),(4272,626,1329))

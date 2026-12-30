@@ -190,9 +190,9 @@ def lamp_crown(u):
 
 
 def lamp_seat(u):
-    # Turn the fixed sheet under the lens. Keep the moving hem clear
-    # above the case and return to the quarter at the end of the lamp.
-    return lamp_crown(u)-6*ease((1-u)/.27)
+    # Carry the return under the entire housing. Tapering it to zero at
+    # the D-pillar let the painted edge poke through the black top seal.
+    return lamp_crown(u)-6
 
 
 def lamp_shoulder(u,z):
