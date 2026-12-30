@@ -4,6 +4,8 @@
 
 [Explore the 2020 Forester](https://subaru.lucasarango.space/#vehicle) in Three.js, open panels, separate components, and check the service history for a selected part. The maintenance guide tracks time and mileage. Ask streams answers grounded in saved visits.
 
+Use the Node.js version in `.node-version` and the pnpm version pinned in `package.json`.
+
 - Run `pnpm install` and `pnpm run dev` for the Cloudflare development server with local SQLite.
 - Run `pnpm run dev:browser` for the browser-only viewer and local log.
 - Run `pnpm run check`, `pnpm test` and `pnpm run build` to check the TypeScript, model, log and Worker bundle.

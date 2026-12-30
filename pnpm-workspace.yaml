@@ -5,3 +5,11 @@ allowBuilds:
 permissions:
   ai:
     skills: true
+
+# Only these exact releases were under 24 hours old at the time of the update.
+minimumReleaseAgeExclude:
+  - '@ai-sdk/gateway@4.0.183'
+  - '@ai-sdk/react@4.0.219'
+  - '@cloudflare/workers-types@5.20261227.1'
+  - 'ai@7.1.23'
+  - 'tsx@4.23.18'

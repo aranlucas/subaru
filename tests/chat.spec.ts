@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// Run against the local Worker with npm run dev and npx playwright test tests/chat.spec.ts.
+// Run against the local Worker with pnpm run dev and pnpm exec playwright test tests/chat.spec.ts.
 test('send, restore and clear a service conversation', async ({ page }) => {
   await page.goto('http://localhost:5173/#dashboard')
   const open = page.getByRole('button', { name: 'Ask Roadbook' })
