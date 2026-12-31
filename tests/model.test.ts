@@ -10,6 +10,11 @@ import { makeLinkages } from '../src/vehicle/linkages'
 import { references } from '../src/vehicle/reference'
 
 const buffer = readFileSync(new URL('../public/model/forester.glb', import.meta.url))
+test('the Forester fits the Workers static asset limit before HTTP compression', () => {
+  const limit = 25 * 1024 * 1024
+  assert(buffer.length <= limit, `forester.glb is ${buffer.length} bytes. Workers allows ${limit}.`)
+})
+
 const { nodes } = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))
 const components = new Map<string, Assembly>()
 for (const node of nodes) {

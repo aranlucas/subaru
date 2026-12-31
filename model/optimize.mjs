@@ -7,7 +7,20 @@ import { readFile, stat } from 'node:fs/promises'
 
 const raw = 'model/build/forester.glb'
 const output = 'public/model/forester.glb'
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+// Thousands of morph accessors repeat glTF defaults. Omit those fields before
+// packing the GLB to stay within the Workers asset limit at full precision.
+class ForesterIO extends NodeIO {
+  async writeJSON(doc, options) {
+    const data = await super.writeJSON(doc, options)
+    for (const accessor of data.json.accessors ?? []) {
+      if (accessor.byteOffset === 0) delete accessor.byteOffset
+      if (accessor.normalized === false) delete accessor.normalized
+    }
+    return data
+  }
+}
+
+const io = new ForesterIO().registerExtensions(ALL_EXTENSIONS)
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready])
 io.registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
 const report = await validateBytes(new Uint8Array(await readFile(raw)), {maxIssues: 12})
