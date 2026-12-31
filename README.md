@@ -6,9 +6,9 @@
 
 Use the Node.js version in `.node-version` and the pnpm version pinned in `package.json`.
 
-- Run `pnpm install` and `pnpm run dev` for the Cloudflare development server with local SQLite.
+- Run `pnpm install` and `pnpm run dev` for the Portless URL of the Cloudflare development server with local SQLite.
 - Run `pnpm run dev:browser` for the browser-only viewer and local log.
-- Run `pnpm run check`, `pnpm test` and `pnpm run build` to check the TypeScript, model, log and Worker bundle.
+- Run `pnpm run lint`, `pnpm run check`, `pnpm test` and `pnpm run build` to check the TypeScript, model, log and Worker bundle.
 - With an authenticated Cloudflare CLI, `pnpm run deploy:preview` publishes the garage preview and `pnpm run deploy` updates production.
 
 ## Service history

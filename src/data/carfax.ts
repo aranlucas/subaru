@@ -63,7 +63,7 @@ export async function extractText(file:File){
   }
 }
 
-const dayLine = /^(?:[•\-–—]\s*)?(\d{1,2}[\/.-]\d{1,2}[\/.-](?:\d{4}|\d{2})|\d{4}-\d{1,2}-\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+\d{4})\b/i
+const dayLine = /^(?:[•\-–—]\s*)?(\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})|\d{4}-\d{1,2}-\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+\d{4})\b/i
 function toDay(raw:string) {
   if(/^[a-z]/i.test(raw)) {
     const t=new Date(raw+' 12:00:00')
@@ -181,7 +181,7 @@ export function parseCarfax(text:string): Candidate[]{
   for(const block of blocks){
     if(!validDay(block.date)||block.date>today())continue
     const body=block.lines.join('\n').split(/(?:glossary|CARFAX (?:Buyback|guarantee|report provided)|follow us)/i,1)[0]
-    const fragments=body.split(/\n|[;•|·▪]|(?:^|\s)[\-–—]\s*|,\s+(?=[a-z])/i)
+    const fragments=body.split(/\n|[;•|·▪]|(?:^|\s)[-–—]\s*|,\s+(?=[a-z])/i)
     const relevant:string[]=[]
     const work:Work[]=[]
     for(const fragment of fragments){

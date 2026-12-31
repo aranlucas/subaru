@@ -26,7 +26,7 @@ export default function ImportReport({ book, actions }: Context) {
       const lines = await extractText(file)
       const candidates = parseCarfax(lines)
       const seen = new Set(matches)
-      const rows = candidates.map(({ key, excerpt, ...value }) => {
+      const rows = candidates.map(({ key: _key, excerpt, ...value }) => {
         const entry = { ...value, id: uid(), reportId }
         const reference = historyKey(entry)
         const include = !seen.has(reference) && isEntry(entry)
