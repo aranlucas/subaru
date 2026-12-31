@@ -1,7 +1,8 @@
 import {useState} from 'react'
-import {ChevronRight,CircleCheck,CircleDot,History,ShieldCheck,Tag,Upload} from 'lucide-react'
+import {CalendarCheck,ChevronRight,CircleCheck,CircleDot,History,ShieldCheck,Tag,Upload} from 'lucide-react'
 import {booklet,parts,type PartId} from '../data/catalog'
-import {currentMileage,forecast,shortDate,mileage,dollars,sortedEntries,timeline,countdown,workLabel} from '../data/maintenance'
+import {currentMileage,forecast,shortDate,mileage,dollars,number,sortedEntries,timeline,countdown,workLabel} from '../data/maintenance'
+import {maintenancePlan} from '../data/plan'
 import {External,PageHeading,type Context} from './common'
 
 const tracked=[['oil','Oil & filter change'],['tires','Tire rotation'],['brakeCheck','Brake inspection'],['airFilter','Engine air filter'],['cabinFilter','Cabin air filter']] as const
@@ -19,6 +20,7 @@ export default function Dashboard({book,actions}:Context){
   const history=timeline(choice,book)
   const rows=history.map(t=>t.status)
   const date=dashboard?.asOf
+  const {stops:[next]}=maintenancePlan(book)
   const edit=(field:'tires'|'registration'|'recalls'|'value')=>actions.dialog({name:'tracking',field})
   const measured=dashboard?.tread?.filter((n):n is number=>n!==null)??[]
   return <main className="page">
@@ -27,6 +29,9 @@ export default function Dashboard({book,actions}:Context){
       <button className="secondary" onClick={()=>actions.dialog({name:'settings'})}>Update mileage<ChevronRight/></button>
     </PageHeading>
     <div className="page-content">
+      {next&&<div className="milestone dash-next"><CalendarCheck/><div><strong>Next: {number(next.miles)}-mile service{next.date?' · around '+shortDate(next.date):''}</strong>
+        <p>{next.items.filter(i=>i.status!=='covered').length} items to do or verify. {next.items.filter(i=>i.status==='covered').length} aren’t due yet by your records.</p></div>
+        <button className="link" onClick={()=>actions.goto('plan')}>Plan and get quotes<ChevronRight/></button></div>}
       <div className="summary-stats card">
         <button onClick={()=>actions.goto('log')}><span><History/>Service visits</span><strong>{service.length}</strong><small>{events.length-service.length} title or registration records</small></button>
         <a href="#intervals" onClick={e=>{e.preventDefault();setChoice('oil');document.getElementById('intervals')?.scrollIntoView({behavior:'smooth'})}}><span><CircleCheck/>Oil changes on time</span><strong>{met} <em>of {count.length} intervals</em></strong><small>{count.length-met-incomplete} long gaps · {incomplete} unknown</small></a>

@@ -16,6 +16,7 @@ export default defineConfig(({ isPreview, mode }) => ({
     exports: {
       RoadbookLedger: exports.durableObject({ storage: 'sqlite' }),
       RoadbookChat: exports.durableObject({ storage: 'sqlite' }),
+      ReminderAgent: exports.durableObject({ storage: 'sqlite' }),
     },
     env: {
       ASSETS: bindings.assets(),

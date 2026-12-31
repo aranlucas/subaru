@@ -1,7 +1,8 @@
 import {Fragment,useState} from 'react'
-import {BookOpen,Box,ChevronDown,History,Plus,SearchX,SlidersHorizontal} from 'lucide-react'
+import {BookOpen,Box,Tag,ChevronDown,History,Plus,SearchX,SlidersHorizontal} from 'lucide-react'
 import {booklet,manual,partInfo,parts,systems,systemIds,findParts,type PartId} from '../data/catalog'
-import {forecast,ruleText,shortDate,mileage,workLabel,currentMileage,number} from '../data/maintenance'
+import {maintenancePlan} from '../data/plan'
+import {forecast,ruleText,shortDate,mileage,workLabel,number} from '../data/maintenance'
 import {Badge,External,PageHeading,SearchBox,type Context} from './common'
 
 export default function Guide({book,actions,part}:Context&{part:PartId|null}){
@@ -12,8 +13,7 @@ export default function Guide({book,actions,part}:Context&{part:PartId|null}){
   const items=findParts(query).filter(id=>!system||parts[id].system===system)
     .map(id=>({id,due:forecast(id,book),item:partInfo(id)})).filter(row=>!filter||filter===row.due.label)
   if(part)items.sort((a,b)=>Number(b.id===part)-Number(a.id===part))
-  const mileageNow=currentMileage(book)
-  const major=mileageNow!==null?Math.max(30000,Math.ceil(mileageNow/30000)*30000):null
+  const {stops:[next],pace}=maintenancePlan(book)
   return <main className="page">
     <PageHeading title="Maintenance guide" book={book}>
       <External href={booklet()}>Subaru schedule</External><External href={manual()}>Owner’s manual</External>
@@ -23,9 +23,9 @@ export default function Guide({book,actions,part}:Context&{part:PartId|null}){
         <p>Use the earlier of time or mileage. A missing entry means the work needs verification.</p></div>
         <button className="secondary" onClick={()=>actions.dialog({name:'settings',section:'driving'})}><SlidersHorizontal/>Driving conditions</button>
       </div>
-      {major===120000&&<div className="milestone"><BookOpen/><div><strong>120,000-mile service{mileageNow!==null&&mileageNow<major?' · '+number(major-mileageNow)+' mi away':''}</strong>
-        <p>Check receipts for spark plugs, brake fluid and the engine air filter. Subaru also calls for checks of the drive belt, wheel bearings, brakes and differential oils. The normal schedule lists a CVT fluid inspection at 126,000 mi. Confirm the time limits too.</p></div>
-        <External href={booklet()}>See page 28</External></div>}
+      {next&&<div className="milestone"><BookOpen/><div><strong>{number(next.miles)}-mile service{pace.reading!==null?' · '+number(next.miles-pace.reading)+' mi away':''}</strong>
+        <p>{next.items.length} items on Subaru’s chart. {next.items.filter(i=>i.status==='covered').length} aren’t due yet by your records.</p></div>
+        <button className="link" onClick={()=>actions.goto('plan')}>Plan this service</button></div>}
       <div className="toolbar guide-tools">
         <SearchBox value={query} onChange={setQuery} shortcut/>
         <select aria-label="System" value={system} onChange={e=>setSystem(e.target.value)}><option value="">All systems</option>
@@ -55,7 +55,8 @@ export default function Guide({book,actions,part}:Context&{part:PartId|null}){
               <div><h3>Before you approve work</h3><p>{item.shop}</p>
                 <div className="detail-links"><button className="secondary" onClick={()=>actions.goto('vehicle',id)}><Box/>View in 3D</button>
                 <button className="secondary" onClick={()=>actions.goto('log',id)}><History/>History</button>
-                <button className="primary" onClick={()=>actions.dialog({name:'entry',part:id})}><Plus/>Log service</button></div>
+                <button className="primary" onClick={()=>actions.dialog({name:'entry',part:id})}><Plus/>Log service</button>
+                <button className="secondary" onClick={()=>actions.goto('plan',id)}><Tag/>Get quotes</button></div>
               </div>
             </div>}
           </Fragment>

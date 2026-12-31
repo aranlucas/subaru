@@ -1,4 +1,6 @@
 import { parts, partInfo, partIds, type PartId } from './catalog'
+import { jobFor, maintenancePlan, planSummary, suggestedJobs } from './plan'
+import { quoteRequest } from './quotes'
 import {
   forecast,
   currentMileage,
@@ -31,12 +33,16 @@ export type Findings = {
   parts: PartId[]
   source: 'SQLite' | 'Browser'
   mode: 'lookup' | 'ai'
+  /** Offer the planner, opened to the matching part when there is one. */
+  plan?: boolean
+  /** Return this wording as written. A quote request must not be paraphrased. */
+  exact?: boolean
 }
 export const questions = [
   'When did I last change the rear brake pads?',
   'Were my oil changes on time?',
-  'What should I check at 120,000 miles?',
-  'When is my next tire rotation?',
+  'What’s due next?',
+  'Draft a quote request for the next service',
 ]
 const synonyms: [PartId, RegExp][] = [
   ['rearBumper', /(rear|back).{0,9}(bumper|fascia)|reflectors?/],
@@ -118,38 +124,58 @@ export function searchHistory(
     source,
     mode: 'lookup',
   })
+  if (/\bquotes?\b|haggle|shop around/.test(q)) {
+    const plan = maintenancePlan(book)
+    const jobs = id ? [jobFor(id)] : suggestedJobs(plan.stops.find((s) => suggestedJobs(s).length))
+    const request = quoteRequest(jobs, '')
+    const used = jobs.flatMap((j) => j.parts)
+    return {
+      ...result(
+        request.text
+          ? 'Here’s a request for Haggle Bells: “' +
+              request.text +
+              '” Add your town in the maintenance plan. Nothing has been sent.'
+          : 'There is nothing to price yet. ' + request.problem,
+        visits.filter((e) => used.some((p) => workFor(e, p))),
+        id ? [id] : used,
+      ),
+      plan: true,
+      exact: true,
+    }
+  }
+  // A mileage already passed is a question about history, not the schedule.
+  const typed = q.match(/\b(\d{2,3})(?:[ ,]?000\b|k\b)/)?.[1]
+  const target = typed && Number(typed) * 1000 > (odometer ?? 0) ? Number(typed) * 1000 : undefined
   if (
-    /120[ ,]?000|120k|major service|due soon|what( is|’s|'s)? (next|due)|what (should|do) i (need|check)|coming up/.test(
-      q,
-    ) &&
-    !id
+    !id &&
+    (target !== undefined ||
+      /major service|next service|due soon|what( is|’s|'s)? (next|due)|what (should|do) i (need|check)|coming up/.test(
+        q,
+      ))
   ) {
-    const check: PartId[] = [
-      'plugs',
-      'brakeFluid',
-      'airFilter',
-      'belt',
-      'bearing',
-      'brakeCheck',
-      'frontDiff',
-      'rearDiff',
-    ]
-    const missing = check.filter((p) => !forecast(p, book).last)
-    const gap = odometer != null ? 120000 - odometer : null
-    const miles =
-      gap !== null && gap >= 0
-        ? 'The 120,000-mile service is ' + mileage(gap) + ' from the last reading. '
-        : ''
-    const tasks = missing.length
-      ? 'Confirm prior work on ' + missing.map((p) => parts[p].name.toLowerCase()).join(', ') + '. '
-      : ''
-    return result(
-      miles +
-        tasks +
-        'Review the Subaru schedule and any receipts before approving replacements. Missing entries can mean missing records.',
-      visits.filter((e) => check.some((p) => workFor(e, p))),
-      check,
-    )
+    const plan = maintenancePlan(book)
+    const stop = target === undefined ? plan.stops[0] : plan.stops.find((s) => s.miles === target)
+    if (!stop && target !== undefined && plan.stops.length)
+      return {
+        ...result(
+          'The plan has no upcoming stop at ' +
+            mileage(target) +
+            '. The next stops are ' +
+            plan.stops.map((s) => mileage(s.miles)).join(', ') +
+            '.',
+          [],
+        ),
+        plan: true,
+      }
+    const check = stop?.items.flatMap((i) => i.parts) ?? []
+    return {
+      ...result(
+        planSummary(plan, target),
+        visits.filter((e) => check.some((p) => workFor(e, p))),
+        check,
+      ),
+      plan: true,
+    }
   }
   const base = /registr|title|tabs/.test(q) ? all.filter((e) => e.kind === 'registration') : visits
   const shops = [...new Set(base.map((e) => e.shop).filter((s) => s.length > 3))].filter((s) =>

@@ -5,6 +5,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   BookOpen,
+  CalendarCheck,
   Check,
   ChevronRight,
   Database,
@@ -149,7 +150,7 @@ function AnswerSources({ book, actions, result }: Context & { result: Findings }
   const [more, show] = useState(false)
   const sources = result.records.filter((r) => book.entries.some((e) => e.id === r.id))
   const part = result.parts[0]
-  if (!sources.length && !part) return null
+  if (!sources.length && !part && !result.plan) return null
   return (
     <div className="evidence">
       <div className="evidence-title">
@@ -180,7 +181,16 @@ function AnswerSources({ book, actions, result }: Context & { result: Findings }
             {more ? 'Show fewer' : 'Show ' + sources.length + ' visits'}
           </button>
         )}
-        {part && parts[part] && (
+        {result.plan && (
+          <button
+            className="link"
+            onClick={() => actions.goto('plan', result.parts.length === 1 ? part : undefined)}
+          >
+            <CalendarCheck />
+            Maintenance plan
+          </button>
+        )}
+        {part && parts[part] && !(result.plan && result.parts.length > 1) && (
           <button className="link" onClick={() => actions.goto('guide', part)}>
             <BookOpen />
             {parts[part].name}
@@ -260,10 +270,10 @@ function Conversation({
         {!turns.length && !isBusy && (
           <div className="chat-start">
             <MessageCircleQuestion />
-            <h3>What’s been done?</h3>
+            <h3>How can I help with the car?</h3>
             <p>
-              Check {book.entries.length} records for this 2020 Forester. Open a visit to verify dates,
-              mileage and work.
+              Ask what’s due, draft a quote request or check the {book.entries.length} records for this
+              2020 Forester.
             </p>
             <div className="suggestions">
               {questions.map((q) => (
@@ -325,7 +335,7 @@ function Conversation({
             maxLength={500}
             autoComplete="off"
             value={value}
-            placeholder="Ask about a part or service…"
+            placeholder="Ask what’s due or about a service…"
             onChange={(e) => set(e.currentTarget.value)}
           />
           {isBusy ? (

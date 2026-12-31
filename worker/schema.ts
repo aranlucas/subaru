@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { actions, conditions, partIds, type Condition } from '../src/data/catalog'
 import { type Paint, finishes } from '../src/data/finish'
 import { validDay } from '../src/data/maintenance'
+import { isPushEndpoint } from '../src/data/reminders'
 
 const day = z.string().date().refine(validDay)
 const past = day.refine((value) => value <= new Date(Date.now() + 86400000).toISOString().slice(0, 10))
@@ -21,6 +22,7 @@ const dashboard = z.strictObject({
 })
 const settings = z.strictObject({
   mileage: miles,
+  mileageDate: past.optional(),
   startDate: z.union([past, z.literal('')]),
   use: z.array(z.enum(Object.keys(conditions) as Condition[])).max(10),
   rails: z.boolean().optional(),
@@ -62,3 +64,13 @@ export const mutation = z
     entries: z.array(entry).max(1600),
   })
   .refine((x) => new Set(x.entries.map((e) => e.id)).size === x.entries.length)
+
+export const reminderRequest = z.strictObject({
+  endpoint: z.string().max(1024).refine(isPushEndpoint).optional(),
+  keys: z
+    .strictObject({
+      p256dh: z.string().regex(/^[\w-]{87}=?$/),
+      auth: z.string().regex(/^[\w-]{22}={0,2}$/),
+    })
+    .optional(),
+})
