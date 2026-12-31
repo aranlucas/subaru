@@ -17,6 +17,8 @@ export type Entry = {
 export type Settings = Finish & {
   seedRevision?:number
   mileage:number|null
+  /** When the owner entered this reading. */
+  mileageDate?:string
   startDate:string
   use:Condition[]
   dashboard?: {

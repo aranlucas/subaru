@@ -237,6 +237,7 @@ export async function restoreBackup(file: Blob): Promise<Book> {
     data?.format !== 'roadbook-1' ||
     !settings ||
     !validMiles(settings.mileage) ||
+    (settings.mileageDate !== undefined && !validDate(settings.mileageDate)) ||
     !(settings.startDate === '' || validDate(settings.startDate)) ||
     !Array.isArray(settings.use) ||
     !settings.use.every((c) => Object.hasOwn(conditions, c)) ||

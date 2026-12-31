@@ -273,6 +273,7 @@ function ServiceEditor({
       notes: '',
       work: state.registration ? [] : [{ part, action: state.action ?? defaultAction(part) }],
       kind: state.registration ? 'registration' : 'service',
+      ...state.draft,
     }
   })
   const [error, setError] = useState('')

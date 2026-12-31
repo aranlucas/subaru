@@ -1,9 +1,10 @@
 import { checkPublicBook } from '../src/data/publicBook'
 import { ledger } from './database'
 import type { Env } from './env'
-import { mutation } from './schema'
+import { mutation, reminderRequest } from './schema'
 export { RoadbookLedger } from './database'
 export { RoadbookChat } from './chat'
+export { ReminderAgent } from './reminders'
 
 const hour = 3600
 const ownerLifetime = 30 * 24 * hour
@@ -150,6 +151,23 @@ export default {
       const next = await db.save(book, version)
       if (!next) return error('Another tab changed the service log. Reload before saving again.', 409)
       return response({ version: next })
+    }
+    const action = path.match(/^\/api\/reminders\/(status|enable|disable|test)$/)?.[1]
+    if (action && method === 'POST') {
+      if (!(await editor())) return error('Enable owner editing in Settings to manage reminders.', 403)
+      const input = reminderRequest.safeParse(await requestData(request))
+      if (!input.success) return error('This browser’s notification service isn’t supported.')
+      const { endpoint, keys } = input.data
+      const agent = ctx.exports.ReminderAgent.getByName('forester')
+      if (action === 'status') return response(await agent.status(endpoint))
+      if (!endpoint) return error('Turn reminders on in this browser first.')
+      if (action === 'disable') return response(await agent.disable(endpoint))
+      if (action === 'test')
+        return (await agent.sendTest(endpoint))
+          ? response({ sent: true })
+          : error('The notification service didn’t accept the test. Turn reminders off and on again.', 502)
+      const status = keys && (await agent.enable({ endpoint, keys }))
+      return status ? response(status) : error('Turn reminders off on another device first.')
     }
     return error('Not found.', 404)
   },

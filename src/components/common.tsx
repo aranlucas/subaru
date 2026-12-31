@@ -4,12 +4,12 @@ import { parts, systems, systemIds, partsOf, type PartId, type Action } from '..
 import type { Backend } from '../data/store'
 import { currentMileage, mileage, type Book, type Entry, type Due } from '../data/maintenance'
 
-export type Page = 'vehicle' | 'dashboard' | 'log' | 'guide'
+export type Page = 'vehicle' | 'dashboard' | 'plan' | 'log' | 'guide'
 export const SaveProblem = createContext('')
 export type ModalState =
   | { name: 'chat' }
   | { name: 'access' }
-  | { name: 'entry'; entry?: Entry; part?: PartId; action?: Action; registration?: boolean }
+  | { name: 'entry'; entry?: Entry; part?: PartId; action?: Action; registration?: boolean; draft?: Partial<Entry> }
   | { name: 'import' }
   | { name: 'settings'; section?: 'vehicle' | 'model' | 'driving' | 'backup' }
   | { name: 'tracking'; field: 'tires' | 'registration' | 'value' | 'recalls' }

@@ -1,6 +1,7 @@
 import { useEffect, useState, lazy, Suspense, useRef } from 'react'
 import {
   BookOpen,
+  CalendarCheck,
   CarFront,
   CheckCircle2,
   History,
@@ -19,6 +20,7 @@ import { partIds, type PartId } from './data/catalog'
 import type { Book } from './data/maintenance'
 import Dashboard from './components/Dashboard'
 import Guide from './components/Guide'
+import Plan from './components/Plan'
 import ServiceLog from './components/ServiceLog'
 
 const Dialogs = lazy(() => import('./components/Dialogs'))
@@ -26,8 +28,9 @@ const Chat = lazy(() => import('./components/Chat'))
 const links = [
   ['vehicle', 'Vehicle', CarFront],
   ['dashboard', 'Dashboard', LayoutDashboard],
+  ['plan', 'Plan', CalendarCheck],
   ['log', 'Service log', History],
-  ['guide', 'Maintenance guide', BookOpen],
+  ['guide', 'Guide', BookOpen],
 ] as const
 
 function route() {
@@ -73,9 +76,15 @@ export default function App() {
       window.scrollTo({ top: 0 })
     }
     window.addEventListener('hashchange', update)
+    // A tapped reminder reuses the open tab.
+    const follow = (e: MessageEvent) => {
+      if (typeof e.data?.hash === 'string') location.hash = e.data.hash
+    }
+    navigator.serviceWorker?.addEventListener('message', follow)
     return () => {
       canceled = true
       window.removeEventListener('hashchange', update)
+      navigator.serviceWorker?.removeEventListener('message', follow)
     }
   }, [])
   useEffect(() => {
@@ -183,6 +192,7 @@ export default function App() {
         <Vehicle {...services} photo={photo} active={page === 'vehicle'} part={page === 'vehicle' ? part : null} />
       )}
       {page === 'dashboard' && <Dashboard {...services} />}
+      {page === 'plan' && <Plan key={part} {...services} part={part} ready={version >= 0} />}
       {page === 'log' && <ServiceLog key={part} {...services} part={part} />}
       {page === 'guide' && <Guide key={part} {...services} part={part} />}
       {modal && (

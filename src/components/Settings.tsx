@@ -49,7 +49,13 @@ export function SettingsDialog({ book, actions, section = 'vehicle' }: Context &
         onSubmit={(e) => {
           e.preventDefault()
           if (tab === 'backup' || lower || !maySave) return
-          void actions.save({ ...book, settings: values }, 'Settings saved')
+          const mileageDate =
+            values.mileage === book.settings.mileage
+              ? values.mileageDate
+              : values.mileage === null
+                ? undefined
+                : today()
+          void actions.save({ ...book, settings: { ...values, mileageDate } }, 'Settings saved')
         }}
       >
         <div className="modal-body">
