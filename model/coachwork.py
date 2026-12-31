@@ -112,10 +112,6 @@ def side(x,z,sg,d=0):
     return V((x+sweep,sg*(side_y(x,z)+d),z))
 
 
-def side_path(points,sg,d=0,step=16):
-    return [side(x,z,sg,d) for x,z in densify(points,step)]
-
-
 def linear(keys,x):
     for (a,p),(b,q) in zip(keys,keys[1:]):
         if x<=b:return mix(p,q,clamp((x-a)/(b-a)))

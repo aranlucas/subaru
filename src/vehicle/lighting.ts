@@ -9,7 +9,6 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 
 import { cabinFinish, cabinResponse } from './cabinMaterials'
 import { finishes, type Finish } from '../data/finish'
-export { factoryFinish, finishes, type Paint, type Finish } from '../data/finish'
 
 type FinishType = 'interior' | 'garnish' | 'carpet' | 'wing' | 'frame' | 'louver' | 'ceramic' | 'reveal' | 'lampCase' | 'lightPipe' | 'projector' | 'windshield' | 'pearl' | 'glass' | 'housing' | 'chrome' | 'rubber' | 'matte' | 'wheel' | 'steelRim' | 'garnet' | 'undercarriage' | 'cladding' | 'cloth' | 'enamel' | 'mirror' | 'reflector' | 'plate' | 'marker' | 'mirrorCap' | 'letter' | 'indicator' | 'blade' | 'rearLens' | 'reverseLens' | 'redPrism'
 const vertex = /* glsl */ `

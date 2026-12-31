@@ -4,7 +4,6 @@ Run by build.py with the Python environment described in the project README.
 We keep the illumination low-frequency and local so opening the hood or
 pulling out a part does not leave large shadows on unrelated objects.
 """
-from pathlib import Path
 import sys
 
 import numpy as np

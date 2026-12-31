@@ -192,11 +192,7 @@ export function parseCarfax(text:string): Candidate[]{
         const comment=s.split('\t').at(-1)!.trim()
         if(!relevant.includes(comment))relevant.push(comment)
       }
-      for(const item of matches){
-        const existing=work.find(w=>w.part===item.part)
-        if(!existing)work.push(item)
-        else if(priority[item.action]>priority[existing.action])existing.action=item.action
-      }
+      mergeWork(work,matches)
     }
     if(!relevant.length)continue
     const excerpt=body.slice(0,1500)
@@ -211,7 +207,13 @@ const priority: Record<Action,number>={
   Replaced:9,Installed:8,Rotated:7,Repaired:6,Aligned:5,Balanced:4,
   'Topped up':3,Serviced:2,Inspected:1,
 }
-
+function mergeWork(work:Work[],items:Work[]){
+  for(const item of items){
+    const previous=work.find(w=>w.part===item.part)
+    if(!previous)work.push(item)
+    else if(priority[item.action]>priority[previous.action])previous.action=item.action
+  }
+}
 
 function parseCarCare(text:string):Candidate[]{
   const clean=text.normalize('NFKC').replace(/\u00ad/g,'')
@@ -249,11 +251,7 @@ function parseCarCare(text:string):Candidate[]{
       const line=value.replace(/\s*Edit Record\b/i,'').replace(/^[·•-]\s*/,'').trim()
       if(!line||description.includes(line))continue
       description.push(line)
-      for(const item of detectLine(line)){
-        const previous=work.find(w=>w.part===item.part)
-        if(!previous)work.push(item)
-        else if(priority[item.action]>priority[previous.action])previous.action=item.action
-      }
+      mergeWork(work,detectLine(line))
     }
     if(!description.length)continue
     const notes=description.join('\n').replace(/when owner moved\nthe vehicle/,'when owner moved the vehicle')
