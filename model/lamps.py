@@ -2,7 +2,7 @@
 from geometry import *
 from headcase import headcase
 from coachwork import bezel_path, bezel_point, clip_scale, fasteners
-from coachwork import fascia, tail_top, nose_top, lamp_edge, LAMP_WS, side, side_path, gate_half
+from coachwork import fascia, lamp_edge, LAMP_WS
 
 
 def skin(mat, polygon, d, sg=1, back=False, r=0, lip=None, step=18, surface=None):

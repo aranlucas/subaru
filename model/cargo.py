@@ -6,7 +6,7 @@ same pressings as the bumper, the D-pillar and the roof.
 """
 from geometry import *
 from coachwork import (fascia,header_edge,lamp_seat,lamp_shoulder,
-                       rear_brow,rear_window,tail_top)
+                       rear_brow,rear_window)
 
 BEAD = 16
 LOWER = spec.GATE_LOWER/2+BEAD

@@ -1,6 +1,5 @@
 """Blender-side export of vertex positions and normals for contact shading."""
 import subprocess
-import sys
 import os
 from pathlib import Path
 import bpy

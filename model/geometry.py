@@ -6,7 +6,6 @@ to meters at the Blender boundary. Each section is one independently movable
 node, even when it has many small pieces of hardware.
 """
 from math import atan2, cos, exp, pi, sin, sqrt, tau
-from collections import defaultdict
 from dataclasses import dataclass, field
 from mathutils import Vector, Euler
 import bpy
