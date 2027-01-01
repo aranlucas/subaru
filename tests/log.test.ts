@@ -14,6 +14,11 @@ import { parseCarfax } from '../src/data/carfax'
 import { makeBackup, restoreBackup } from '../src/data/store'
 import { checkPublicBook, containsIdentifier, publicBook } from '../src/data/publicBook'
 import { mutation } from '../worker/schema'
+import { evidenceCheck } from '../worker/evidence'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import Dashboard from '../src/components/Dashboard'
+import type { Actions } from '../src/components/common'
 
 test('included history has service and registration visits without mileage guesses', () => {
   const book = initialBook()
@@ -133,4 +138,79 @@ test('backup round trip includes local originals and rejects corrupt archives', 
   assert.deepEqual(copy.settings, book.settings)
   assert.equal(await copy.reports[0].file.text(), await book.reports[0].file.text())
   await assert.rejects(restoreBackup(new Blob(['error'])))
+})
+
+test('questions reach the named part instead of a similar one', () => {
+  const book = initialBook()
+  const visit = { ...book.entries[1], reportId: undefined, page: undefined }
+  const named = {
+    rearWiper: 'When did I last replace the rear wiper?',
+    lines: 'When were the rear brake lines replaced?',
+    tailLights: 'When was the brake light replaced?',
+    rearDiff: 'When was the rear differential oil changed?',
+    hoses: 'When were the coolant hoses replaced?',
+  } as const
+  for (const [part, question] of Object.entries(named)) {
+    const entry: Entry = {
+      ...visit,
+      id: part,
+      date: '2026-12-27',
+      work: [{ part: part as keyof typeof named, action: 'Replaced' }],
+    }
+    const found = searchHistory({ ...book, entries: [...book.entries, entry] }, question)
+    assert.deepEqual(
+      found.records.map((r) => r.id),
+      [part],
+      question,
+    )
+  }
+  assert.equal(searchHistory(book, 'Show the entire service history').matches, 26)
+  assert.match(searchHistory(book, 'What did I pay in 2024?').answer, /no recorded charges/)
+})
+
+test('an inspection moves the CVT to its repeat interval but keeps the first coolant change', () => {
+  const book = initialBook()
+  book.entries[1].work = [{ part: 'cvt', action: 'Inspected' }]
+  assert.match(searchHistory(book, 'When is the CVT fluid due?').answer, /every 30,000 mi/)
+  assert.equal(forecast('coolant', book).last?.work[0].action, 'Inspected')
+  assert.match(searchHistory(book, 'When is the coolant due?').answer, /first at 137,500 mi/)
+  assert.equal(forecast('coolant', book).first, true)
+})
+
+test('CARFAX interval names are not read as the odometer', () => {
+  const report = (reading: string) =>
+    parseCarfax(
+      '09/10/2025\t' + reading + '\tExample Garage\n6,000 mile service performed\nOil and filter changed',
+    )[0].mileage
+  assert.equal(report('105,413'), 105413)
+  assert.equal(report('105,413 miles'), 105413)
+  assert.equal(report(''), null)
+})
+
+test('answers may restate recorded dates and costs but not introduce numbers', () => {
+  const supported = evidenceCheck({ visits: [{ date: '2026-02-03', cost: 1089.5 }] })
+  assert.ok(supported('Done on February 3, 2026 for $1,089.50.'))
+  assert.ok(!supported('Done on February 4, 2026.'))
+  assert.ok(!supported('It cost $1,090.'))
+})
+
+test('a renewal logged in the owner’s own words appears on the dashboard', () => {
+  const book = initialBook()
+  book.entries.unshift({
+    ...book.entries[0],
+    id: 'renewal',
+    date: '2026-12-29',
+    kind: 'registration',
+    notes: 'Renewed tabs online',
+    work: [],
+  })
+  const page = renderToStaticMarkup(createElement(Dashboard, { book, actions: {} as Actions }))
+  assert.match(page, /Last recorded renewal · Dec 29, 2026/)
+  // A title transfer alone is not a renewal, but one visit can record both.
+  const latest = (notes: string) => {
+    book.entries[0].notes = notes
+    return renderToStaticMarkup(createElement(Dashboard, { book, actions: {} as Actions }))
+  }
+  assert.doesNotMatch(latest('Title issued or updated'), /renewal · Dec 29, 2026/)
+  assert.match(latest('Title issued or updated\nRegistration issued or renewed'), /renewal · Dec 29, 2026/)
 })

@@ -54,6 +54,8 @@ export type Due = {
   lastChange?:Entry
   lastCheck?:Entry
   byMileage?:boolean
+  /** No qualifying service yet, so the initial interval applies. */
+  first:boolean
   severe:boolean
 }
 
@@ -125,7 +127,7 @@ export function forecast(id:PartId,book:Book,now=today()):Due {
       (rule?.action==='Inspect'&&type==='Inspected')||
       (rule?.action==='Rotate'&&type==='Rotated')
   })
-  const details={lastChange,lastCheck,last:records[0],rule,severe}
+  const details={lastChange,lastCheck,last:records[0],rule,severe,first:!basis}
   if(!rule)return {...details,label:'On condition',summary:'No fixed replacement interval'}
   if(rule.milestone&&basis)return {...details,label:'Recorded',summary:'Replacement recorded. Check the booklet for later milestones.'}
   const [distance,months]=!basis&&rule.first?rule.first:[rule.miles,rule.months]

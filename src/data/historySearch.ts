@@ -42,6 +42,8 @@ const synonyms: [PartId, RegExp][] = [
   ['rearBumper', /(rear|back).{0,9}(bumper|fascia)|reflectors?/],
   ['frontBumper', /front.{0,9}(bumper|fascia)|grille?/],
   ['brakeFluid', /brake fluid/],
+  ['lines', /brake (line|hose)/],
+  ['tailLights', /(tail|rear|brake) ?(light|lamp)/],
   ['rearPads', /(rear|back).{0,17}(brake|pad)|pads?.{0,12}(rear|back)/],
   ['frontPads', /front.{0,12}(pad|brake)|pads?.{0,9}front/],
   ['rearRotors', /(rear|back).{0,13}(disc|rotor)/],
@@ -51,22 +53,24 @@ const synonyms: [PartId, RegExp][] = [
   ['brakeCheck', /brak|pads?\b|rotors?/],
   ['bearing', /hub|bearings?/],
   ['wheels', /align|\brims?\b|alloy/],
-  ['tires', /michelin|crossclimate|t[yıi]re|rotation|rotat(ed|e|ing)|tread/],
+  ['tires', /michelin|crossclimate|\bt[yıi]re|rotation|rotat(ed|e|ing)|tread/],
   ['cabinFilter', /cabin|pollen|hvac/],
   ['airFilter', /air (cleaner|filter)|intake filter/],
   ['oilFilter', /oil filter/],
+  ['rearDiff', /rear (diff|gear)/],
+  ['frontDiff', /front (diff|gear)/],
   ['oil', /\boil\b|lube/],
   ['plugs', /spark|plugs?/],
   ['belt', /belt/],
   ['battery', /battery|12[- ]?v/],
   ['alternator', /alternator/],
   ['driveshaft', /drive ?shaft|propeller/],
-  ['rearDiff', /rear (diff|gear)/],
-  ['frontDiff', /front (diff|gear)/],
   ['cvt', /\bcvt|transmission|gearbox/],
+  ['hoses', /(coolant|radiator) hose/],
   ['coolant', /antifreeze|coolant/],
   ['radiator', /radiator/],
   ['struts', /strut|suspension|shock/],
+  ['rearWiper', /(rear|back).{0,9}wiper/],
   ['wipers', /wiper/],
   ['fuelFilter', /fuel filter/],
   ['headlights', /headlight|headlamp/],
@@ -188,7 +192,7 @@ export function searchHistory(
       [item],
     )
   }
-  if (/cost|paid|spen[dt]|charge|expensive|price/.test(q)) {
+  if (/cost|\bpay\b|paid|spen[dt]|charge|expensive|price/.test(q)) {
     const known = rows.filter((e) => e.cost !== null)
     const total = known.reduce((s, e) => s + (e.cost ?? 0), 0)
     return result(
@@ -213,7 +217,7 @@ export function searchHistory(
       )
     ) {
       const text = due.rule
-        ? ruleText(due.rule, !due.lastChange) + '. ' + due.summary + '.'
+        ? ruleText(due.rule, due.first) + '. ' + due.summary + '.'
         : 'This is a condition-based item. ' + spec.shop
       return result(
         spec.name + ' — ' + text + (due.rule?.months ? ' Use the earlier limit.' : ''),
