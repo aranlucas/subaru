@@ -58,9 +58,12 @@ export function containsIdentifier(value: string) {
   const s = value.normalize('NFKC').toUpperCase()
   const vin =
     /\b(?=[A-HJ-NPR-Z0-9-]{17,22}\b)(?=[A-HJ-NPR-Z0-9-]*\d)(?:[A-HJ-NPR-Z0-9]-?){16}[A-HJ-NPR-Z0-9]\b/
-  const plate = /\b[A-Z]{3}[\s-]?\d{4}\b/
+  // "Jan 2024", "for 2024" and "for 5000 miles" share a plate's shape.
+  const plate =
+    /\b(?!(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|THE|FOR|AND|ALL|WAS|DID|MID|END|DUE)\s20\d\d\b)(?![A-Z]{3}\s\d{4}\s(?:MI|MILES|KM)\b)[A-Z]{3}[\s-]?\d{4}\b/
+  // A shop called Vincent's or a license plate light is not an identifier.
   const labeled =
-    /\b(?:V\.?I\.?N\.?|LICENSE\s*(?:PLATE|NO\.?)|LICENCE\s*PLATE|PLATE\s*(?:NO\.?|NUMBER|#)|REGISTRATION\s*(?:NO\.?|NUMBER))\s*[:#=-]?\s*[A-Z0-9-]{3,}/
+    /\b(?:V\.?I\.?N\.?(?![A-Z]+\b)|LICENSE\s*NO\.?|LICEN[SC]E\s*PLATE(?!\s(?:LIGHT|LAMP|BULB|BRACKET|FRAME|HOLDER|COVER|SCREW)S?\b)|PLATE\s*(?:NO\.?|NUMBER|#)|REGISTRATION\s*(?:NO\.?|NUMBER))\s*[:#=-]?\s*[A-Z0-9-]{3,}/
   return (
     vin.test(s) ||
     plate.test(s) ||

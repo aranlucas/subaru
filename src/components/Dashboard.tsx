@@ -10,7 +10,7 @@ export default function Dashboard({book,actions}:Context){
   const reading=currentMileage(book)
   const events=sortedEntries(book.entries)
   const service=events.filter(entry=>entry.kind!=='registration')
-  const registration=events.find(entry=>entry.kind==='registration'&&/Registration/i.test(entry.notes))
+  const registration=events.find(entry=>entry.kind==='registration'&&!entry.notes.includes('Title issued'))
   const tire=forecast('tires',book).lastChange
   const count=timeline('oil',book)
   const met=count.filter(t=>t.status==='On time').length

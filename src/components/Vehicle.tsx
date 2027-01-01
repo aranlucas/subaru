@@ -100,7 +100,7 @@ function Explorer({part,book,actions,piece,inspect}:Props & {piece?:string,inspe
         <div className="key-value"><span>{inspection?'Last brake service':'Last changed'}</span>{on?<button onClick={()=>entry(on)}>{shortDate(on.date)} <Pencil/></button>:<button onClick={()=>actions.dialog({name:'entry',part,action:inspection?'Inspected':'Replaced'})}>Add date <Plus/></button>}</div>
         {on&&<p className="small right">{[inspection?workLabel(on,part):'',on.mileage!==null?mileage(on.mileage):'Mileage unknown',on.shop].filter(Boolean).join(' · ')}</p>}
         {last&&last!==on&&<div className="key-value"><span>Last {workFor(last,part)?.action.toLowerCase()}</span><button onClick={()=>entry(last)}>{shortDate(last.date)} <Pencil/></button></div>}
-        <div className="rule">{ruleText(due.rule,!on&&!last)}</div>
+        <div className="rule">{ruleText(due.rule,due.first)}</div>
         {due.rule&&<p className="next"><i className={due.label==='Due'?'orange':''}/>{['Check history','Recorded'].includes(due.label)?due.summary:(due.label==='Due'?'Review · ':'Next · ')+due.summary}</p>}
         <p className="small">{selected.shop}</p>
         <div className="detail-actions"><button className="primary" onClick={()=>actions.dialog({name:'entry',part})}><Plus/>Log service</button>

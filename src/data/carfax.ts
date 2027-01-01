@@ -154,7 +154,9 @@ function detectLine(line:string):Work[]{
 }
 
 function readMileage(body:string){
+  // "6,000 mile service performed" names an interval, not the odometer.
   const text=body.split('\n').slice(0,5).join('\n')
+    .replace(/\b[\d,]+(?:\/[\d,]+)?[ -]mile (?:service|maintenance|inspection|check)/gi,'')
   const unit=/\b(\d{1,3}(?:,\d{3})+|\d{1,7})\s*(miles?|mi\.?|km|kilometers?)\b/i.exec(text)
   const bare=/(?:^|\n)\s*(\d{1,3}(?:,\d{3})+|\d{1,6})(?=\s|$|,[a-z])/i.exec(text)
   const value=unit??bare

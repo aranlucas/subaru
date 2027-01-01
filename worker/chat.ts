@@ -11,6 +11,7 @@ import {
 import { z } from 'zod'
 import { ledger } from './database'
 import type { Env } from './env'
+import { evidenceCheck } from './evidence'
 import { partIds } from '../src/data/catalog'
 import { understoodPart, type Findings } from '../src/data/historySearch'
 import { containsIdentifier } from '../src/data/publicBook'
@@ -117,7 +118,7 @@ export class RoadbookChat extends AIChatAgent<Env> {
             cost: r.cost,
           })),
         }
-        const evidence = new Set(JSON.stringify(facts).replaceAll(',', '').match(/\d+/g))
+        const supported = evidenceCheck(facts)
         let started = false
         let pending = ''
         let bad = false
@@ -125,13 +126,7 @@ export class RoadbookChat extends AIChatAgent<Env> {
           if (!delta || bad || signal?.aborted) return
           // Keep numeric tokens together so newly invented values cannot
           // slip through on either side of a streaming chunk boundary.
-          if (
-            containsIdentifier(delta) ||
-            delta
-              .replaceAll(',', '')
-              .match(/\d+/g)
-              ?.some((n) => !evidence.has(n))
-          ) {
+          if (containsIdentifier(delta) || !supported(delta)) {
             bad = true
             return
           }
