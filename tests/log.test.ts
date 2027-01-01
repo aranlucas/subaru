@@ -206,4 +206,11 @@ test('a renewal logged in the owner’s own words appears on the dashboard', () 
   })
   const page = renderToStaticMarkup(createElement(Dashboard, { book, actions: {} as Actions }))
   assert.match(page, /Last recorded renewal · Dec 29, 2026/)
+  // A title transfer alone is not a renewal, but one visit can record both.
+  const latest = (notes: string) => {
+    book.entries[0].notes = notes
+    return renderToStaticMarkup(createElement(Dashboard, { book, actions: {} as Actions }))
+  }
+  assert.doesNotMatch(latest('Title issued or updated'), /renewal · Dec 29, 2026/)
+  assert.match(latest('Title issued or updated\nRegistration issued or renewed'), /renewal · Dec 29, 2026/)
 })

@@ -11,6 +11,7 @@ test.each([
   'VINJF2SKEXAMPLE12',
   'Jan 2024 ABC 1234',
   'FOR-2024',
+  'ABC 1234 MI',
 ])('flags private information before sharing %s', (text) => {
   expect(containsIdentifier(text)).toBe(true)
 })
@@ -22,6 +23,7 @@ test.each([
   'What was done in Jan 2024?',
   'How much did I pay for 2024?',
   'Good for 5000 miles',
+  'Good for 5000 mi',
   'License plate light replaced',
   "Vincent's Auto",
 ])(
